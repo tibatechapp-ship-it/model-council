@@ -38,6 +38,7 @@ class VoteTally(BaseModel):
     tie_broken: bool = False
     ballots: list[Ballot] = Field(default_factory=list)
     ignored_ballots: int = 0
+    decision_note: str | None = None
 
 
 def tally_votes(
@@ -74,10 +75,19 @@ def tally_votes(
     )
 
     counted_ballots = [b for b in ballots if b.counted]
-    if not counted_ballots or n == 0:
+    if not counted_ballots or n < 3:
+        tally.decision_note = (
+            "No winner: weighted Borda requires at least three active members "
+            "and at least one counted ballot."
+        )
         return tally
 
     best = max(weighted.values())
+    if best <= 0:
+        tally.decision_note = (
+            "No winner: counted ballots assigned no positive Borda points."
+        )
+        return tally
     leaders = [name for name, v in weighted.items() if v == best]
     if len(leaders) == 1:
         tally.winner = leaders[0]
