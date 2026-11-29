@@ -88,6 +88,15 @@ def test_rejects_private_dns_resolution(monkeypatch):
         EvidenceFetcher().fetch("https://example.com/private")
 
 
+def test_fetch_rejects_content_over_byte_limit(monkeypatch):
+    import model_council.engine.evidence as evidence
+
+    _public_dns(monkeypatch)
+    monkeypatch.setattr(evidence.httpx, "Client", FakeClient)
+    with pytest.raises(EvidenceFetchError, match="byte limit"):
+        EvidenceFetcher(max_bytes=10).fetch("https://example.com/large")
+
+
 def test_claim_link_requires_exact_source_excerpt(monkeypatch):
     import model_council.engine.evidence as evidence
 
