@@ -6,8 +6,9 @@ adds a separate, opt-in source retrieval and provenance boundary:
 - Fetches public HTTPS HTML/plain-text sources with a timeout and byte cap.
 - Rejects non-HTTPS URLs, local hostnames, non-public DNS results, redirects,
   and unsupported content types.
-- Records the requested URL, extracted title/text, fetch time, content type,
-  and SHA-256 of the fetched bytes.
+- Records a query-stripped source URL, extracted title/text, fetch time,
+  content type, and SHA-256 of the fetched bytes so query credentials are
+  not persisted in provenance metadata.
 - Allows a claim to be linked to an exact excerpt present in a fetched source.
 
 ## Important limitation
