@@ -30,14 +30,14 @@ A single model answer is a claim. A council answer is *evidence about claims*:
 
 The 0.1.0 foundation (Pydantic domain models + CLI skeleton) is now a complete deliberation framework:
 
-- **Four-phase deliberation protocol** - POSITION -> CRITIQUE -> REVISE -> VOTE, with 0-5 configurable rounds.
+- **Four-phase deliberation protocol** - POSITION -> CRITIQUE -> REVISE -> VOTE, with 0-5 configurable rounds; councils are limited to ten members.
 - **Pseudonymised cross-critique** - members review `[Member A/B/C]`, never brand names, so popularity cannot bias review.
-- **Weighted Borda voting** - self-votes impossible, partial ballots handled, ties broken by consensus with the council, everything visible in the result.
+- **Weighted Borda voting** - self-votes impossible, partial ballots handled, positive-score ties broken transparently; councils with fewer than three members do not receive an artificial winner.
 - **Structured disagreement analysis** - token-Jaccard similarity matrix, clustering, per-pair severity, member-reported axes.
 - **Six providers** - OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama (local), plus the deterministic offline Echo council (no API keys needed, ever).
-- **REST API** - FastAPI service with OpenAPI docs, bounded in-memory store, Markdown transcript endpoint.
+- **REST API** - FastAPI service with API-key authentication, process-local rate/concurrency limits, bounded in-memory store, and Markdown transcript endpoint.
 - **Full CLI** - `providers`, `ask`, `deliberate`, `demo`, `serve` with JSON mode and transcript export.
-- **69 tests, ruff-clean, CI across Python 3.10-3.13.**
+- **Offline test suite, Ruff lint, Python 3.10-3.14 CI, coverage reporting, and pip-audit dependency scanning.**
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
@@ -141,7 +141,7 @@ python -m pytest -q          # 69 tests, fully offline
 ruff check .                 # lint (E, F, I, B, UP)
 ```
 
-CI runs the suite on Python 3.10/3.11/3.12/3.13 plus a Ruff job - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+CI runs tests on Python 3.10-3.14, reports coverage, runs Ruff, and audits dependencies with pip-audit - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Project layout
 
@@ -149,11 +149,11 @@ CI runs the suite on Python 3.10/3.11/3.12/3.13 plus a Ruff job - see [.github/w
 src/model_council/
 ├── domain/       # legacy v0.1 Pydantic models (kept for compatibility)
 ├── providers/    # base + registry + 6 providers (+ deterministic echo)
-├── engine/       # config, protocol, voting, disagreement, transcripts, Council facade
+├── engine/       # config, protocol, voting, evidence retrieval, disagreement, transcripts
 ├── api/          # FastAPI app, schemas, bounded in-memory store
 └── cli/          # argparse CLI + terminal rendering
-tests/            # 69 offline tests across all layers
-docs/             # architecture, protocol, providers, API, CLI references
+tests/            # offline tests across all layers
+docs/             # architecture, protocol, evidence, providers, API, CLI references
 examples/         # runnable scripts
 ```
 
