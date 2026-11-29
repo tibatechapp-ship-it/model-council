@@ -159,6 +159,7 @@ def test_google_provider_builds_request(monkeypatch):
 
     def fake_post(url, *, headers, payload, timeout, max_retries=2):
         captured["url"] = url
+        captured["headers"] = headers
         return {
             "candidates": [{"content": {"parts": [{"text": "gemini says"}]}}]
         }
@@ -170,10 +171,30 @@ def test_google_provider_builds_request(monkeypatch):
     )
     assert text == "gemini says"
     assert "gemini-2.0-flash:generateContent" in captured["url"]
-    assert "key=key" in captured["url"]
+    assert "key=" not in captured["url"]
+    assert "x-goog-api-key" in captured.get("headers", {})
 
 
 def test_registry_get_unknown_provider_message():
     registry = ProviderRegistry()
     with pytest.raises(KeyError, match="nosuch"):
         registry.get("nosuch")
+
+
+def test_http_errors_never_echo_url_or_response_body(monkeypatch):
+    import httpx
+    from model_council.providers import http as provider_http
+    from model_council.providers.errors import ProviderRequestError
+
+    secret = "super-secret-google-key"
+    class FakeResponse:
+        status_code = 403
+        text = f"request rejected; leaked={secret}"
+    monkeypatch.setattr(provider_http.httpx, "post", lambda *a, **kw: FakeResponse())
+    with pytest.raises(ProviderRequestError) as caught:
+        provider_http.post_json(
+            f"https://example.invalid/path?key={secret}",
+            headers={}, payload={}, timeout=1, max_retries=0,
+        )
+    assert secret not in str(caught.value)
+    assert "example.invalid" not in str(caught.value)
