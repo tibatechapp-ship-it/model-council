@@ -48,7 +48,10 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
         if len(expected) < 32:
             raise HTTPException(
                 status_code=503,
-                detail="API is not configured: set MODEL_COUNCIL_API_KEY to at least 32 characters.",
+                detail=(
+                    "API is not configured: set MODEL_COUNCIL_API_KEY "
+                    "to at least 32 characters."
+                ),
             )
         if not supplied_key or not hmac.compare_digest(supplied_key, expected):
             raise HTTPException(status_code=401, detail="Invalid or missing API key.")
