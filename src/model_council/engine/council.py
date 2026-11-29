@@ -69,6 +69,10 @@ class Council:
     ):
         if not members:
             raise ValueError("A council needs at least one member.")
+        if len(members) > 10:
+            raise ValueError(
+                "A council supports at most 10 members (pseudonyms A-J)."
+            )
         self.members = _dedupe_names(members)
         self.config = config or DeliberationConfig()
         self.registry = registry
