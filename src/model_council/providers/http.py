@@ -44,7 +44,8 @@ def post_json(
             )
         except httpx.HTTPError as exc:
             last_error = ProviderRequestError(
-                f"Provider request failed ({type(exc).__name__}); endpoint details redacted."
+                "Provider request failed "
+                f"({type(exc).__name__}); endpoint details redacted."
             )
         else:
             if response.status_code < 400:
@@ -65,5 +66,7 @@ def post_json(
                 f"Provider returned HTTP {response.status_code}; "
                 "response body and endpoint details redacted."
             )
-    raise last_error or ProviderRequestError("Provider request failed.")  # pragma: no cover
+    raise last_error or ProviderRequestError(
+        "Provider request failed."
+    )  # pragma: no cover
 
