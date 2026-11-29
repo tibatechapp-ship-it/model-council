@@ -169,8 +169,9 @@ class EvidenceFetcher:
             text = decoded.strip()
         if not text:
             raise EvidenceFetchError("Evidence source contained no extractable text.")
+        safe_url = urlsplit(url)._replace(query="", fragment="").geturl()
         return EvidenceDocument(
-            url=url,
+            url=safe_url,
             title=title,
             content_type=content_type,
             sha256=hashlib.sha256(raw).hexdigest(),
