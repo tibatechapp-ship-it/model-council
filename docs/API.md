@@ -1,14 +1,32 @@
 # REST API Reference (v20.0.0)
 
-Run the server:
+Run the server locally:
 
 ```bash
+export MODEL_COUNCIL_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 model-council serve --host 127.0.0.1 --port 8000
-# or: uvicorn model_council.api.app:app --port 8000
 ```
 
-Interactive OpenAPI documentation ships at `/docs`; the raw schema at
+The API fails closed: every route except `GET /health` returns HTTP 503
+until `MODEL_COUNCIL_API_KEY` is configured with at least 32 characters.
+Send it in the `X-API-Key` header. Never place it in a URL or request body.
+Interactive OpenAPI documentation ships at `/docs`; the raw schema is at
 `/openapi.json`.
+
+## Authentication and resource controls
+
+- `GET /health` is public and returns liveness/version only.
+- All other routes require a constant-time checked `X-API-Key`.
+- Per-client limit: 30 authenticated requests per rolling 60 seconds.
+- At most 2 deliberations execute concurrently per process.
+- At most 10 council members (pseudonyms A-J).
+- API request bounds: rounds 0-2, provider timeout at most 60 seconds,
+  max_tokens at most 4096.
+- The API rejects requests whose estimated generation budget exceeds
+  100000 tokens. This is a conservative token ceiling, **not** a currency
+  estimate; provider prices and actual usage vary.
+- The result store and rate limiter are process-local. Run a single trusted
+  instance or put a shared gateway/rate limiter in front of multiple workers.
 
 ## System
 
@@ -20,75 +38,45 @@ Interactive OpenAPI documentation ships at `/docs`; the raw schema at
 
 ### `GET /v1/providers`
 
-Provider introspection:
-
-```json
-{
-  "providers": [
-    {"name": "openai", "label": "OpenAI (Chat Completions)",
-     "env_var": "OPENAI_API_KEY", "default_model": "gpt-4o-mini",
-     "offline": false, "available": false}
-  ]
-}
-```
+Requires `X-API-Key`.
 
 ## Deliberations
 
 ### `POST /v1/deliberations` -> 201
 
-Request body:
+Requires `X-API-Key`.
 
-| Field | Type | Default | Notes |
+| Field | Type | Default | API limit |
 | --- | --- | --- | --- |
 | `question` | string | required | 3..20000 chars |
-| `members` | list[string] | echo demo council | specs `provider:model` |
-| `rounds` | int | 1 | 0..5 |
-| `timeout` | float | 60.0 | seconds per provider call |
+| `members` | list[string] | echo demo council | 1..10 specs |
+| `rounds` | int | 1 | 0..2 |
+| `timeout` | float | 30.0 | greater than 0, at most 60 seconds |
 | `temperature` | float | 0.4 | 0..2 |
-| `max_tokens` | int | 2048 | per call |
-| `metadata` | object | `{}` | free-form string map (stored, unused) |
+| `max_tokens` | int | 2048 | 1..4096 per provider call |
+| `metadata` | object | `{}` | free-form string map |
 
 ```bash
 curl -s -X POST localhost:8000/v1/deliberations \
+  -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
   -H 'content-type: application/json' \
-  -d '{"question":"Should we adopt weekly council reviews?",
-       "members":["openai:gpt-4o-mini","anthropic:claude-3-5-haiku-latest"],
-       "rounds":2}'
+  -d '{"question":"Should we adopt weekly council reviews?"}'
 ```
 
-The response is the **full `DeliberationResult`** (same shape as the
-Python API): `status`, `members`, `positions`, `critiques`, `revisions`,
-`ballots`, `tally`, `winner`, `consensus_score`, `agreements`,
-`disagreements`, `uncertainties`, `errors`, `duration_ms`, `transcript`,
-`council_id`.
+The response is the full `DeliberationResult`. Check `status` for
+`completed`, `partial`, or `failed`. HTTP 401 means the key is missing
+or invalid; 429 means the per-client rate limit was exceeded; 503 means
+the API key is not configured or council capacity is busy; 422 means
+request validation or the estimated token ceiling failed.
 
-Check the `status` field for the outcome: `completed`, `partial` (some
-members failed - see `errors`), or `failed`.
+### Read endpoints
 
-Errors: `400` unknown provider, `422` invalid body (validation).
-
-### `GET /v1/deliberations`
-
-```json
-{"deliberations": [{"council_id": "...", "question": "...",
-                    "status": "completed", "winner": "Optimist",
-                    "consensus_score": 0.41, "created_at": "..."}],
- "count": 1}
-```
-
-### `GET /v1/deliberations/{council_id}` -> 200 | 404
-
-The stored `DeliberationResult`.
-
-### `GET /v1/deliberations/{council_id}/transcript.md`
-
-The verbatim Markdown transcript (`text/plain`), starting with
-`# MODEL-COUNCIL Deliberation Transcript`.
+`GET /v1/deliberations`, `GET /v1/deliberations/{council_id}`, and
+`GET /v1/deliberations/{council_id}/transcript.md` all require the API key.
 
 ## Data handling
 
-- Results live in a bounded, thread-safe, **process-local** store
-  (capacity 128, FIFO eviction). Restarting the server clears it.
-- There is no database, no external persistence, no credential storage.
-- Provider credentials are read from the server environment only and are
-  never echoed in any response.
+- Results live in a bounded, thread-safe, process-local store (capacity 128).
+- Provider credentials are read from the server environment only.
+- Provider errors do not include raw endpoint URLs or response bodies.
+- The rate limiter and concurrency limit are process-local, not distributed.
