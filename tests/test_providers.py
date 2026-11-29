@@ -182,7 +182,6 @@ def test_registry_get_unknown_provider_message():
 
 
 def test_http_errors_never_echo_url_or_response_body(monkeypatch):
-    import httpx
     from model_council.providers import http as provider_http
     from model_council.providers.errors import ProviderRequestError
 
