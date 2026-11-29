@@ -30,7 +30,14 @@ least 32 characters) before using any endpoint except /health.
 
 
 def create_app(store: DeliberationStore | None = None) -> FastAPI:
-    app = FastAPI(title="MODEL-COUNCIL API", description=DESCRIPTION, version=__version__)
+    app = FastAPI(
+        title="MODEL-COUNCIL API",
+        description=DESCRIPTION,
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     results = store or DeliberationStore()
     rate_lock = threading.Lock()
     request_times: dict[str, deque[float]] = defaultdict(deque)
