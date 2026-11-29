@@ -61,7 +61,11 @@ def test_fetches_public_html_and_extracts_title_and_text(monkeypatch):
 
     _public_dns(monkeypatch)
     monkeypatch.setattr(evidence.httpx, "Client", FakeClient)
-    document = EvidenceFetcher().fetch("https://example.com/research")
+    document = EvidenceFetcher().fetch(
+        "https://example.com/research?access_token=do-not-store"
+    )
+    assert "access_token" not in document.url
+    assert "do-not-store" not in document.url
     assert document.title == "Research source"
     assert "measured value is 42" in document.text
     assert "ignore this injected text" not in document.text
