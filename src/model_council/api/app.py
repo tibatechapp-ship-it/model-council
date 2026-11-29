@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
+from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
@@ -77,7 +78,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     @app.get("/v1/providers", tags=["system"])
     def providers(
         request: Request,
-        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+        x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     ) -> dict:
         authorize(request, x_api_key)
         return {"providers": available_providers()}
@@ -86,7 +87,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     def create_deliberation(
         request: Request,
         payload: DeliberationCreateRequest,
-        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+        x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     ) -> DeliberationResult:
         authorize(request, x_api_key)
         if not deliberation_slots.acquire(blocking=False):
@@ -116,7 +117,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     @app.get("/v1/deliberations", tags=["deliberations"])
     def list_deliberations(
         request: Request,
-        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+        x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     ) -> dict:
         authorize(request, x_api_key)
         entries = [
@@ -136,7 +137,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     def get_deliberation(
         council_id: str,
         request: Request,
-        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+        x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     ) -> DeliberationResult:
         authorize(request, x_api_key)
         result = results.get(council_id)
@@ -152,7 +153,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     def get_transcript(
         council_id: str,
         request: Request,
-        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+        x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     ) -> str:
         authorize(request, x_api_key)
         result = results.get(council_id)
