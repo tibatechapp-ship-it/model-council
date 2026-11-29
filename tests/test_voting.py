@@ -71,7 +71,7 @@ def test_two_member_council_has_no_winner_without_decisive_evidence():
 
 
 def test_zero_point_ballots_do_not_create_a_winner():
-    ballots = [Ballot(voter="A", ranking=["C", "B"])]
+    ballots = [Ballot(voter="A", ranking=[])]
     tally = tally_votes(
         ballots,
         member_order=["A", "B", "C"],
