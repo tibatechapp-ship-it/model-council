@@ -42,7 +42,8 @@ class DeliberationCreateRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_resource_budget(self) -> DeliberationCreateRequest:
-        member_count = len(self.members or ["echo:optimist", "echo:skeptic", "echo:pragmatist"])
+        default_members = ["echo:optimist", "echo:skeptic", "echo:pragmatist"]
+        member_count = len(self.members or default_members)
         # Upper-bound generated tokens across POSITION, CRITIQUE, REVISE rounds,
         # and VOTE. This is a conservative token ceiling, not a currency estimate.
         phase_calls_per_member = 2 + (2 * self.rounds)
