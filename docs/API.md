@@ -10,8 +10,9 @@ model-council serve --host 127.0.0.1 --port 8000
 The API fails closed: every route except `GET /health` returns HTTP 503
 until `MODEL_COUNCIL_API_KEY` is configured with at least 32 characters.
 Send it in the `X-API-Key` header. Never place it in a URL or request body.
-Interactive OpenAPI documentation ships at `/docs`; the raw schema is at
-`/openapi.json`.
+Interactive OpenAPI documentation and the raw schema are disabled in this
+minimal authenticated deployment; expose a separately authenticated docs
+service only when required.
 
 ## Authentication and resource controls
 
