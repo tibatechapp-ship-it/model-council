@@ -38,11 +38,13 @@ class GoogleProvider(ModelProvider):
         self.require_available()
         url = (
             f"{self.base_url}/v1beta/models/{self.model}:generateContent"
-            f"?key={self.api_key}"
         )
         data = post_json(
             url,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": self.api_key,
+            },
             payload={
                 "systemInstruction": {
                     "parts": [{"text": request.system}],
