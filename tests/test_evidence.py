@@ -7,8 +7,8 @@ import socket
 import pytest
 
 from model_council.engine.evidence import (
-    EvidenceFetchError,
     EvidenceFetcher,
+    EvidenceFetchError,
     link_claim_to_excerpt,
 )
 
