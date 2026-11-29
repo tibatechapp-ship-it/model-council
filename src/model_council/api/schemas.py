@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from model_council.domain.models import CouncilStatus
 from model_council.providers import parse_member_spec
@@ -19,11 +19,11 @@ class DeliberationCreateRequest(BaseModel):
     """
 
     question: str = Field(min_length=3, max_length=20000)
-    members: list[str] | None = None
-    rounds: int = Field(default=1, ge=0, le=5)
-    timeout: float = Field(default=60.0, gt=0, le=600)
+    members: list[str] | None = Field(default=None, max_length=10)
+    rounds: int = Field(default=1, ge=0, le=2)
+    timeout: float = Field(default=30.0, gt=0, le=60)
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=2048, gt=0, le=32768)
+    max_tokens: int = Field(default=2048, gt=0, le=4096)
     metadata: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("members")
@@ -39,6 +39,20 @@ class DeliberationCreateRequest(BaseModel):
             except ValueError as exc:
                 raise ValueError(str(exc)) from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_resource_budget(self) -> DeliberationCreateRequest:
+        member_count = len(self.members or ["echo:optimist", "echo:skeptic", "echo:pragmatist"])
+        # Upper-bound generated tokens across POSITION, CRITIQUE, REVISE rounds,
+        # and VOTE. This is a conservative token ceiling, not a currency estimate.
+        phase_calls_per_member = 2 + (2 * self.rounds)
+        estimated_tokens = member_count * self.max_tokens * phase_calls_per_member
+        if estimated_tokens > 100_000:
+            raise ValueError(
+                "Request exceeds the 100000-token estimated council budget; "
+                "reduce members, rounds, or max_tokens."
+            )
+        return self
 
 
 class DeliberationListEntry(BaseModel):
