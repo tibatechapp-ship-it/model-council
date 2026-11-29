@@ -101,13 +101,17 @@ class EvidenceFetcher:
         try:
             addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
         except OSError as exc:
-            raise EvidenceFetchError("Evidence source hostname did not resolve.") from exc
+            raise EvidenceFetchError(
+                "Evidence source hostname did not resolve."
+            ) from exc
         if not addresses:
             raise EvidenceFetchError("Evidence source hostname did not resolve.")
         for address in addresses:
             ip = ipaddress.ip_address(address[4][0])
             if not ip.is_global:
-                raise EvidenceFetchError("Evidence source resolves to a non-public address.")
+                raise EvidenceFetchError(
+                    "Evidence source resolves to a non-public address."
+                )
         return host, 443
 
     def fetch(self, url: str) -> EvidenceDocument:
@@ -128,19 +132,29 @@ class EvidenceFetcher:
                     if 300 <= response.status_code < 400:
                         raise EvidenceFetchError("Evidence redirects are not followed.")
                     response.raise_for_status()
-                    content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
-                    if content_type not in {"text/html", "text/plain", "application/xhtml+xml"}:
+                    content_type = (
+                        response.headers.get("content-type", "")
+                        .split(";")[0]
+                        .strip()
+                        .lower()
+                    )
+                    if content_type not in {
+                        "text/html", "text/plain", "application/xhtml+xml"
+                    }:
                         raise EvidenceFetchError("Unsupported evidence content type.")
                     for chunk in response.iter_bytes():
                         total += len(chunk)
                         if total > self.max_bytes:
-                            raise EvidenceFetchError("Evidence source exceeds the byte limit.")
+                            raise EvidenceFetchError(
+                                "Evidence source exceeds the byte limit."
+                            )
                         chunks.append(chunk)
         except EvidenceFetchError:
             raise
         except httpx.HTTPError as exc:
             raise EvidenceFetchError(
-                f"Evidence source request failed ({type(exc).__name__}); details redacted."
+                "Evidence source request failed "
+                f"({type(exc).__name__}); details redacted."
             ) from exc
 
         raw = b"".join(chunks)
@@ -173,7 +187,9 @@ def link_claim_to_excerpt(
     if not claim:
         raise ValueError("Claim must not be empty.")
     if len(excerpt) < 12 or excerpt not in source.text:
-        raise ValueError("Excerpt must be at least 12 characters and occur in the source.")
+        raise ValueError(
+            "Excerpt must be at least 12 characters and occur in the source."
+        )
     return ClaimEvidenceLink(
         claim=claim,
         source_sha256=source.sha256,
