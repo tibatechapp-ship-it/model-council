@@ -107,13 +107,15 @@ Failure semantics: a member that errors in any phase is recorded (phase, message
 ## REST API
 
 ```bash
-model-council serve --host 0.0.0.0 --port 8000
+export MODEL_COUNCIL_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+model-council serve --host 127.0.0.1 --port 8000
 ```
 
 ```bash
 curl -s localhost:8000/health
-curl -s localhost:8000/v1/providers
+curl -s -H "X-API-Key: $MODEL_COUNCIL_API_KEY" localhost:8000/v1/providers
 curl -s -X POST localhost:8000/v1/deliberations \
+     -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
      -H 'content-type: application/json' \
      -d '{"question": "Should we adopt weekly council reviews?", "rounds": 1}'
 curl -s localhost:8000/v1/deliberations/<id>/transcript.md -o transcript.md
@@ -123,7 +125,8 @@ Interactive OpenAPI docs ship at `/docs`. Credentials are read from the **server
 
 ## Security and responsible use
 
-- **Credentials**: providers read keys from environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Keys are never logged, never stored in results, never sent anywhere except the provider endpoint.
+- **Credentials**: provider keys are sent only to their provider endpoints; Gemini uses the `x-goog-api-key` header. Provider URLs, response bodies, and exception details are redacted from errors and transcripts.
+- **API access**: all API routes except `/health` require `X-API-Key`; configure `MODEL_COUNCIL_API_KEY` (at least 32 characters). Requests are rate-limited and deliberations are concurrency- and token-budget-limited.
 - **Model output is untrusted data.** Transcripts and answers are reproduced verbatim for audit, not executed. MODEL-COUNCIL never runs model-generated commands.
 - **No hidden consensus**: agreement is reported as a lexical similarity heuristic and labelled as such. The `EchoProvider` is a deterministic test double - never present its output as real model output.
 - **Data retention**: the API store is bounded and process-local by design; there is no database by default.
