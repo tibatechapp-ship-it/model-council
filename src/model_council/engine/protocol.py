@@ -559,7 +559,12 @@ class ProtocolRunner:
                     results[member] = future.result()
                 except Exception as exc:  # noqa: BLE001 - boundary
                     member.failed = True
-                    message = f"{type(exc).__name__}: {exc}"
+                    # Provider exceptions are untrusted and may contain URLs,
+                    # response bodies, or credentials. Keep diagnostics non-sensitive.
+                    message = (
+                        f"{type(exc).__name__}: provider call failed; "
+                        "exception details redacted."
+                    )
                     errors.append(
                         MemberError(
                             member=member.name, phase=phase, error=message
