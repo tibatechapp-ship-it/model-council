@@ -111,6 +111,8 @@ def test_member_failure_degrades_to_partial(exploding_registry):
     assert result.status == CouncilStatus.PARTIAL
     assert len(result.errors) >= 1
     assert result.errors[0].member == "Broken"
+    assert "provider call failed" in result.errors[0].error
+    assert "provider is down" not in result.errors[0].error
     assert result.winner is not None  # survivors still produce a verdict
     remaining = set(result.members) - {"Broken"}
     assert remaining
@@ -174,6 +176,11 @@ def test_parse_critique_sections():
     assert set(sections) == {"B", "C"}
     assert "clear" in sections["B"]
     assert axes == ["timing of the release", "tail risk"]
+
+
+def test_council_rejects_more_than_ten_members():
+    with pytest.raises(ValueError, match="at most 10"):
+        Council.from_specs(["echo:optimist"] * 11)
 
 
 def test_duplicate_member_names_are_deduplicated():
