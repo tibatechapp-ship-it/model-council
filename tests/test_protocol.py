@@ -113,7 +113,8 @@ def test_member_failure_degrades_to_partial(exploding_registry):
     assert result.errors[0].member == "Broken"
     assert "provider call failed" in result.errors[0].error
     assert "provider is down" not in result.errors[0].error
-    assert result.winner is not None  # survivors still produce a verdict
+    # Two surviving members cannot produce a positive Borda score.
+    assert result.winner is None
     remaining = set(result.members) - {"Broken"}
     assert remaining
 
