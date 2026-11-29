@@ -118,10 +118,11 @@ curl -s -X POST localhost:8000/v1/deliberations \
      -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
      -H 'content-type: application/json' \
      -d '{"question": "Should we adopt weekly council reviews?", "rounds": 1}'
-curl -s localhost:8000/v1/deliberations/<id>/transcript.md -o transcript.md
+curl -s -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
+     localhost:8000/v1/deliberations/<id>/transcript.md -o transcript.md
 ```
 
-Interactive OpenAPI docs ship at `/docs`. Credentials are read from the **server environment only** - never from request bodies, never echoed in responses.
+OpenAPI and interactive docs routes are disabled in this minimal authenticated deployment. Credentials are read from the **server environment only** - never from request bodies, never echoed in responses.
 
 ## Security and responsible use
 
