@@ -7,8 +7,8 @@ Rules (documented in docs/PROTOCOL.md):
   ``n - 2`` points, the next ``n - 3``, ... down to ``0`` (``n`` = council
   size including the voter).
 * Each voter's points are multiplied by the voter's configured ``weight``.
-* Ties are broken by similarity to the rest of the council, then by stable
-  member order - both deterministic and visible in the result.
+* Positive-score ties are broken by consensus similarity, then stable member
+  order. Zero-point ties and councils smaller than three have no winner.
 """
 
 from __future__ import annotations
