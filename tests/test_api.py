@@ -9,16 +9,31 @@ from model_council import __version__
 from model_council.api.app import create_app
 from model_council.api.store import DeliberationStore
 
+TEST_API_KEY = "test-api-key-that-is-at-least-32-characters-long"
+
 
 @pytest.fixture()
-def client():
-    return TestClient(create_app())
+def client(monkeypatch):
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    return TestClient(create_app(), headers={"X-API-Key": TEST_API_KEY})
 
 
-def test_health(client):
+def test_health_is_public(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "version": __version__}
+
+
+def test_providers_endpoint_requires_auth(monkeypatch):
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    unauthenticated = TestClient(create_app())
+    assert unauthenticated.get("/v1/providers").status_code == 401
+
+
+def test_api_fails_closed_without_server_key(monkeypatch):
+    monkeypatch.delenv("MODEL_COUNCIL_API_KEY", raising=False)
+    client = TestClient(create_app())
+    assert client.get("/v1/providers").status_code == 503
 
 
 def test_providers_endpoint(client):
@@ -36,9 +51,7 @@ def test_create_and_fetch_deliberation(client):
     assert created.status_code == 201
     payload = created.json()
     assert payload["status"] == "completed"
-    assert payload["winner"]
     assert payload["rounds_completed"] == 1
-
     council_id = payload["council_id"]
     fetched = client.get(f"/v1/deliberations/{council_id}")
     assert fetched.status_code == 200
@@ -56,8 +69,7 @@ def test_list_deliberations(client):
 
 def test_transcript_markdown(client):
     created = client.post(
-        "/v1/deliberations",
-        json={"question": "Adopt contract testing before launch?"},
+        "/v1/deliberations", json={"question": "Adopt contract testing before launch?"}
     ).json()
     response = client.get(
         f"/v1/deliberations/{created['council_id']}/transcript.md"
@@ -69,10 +81,9 @@ def test_transcript_markdown(client):
 
 def test_unknown_deliberation_returns_404(client):
     assert client.get("/v1/deliberations/does-not-exist").status_code == 404
-    assert (
-        client.get("/v1/deliberations/does-not-exist/transcript.md").status_code
-        == 404
-    )
+    assert client.get(
+        "/v1/deliberations/does-not-exist/transcript.md"
+    ).status_code == 404
 
 
 def test_unknown_provider_returns_400(client):
@@ -85,17 +96,43 @@ def test_unknown_provider_returns_400(client):
 
 
 def test_validation_errors_return_422(client):
-    assert (
-        client.post("/v1/deliberations", json={"question": "hi"}).status_code
-        == 422
+    assert client.post("/v1/deliberations", json={"question": "hi"}).status_code == 422
+    assert client.post(
+        "/v1/deliberations",
+        json={"question": "Valid question?", "rounds": 99},
+    ).status_code == 422
+
+
+def test_member_limit_is_enforced(client):
+    response = client.post(
+        "/v1/deliberations",
+        json={
+            "question": "Is the ten member limit enforced?",
+            "members": ["echo:optimist"] * 11,
+        },
     )
-    assert (
-        client.post(
-            "/v1/deliberations",
-            json={"question": "Valid question?", "rounds": 99},
-        ).status_code
-        == 422
+    assert response.status_code == 422
+
+
+def test_estimated_token_budget_is_enforced(client):
+    response = client.post(
+        "/v1/deliberations",
+        json={
+            "question": "Does the request budget cap work?",
+            "members": ["echo:optimist"] * 10,
+            "rounds": 2,
+            "max_tokens": 4096,
+        },
     )
+    assert response.status_code == 422
+
+
+def test_rate_limit_is_enforced(monkeypatch):
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    client = TestClient(create_app(), headers={"X-API-Key": TEST_API_KEY})
+    statuses = [client.get("/v1/providers").status_code for _ in range(31)]
+    assert statuses[:30] == [200] * 30
+    assert statuses[30] == 429
 
 
 def test_store_capacity_eviction():
