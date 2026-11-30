@@ -19,22 +19,22 @@ the latest available patch. Prerelease interpreters are not production baselines
 
 ## Developer setup
 
-Install uv from its official distribution channel and verify the artifact
-according to upstream instructions. Do not pipe an unverified remote installer
-directly into a privileged shell.
+The current uv stable release checked on 2026-11-30 is 0.13.10. Install uv from
+its official distribution channel and verify the artifact according to upstream
+instructions. Do not pipe an unverified remote installer directly into a privileged shell.
 
 From the repository root:
 
 ~~~bash
 uv python install 3.15
 uv python pin 3.15
-uv venv
-uv pip install -e ".[dev,mcp]"
+uv lock
+uv sync --extra dev --extra mcp
 ~~~
 
-No uv.lock is committed yet. Until a lockfile is generated and reviewed,
-dependency resolution is version-range based, not fully reproducible. Generate
-and commit a reviewed lockfile before calling the environment hermetic.
+The repository does not yet commit uv.lock. The commands above generate it;
+review and commit that lockfile so subsequent uv sync operations are reproducible.
+Until the lockfile is committed, dependency resolution remains version-range based.
 
 ## Quality and security checks
 
@@ -60,7 +60,7 @@ clients. New integrations use MCPServer and Client, not the v1 FastMCP import.
 Install the optional integration:
 
 ~~~bash
-uv pip install -e ".[mcp]"
+uv sync --extra mcp
 ~~~
 
 Run the local stdio server:
