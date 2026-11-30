@@ -106,7 +106,10 @@ class ExecutionController:
                 error="protocol_not_completed",
             )
         governance = getattr(result, "governance", None)
-        if governance is not None:
+        if governance is None and plan.governance_assignments:
+            # A required governance team that emits no report is incomplete.
+            ledger.human_approval_required = True
+        elif governance is not None:
             governance_status = (
                 governance.get("status") if isinstance(governance, dict) else None
             )

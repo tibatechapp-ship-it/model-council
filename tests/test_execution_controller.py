@@ -187,3 +187,37 @@ def test_missing_governance_status_fails_closed_to_human_gate(monkeypatch):
         "Review this change.", profile, plan, policy
     )
     assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN
+
+
+
+def test_missing_required_governance_report_forces_human_gate(monkeypatch):
+    profile, plan, policy = make_inputs("low")
+    governance_roles = [
+        "chair", "red_team", "evidence_auditor",
+        "methodology_auditor", "security_cost_auditor",
+    ]
+    governance_members = [
+        CandidateMember(
+            member_id=f"governance-{index}",
+            provider_family="echo",
+            model_id="optimist",
+        )
+        for index, _ in enumerate(governance_roles)
+    ]
+    policy = policy.model_copy(update={
+        "allowed_members": list(policy.allowed_members) + governance_members
+    })
+    profile = profile.model_copy(update={
+        "required_governance_roles": governance_roles
+    })
+    plan = plan.model_copy(update={
+        "governance_assignments": [
+            {"role": role, "member_id": f"governance-{index}"}
+            for index, role in enumerate(governance_roles)
+        ]
+    })
+    fake_completed_council(monkeypatch, governance=None)
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN

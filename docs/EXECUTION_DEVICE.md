@@ -39,8 +39,9 @@ revision as separate management phases.
   because a policy field exists.
 - A non-completed protocol result or raised runtime exception is not recorded
   as successful completion.
-- A governance `blocked` outcome blocks execution; `review_required`, missing,
-  or malformed governance status forces the human decision gate.
+- A governance `blocked` outcome blocks execution; `review_required`, a missing
+  report for a required governance team, or a malformed status forces the
+  human decision gate.
 - High/critical stakes stop at the human decision gate. The returned
   `ExecutionOutcome` carries the in-memory ledger handle needed to record an
   explicit approval or denial.
