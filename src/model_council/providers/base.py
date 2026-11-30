@@ -14,6 +14,7 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
+from model_council.providers.completion import ProviderCompletion
 from model_council.providers.errors import ProviderUnavailableError
 
 
@@ -81,6 +82,20 @@ class ModelProvider(ABC):
     @abstractmethod
     def complete(self, request: CompletionRequest) -> str:
         """Return the model completion text for ``request``."""
+
+    def complete_with_metadata(
+        self, request: CompletionRequest
+    ) -> ProviderCompletion:
+        """Return completion text and observed telemetry.
+
+        Legacy providers remain compatible. Unless a provider overrides this
+        method and parses its native usage fields, token counts and request ID
+        are deliberately reported as unavailable rather than estimated.
+        """
+        return ProviderCompletion(
+            text=self.complete(request),
+            usage_source="unavailable",
+        )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<{type(self).__name__} model={self.model!r}>"
