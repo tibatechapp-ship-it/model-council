@@ -23,6 +23,10 @@ to silently change production behavior.
 6. **Evolve playbooks** — create a new immutable `PlaybookVersion` linked to
    source run IDs; record explicit reviewer identity when approved.
 
+## Bounded autonomous research loop
+
+`AutonomousResearchEngine` connects a proposal generator to an explicitly injected approved experiment runner. It passes prior evidence into each next proposal, enforces a session identity, bounds iterations to 1–20, records runner failures, rejects mismatched or duplicate run evidence, and computes a Pareto frontier over eligible candidates. The engine never executes model-generated code itself. The runner must enforce its own isolated sandbox and permission policy. Sessions always require human review; no automatic playbook approval or deployment occurs.
+
 ## Multi-objective discovery
 
 `rank_experiment_portfolio` compares candidates on a shared proposal and benchmark suite, then returns a Pareto frontier. It does not collapse latency, accuracy, cost, or other competing objectives into an arbitrary single score. Unreproducible, independently unverified, or failure-marked candidates are excluded. This is a deterministic frontier calculation, not a statistical significance test.
