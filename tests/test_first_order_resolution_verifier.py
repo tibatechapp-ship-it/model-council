@@ -68,3 +68,13 @@ def test_rejects_a_forged_substitution_that_does_not_unify_the_pivot():
     left, right, inference = example()
     forged = inference.model_copy(update={"substitution": {}})
     assert not verify_first_order_resolution_inference(left, right, forged)
+
+
+def test_rejects_cyclic_forged_substitution():
+    left = (lit("P", variable("x")), lit("Q", variable("x")))
+    right = (lit("P", function("a"), negated=True),)
+    inference = resolve_first_order_clauses(left, right)[0]
+    forged = inference.model_copy(
+        update={"substitution": {"x": function("f", variable("x"))}}
+    )
+    assert not verify_first_order_resolution_inference(left, right, forged)
