@@ -58,6 +58,7 @@ records, one for A and one for B:
     {
       "task_id": "math-001",
       "blind_system": "A",
+      "domain": "mathematics",
       "adjudicated": true,
       "scores": {
         "correctness": 4,
@@ -74,7 +75,7 @@ records, one for A and one for B:
       "adjudication_sha256": "64 lowercase hexadecimal characters"
     }
 
-The adjudication digest identifies a frozen worksheet and evidence references.
+The domain must be one of: mathematics, software_engineering_security,\nscientific_reasoning, multi_step_reasoning, uncertainty_abstention, or\nlong_horizon_memory_recovery. Both aliases in a pair must use the same domain.\nThe report includes per-domain score and win breakdowns.\n\nThe adjudication digest identifies a frozen worksheet and evidence references.
 It detects accidental mismatch; it does not authenticate a rater or prove the
 artifact is truthful. Do not put the A/B identity key, raw answers, secrets, or
 personal data in the scoring file.
