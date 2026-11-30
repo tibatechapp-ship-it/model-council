@@ -315,7 +315,7 @@ class SpecialistRuntime:
             status = "needs_review" if status != "failed" else status
         if reviewer_result.status != "completed":
             warnings.append(
-                "Independent reviewer did not complete; candidate result " "cannot be accepted."
+                "Independent reviewer unavailable; acceptance is blocked."
             )
             if status != "failed":
                 status = "needs_review"
