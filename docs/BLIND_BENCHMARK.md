@@ -134,3 +134,24 @@ beats any model.
 The first scoring harness and its unit tests are proposed on a dedicated
 branch. The benchmark task corpus, independent adjudicators, sealed identity
 key, real model runs, and execution evidence have not yet been supplied.
+
+
+## Oracle-gated benchmark scoring entry point
+
+For an operator-controlled benchmark run, use
+`evaluate_admitted_benchmark` from `model_council.evaluation`. Supply the
+independently adjudicated score records together with exactly one execution
+pair per scored task. Each pair entry contains `left`, `right`,
+`task_pack`, and `attestations`; the operator supplies the private evidence
+registry, reviewer trust store, and persistent replay store. The orchestration
+preflights score validity and task coverage before consuming one-time reviewer
+nonces, then admits every pair through the Oracle Gate before returning a
+benchmark verdict.
+
+The lower-level `evaluate_records` / `evaluate_jsonl` functions remain
+statistics-only utilities for already adjudicated records. They do not perform
+oracle admission. Their direct use must not be represented as a fully
+oracle-admitted benchmark run. This library entry point does not itself invoke
+providers, create sandboxes, enforce runtime budgets, guarantee blinding, or
+secure the operator's stores; those remain separate runner and deployment
+responsibilities. No production benchmark run is implied by passing its tests.
