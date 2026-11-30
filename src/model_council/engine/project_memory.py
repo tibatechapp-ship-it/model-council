@@ -240,6 +240,9 @@ class ProjectMemoryStore:
             raise ValueError("Provide exactly one of source_ref or invalidation_key.")
         now = time.time()
         with self._connect() as db:
+            # Serialize key-based selection and invalidation with concurrent
+            # remember() calls so newly inserted rows cannot escape this pass.
+            db.execute("BEGIN IMMEDIATE")
             if source_ref:
                 cursor = db.execute(
                     """UPDATE project_memory SET invalidated_at=?
@@ -258,6 +261,7 @@ class ProjectMemoryStore:
                     if invalidation_key in json.loads(row["invalidation_keys"])
                 ]
                 if not ids:
+                    db.execute("COMMIT")
                     return 0
                 placeholders = ",".join("?" for _ in ids)
                 cursor = db.execute(
@@ -265,6 +269,7 @@ class ProjectMemoryStore:
                     f"WHERE memory_id IN ({placeholders})",
                     (now, *ids),
                 )
+            db.execute("COMMIT")
             return int(cursor.rowcount)
 
     def start_task(self, *, project_id: str, objective: str) -> str:
