@@ -185,8 +185,10 @@ def test_familywise_correction_blocks_unadjusted_multi_domain_false_positive():
         for index in range(30):
             a_wins = index < 22
             records.extend([
-                {**record(f"{domain}-{index}", "A", 4 if a_wins else 1), "domain": domain},
-                {**record(f"{domain}-{index}", "B", 1 if a_wins else 4), "domain": domain},
+                {**record(f"{domain}-{index}", "A", 4 if a_wins else 1),
+                 "domain": domain},
+                {**record(f"{domain}-{index}", "B", 1 if a_wins else 4),
+                 "domain": domain},
             ])
 
     scoped = evaluate_records(

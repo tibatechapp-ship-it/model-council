@@ -246,6 +246,10 @@ def evaluate_records(
             domain_stat["ties"] += 1
 
     pair_count = len(grouped)
+    # Bonferroni controls the one-sided family-wise error across required domains.
+    familywise_z = statistics.NormalDist().inv_cdf(
+        1.0 - FAMILYWISE_ALPHA / len(required)
+    )
     domain_verdicts: dict[str, str] = {}
     for domain in sorted(required):
         item = domain_totals.get(domain)
@@ -329,7 +333,7 @@ def evaluate_records(
                             item["wins"]["B" if alias == "A" else "A"],
                             z=familywise_z,
                         ), 6)
-                        if item["wins"][alias] + item["wins"]["B" if alias == "A" else "A"] > 0
+                        if (item["wins"][alias] + item["wins"]["B" if alias == "A" else "A"] > 0)
                         else None
                     )
                     for alias in SYSTEMS
