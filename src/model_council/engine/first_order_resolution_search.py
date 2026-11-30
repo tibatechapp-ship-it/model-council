@@ -346,7 +346,10 @@ def build_first_order_resolution_refutation(
                     key = _clause_key(resolvent)
                     if key in known:
                         continue
-                    if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                    if (
+                        len(steps) >= max_resolution_steps
+                        or len(records) >= max_clauses
+                    ):
                         return FirstOrderResolutionSearchResult(
                             status="unknown",
                             generated_steps=len(steps),
