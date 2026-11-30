@@ -68,15 +68,9 @@ def validate_task_pack_data(pack: dict[str, Any]) -> dict[str, Any]:
     mismatched = [task["task_id"] for task in pack["tasks"] if task["split"] != pack["split"]]
     if mismatched:
         raise ArtifactValidationError("task split differs from pack split for: " + ", ".join(mismatched))
-    self_reviewed = [
-        task["task_id"]
-        for task in pack["tasks"]
-        if task["author_id"] in task["oracle"]["reviewer_ids"]
-    ]
+    self_reviewed = [task["task_id"] for task in pack["tasks"] if task["author_id"] in task["oracle"]["reviewer_ids"]]
     if self_reviewed:
-        raise ArtifactValidationError(
-            "oracle reviewer must differ from task author for: " + ", ".join(self_reviewed)
-        )
+        raise ArtifactValidationError("oracle reviewer must differ from task author for: " + ", ".join(self_reviewed))
     return {
         "valid": True,
         "kind": "task-pack",
