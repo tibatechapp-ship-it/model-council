@@ -8,6 +8,8 @@ from model_council.providers.base import CompletionRequest, ModelProvider
 from model_council.providers.errors import ProviderResponseError
 from model_council.providers.http import post_json_response
 from model_council.providers.telemetry import completion_with_usage
+
+
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
 class GoogleProvider(ModelProvider):
     name = "google"
