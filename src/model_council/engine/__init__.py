@@ -5,10 +5,12 @@ from model_council.engine.config import DeliberationConfig
 from model_council.engine.council import Council, CouncilMember
 from model_council.engine.dpll_search import (
     CNFProblem,
+    FormulaEntailmentResult,
     LogicClause,
     LogicLiteral,
     SATSearchResult,
     SearchEvent,
+    check_formula_entailment,
     solve_cnf,
 )
 from model_council.engine.execution import (
@@ -97,10 +99,12 @@ from model_council.engine.results import (
 __all__ = [
     "AgentManager",
     "CNFProblem",
+    "FormulaEntailmentResult",
     "LogicClause",
     "LogicLiteral",
     "SATSearchResult",
     "SearchEvent",
+    "check_formula_entailment",
     "solve_cnf",
     "EntailmentResult",
     "LogicFormula",
