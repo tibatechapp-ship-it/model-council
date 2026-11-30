@@ -183,7 +183,7 @@ def test_capability_mismatch_fails_closed(profile, policy, plan):
         **policy.model_dump(),
         "allowed_members": [
             policy.allowed_members[0].model_copy(update={"capabilities": ["chair"]}),
-            policy.allowed_members[1],
+            policy.allowed_members[1].model_copy(update={"capabilities": ["chair"]}),
         ],
     })
     result = validate_management_plan(profile, plan, restricted)
