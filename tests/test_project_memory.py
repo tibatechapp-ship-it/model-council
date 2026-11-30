@@ -86,3 +86,17 @@ def test_task_terminal_state_is_immutable(memory):
         memory.finish_task(
             task_id=task_id, project_id="alpha", state="failed", result={},
         )
+
+
+def test_arabic_project_memory_is_searchable(memory):
+    memory.remember(
+        project_id="مشروع-ألف",
+        content="قاعدة البيانات تستخدم معاملات SQLite وتحتاج إلى استعادة بعد التعطل.",
+        source_ref="وثيقة-الهندسة.md",
+        source_version="نسخة-١",
+        trust_level="user_confirmed",
+    )
+    matches = memory.search(
+        project_id="مشروع-ألف", query="استعادة SQLite بعد التعطل"
+    )
+    assert len(matches) == 1
