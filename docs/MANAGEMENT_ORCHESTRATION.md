@@ -3,10 +3,9 @@
 ## Status
 
 The repository contains typed planning, a constrained chair proposal boundary,
-provider preflight, an atomic runtime controller, and an optional SQLite
-persistence primitive. The SQLite store is not yet automatically wired into
-every controller transition. Evidence acquisition, durable controller
-integration, and automatic provider recovery are not implemented.
+provider preflight, an atomic runtime controller, and optional SQLite
+persistence wired into controller transitions when configured. Evidence
+acquisition and automatic provider recovery are not implemented.
 
 ## Governing rule
 
@@ -53,13 +52,13 @@ prefixes, plan hash/version identity, and optional idempotency keys. Interrupted
 RUNNING records are changed to FAILED at recovery; provider work is never
 replayed automatically. AWAITING_HUMAN records remain pending.
 
-This is a persistence primitive, not yet automatic controller integration.
+When configured, the controller persists its initial record before provider
+work and appends every observed transition, including the final human decision.
 SQLite is not tamper-resistant, encrypted, distributed, or an authenticated
 approval service. See `docs/DURABLE_EXECUTION_STORE.md`.
 
 ## Explicit limitations
 
-- No automatic persistence hook is connected to ExecutionController yet.
 - No durable resume/recovery of provider work; recovery marks interrupted
   RUNNING executions failed and requires a new explicit attempt.
 - Provider-call, token, and USD cost telemetry remain unknown.
@@ -97,8 +96,9 @@ the tested task profile and benchmark version.
 
 ## Remaining implementation order
 
-- **M2b.1:** wire SQLite persistence into every observed controller transition
-  and human decision, with restart and failure tests.
+- **M2b.1:** controller persistence integration is implemented and covered by
+  transition, approval, and failure tests; next add concurrent-writer and
+  process-restart integration tests.
 - **M2b.2:** add authoritative provider call/token instrumentation; cost only
   from authoritative billing telemetry.
 - **M2c:** unify deadline/cancellation semantics without claiming arbitrary
