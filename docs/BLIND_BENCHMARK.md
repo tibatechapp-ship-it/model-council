@@ -13,10 +13,12 @@ intelligence from a small or self-selected sample.
    prompts, tool permissions, resource budgets, and stopping rules before runs.
 2. Include distinct strata: mathematics, software engineering/security,
    scientific reasoning, multi-step reasoning, uncertainty/abstention, and
-   long-horizon memory/recovery tasks.
-3. Use at least 30 paired tasks for a preliminary decision; use substantially
-   larger held-out sets for any public superiority claim. Tasks must be
-   representative, non-duplicated, and protected from training or prompt leakage.
+   long-horizon memory/recovery, abstract reasoning, browser research, computer use, tool-use, safety robustness, factuality, and long-context reasoning tasks.
+3. Require at least 30 complete paired tasks overall and at least 10 pairs in
+   every domain included in a scoped decision. A broad overall verdict requires
+   coverage and a positive decision in every registered domain; missing domains
+   force `no_winner`. Use substantially larger sealed holdouts for public claims.
+   Tasks must be representative, non-duplicated, and protected from leakage.
 4. Run both systems against the same task, information, deadline, and budget.
    Randomize run order. Preserve raw outputs and execution artifacts.
 5. Replace system identities with opaque aliases A/B. Keep the identity key
@@ -89,7 +91,9 @@ personal data in the scoring file.
 
 Run from the repository root:
 
-    python -m model_council.evaluation.paired --input adjudications.jsonl --minimum-pairs 30
+    python -m model_council.evaluation.paired --input adjudications.jsonl --minimum-pairs 30 --minimum-pairs-per-domain 10
+
+For a deliberately scoped result, pass explicit domains, for example `--domains mathematics`. A scoped result cannot be described as general superiority.
 
 The report compares paired weighted scores. It declares A or B only when all
 of the following hold:
