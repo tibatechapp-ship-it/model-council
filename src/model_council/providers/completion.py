@@ -23,6 +23,15 @@ class ProviderCompletion(BaseModel):
     usage_source: Literal["provider_reported", "unavailable"] = "unavailable"
 
     @property
+    def usage_status(self) -> Literal["complete", "partial", "unavailable"]:
+        """Describe whether both, one, or neither token count was reported."""
+        if self.input_tokens is not None and self.output_tokens is not None:
+            return "complete"
+        if self.input_tokens is not None or self.output_tokens is not None:
+            return "partial"
+        return "unavailable"
+
+    @property
     def has_reported_usage(self) -> bool:
         """Whether both token counts were explicitly supplied by the provider."""
         return (
