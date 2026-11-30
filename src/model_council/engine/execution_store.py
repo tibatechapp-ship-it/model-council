@@ -250,7 +250,7 @@ class SQLiteExecutionStore:
             ).fetchall()
             if len(snapshot.events) < len(stored):
                 raise ExecutionStoreError("Snapshot cannot remove persisted events.")
-            for old, new in zip(stored, snapshot.events):
+            for old, new in zip(stored, snapshot.events, strict=False):
                 if (
                     old["sequence"] != new.sequence
                     or old["event_json"] != self._json(new)
