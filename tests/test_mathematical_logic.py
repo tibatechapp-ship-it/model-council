@@ -9,6 +9,7 @@ from model_council.engine.mathematical_logic import (
     disjunction,
     evaluate_formula,
     iff,
+    LogicFormula,
     implies,
     negate,
     truth_table,
@@ -75,7 +76,7 @@ def test_evaluation_rejects_missing_and_non_boolean_assignments():
 
 def test_formula_shape_is_validated():
     with pytest.raises(ValueError, match="exactly one operand"):
-        negate(p := atom("P"),)
+        LogicFormula(operator="not")
 
 
 def test_truth_table_has_a_hard_variable_limit():
