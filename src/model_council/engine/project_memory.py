@@ -49,6 +49,11 @@ class ProjectMemoryStore:
     def _initialize(self) -> None:
         with self._connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
+            schema_version = db.execute("PRAGMA user_version").fetchone()[0]
+            if schema_version > 1:
+                raise RuntimeError(
+                    f"Unsupported project-memory schema version: {schema_version}"
+                )
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS project_memory (
@@ -91,6 +96,7 @@ class ProjectMemoryStore:
                     ON task_checkpoints(task_id, created_at);
                 """
             )
+            db.execute("PRAGMA user_version = 1")
 
     @staticmethod
     def _project(project_id: str) -> str:
@@ -291,6 +297,44 @@ class ProjectMemoryStore:
             )
             if cursor.rowcount != 1:
                 raise ValueError("Task is missing, foreign, or no longer running.")
+
+
+    def recover_interrupted_tasks(self, *, project_id: str | None = None) -> int:
+        """Mark abandoned running tasks for review; never replay provider work."""
+        if project_id is not None:
+            project = self._project(project_id)
+        now = time.time()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if project_id is None:
+                cursor = db.execute(
+                    """UPDATE task_runs SET state='needs_review', updated_at=?,
+                       result_json=? WHERE state='running'""",
+                    (
+                        now,
+                        json.dumps(
+                            {"recovery": "process_interruption",
+                             "automatic_replay": False},
+                            sort_keys=True,
+                        ),
+                    ),
+                )
+            else:
+                cursor = db.execute(
+                    """UPDATE task_runs SET state='needs_review', updated_at=?,
+                       result_json=? WHERE state='running' AND project_id=?""",
+                    (
+                        now,
+                        json.dumps(
+                            {"recovery": "process_interruption",
+                             "automatic_replay": False},
+                            sort_keys=True,
+                        ),
+                        project,
+                    ),
+                )
+            db.execute("COMMIT")
+            return int(cursor.rowcount)
 
     def get_task(self, *, task_id: str, project_id: str) -> dict[str, Any] | None:
         project = self._project(project_id)
