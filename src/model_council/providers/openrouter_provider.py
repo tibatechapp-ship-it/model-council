@@ -11,6 +11,7 @@ from model_council.providers.telemetry import completion_with_usage
 
 
 
+
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 class OpenRouterProvider(ModelProvider):
     name = "openrouter"
