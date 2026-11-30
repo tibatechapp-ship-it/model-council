@@ -6,7 +6,6 @@ permissions, modify the host, or promote a playbook automatically.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -39,15 +38,7 @@ class ExperimentProposal(BaseModel):
     hypothesis: str = Field(min_length=1, max_length=4000)
     success_criteria: tuple[str, ...] = Field(min_length=1, max_length=20)
     sandbox: SandboxProfile = SandboxProfile.PURE
-    allowed_capabilities: tuple[
-        Literal[
-            "read_project_snapshot",
-            "run_tests",
-            "run_benchmarks",
-            "write_sandbox",
-        ],
-        ...,
-    ] = ()
+    allowed_capabilities: tuple[str, ...] = ()
     network_access: bool = False
     secret_access: bool = False
     host_execution: bool = False
@@ -55,6 +46,16 @@ class ExperimentProposal(BaseModel):
 
     @model_validator(mode="after")
     def enforce_safety_boundary(self) -> ExperimentProposal:
+        allowed = {
+            "read_project_snapshot",
+            "run_tests",
+            "run_benchmarks",
+            "write_sandbox",
+        }
+        if any(capability not in allowed for capability in self.allowed_capabilities):
+            raise ValueError("Research proposal contains an unknown capability.")
+        if len(self.allowed_capabilities) != len(set(self.allowed_capabilities)):
+            raise ValueError("Research proposal capabilities must be unique.")
         if self.secret_access or self.host_execution:
             raise ValueError(
                 "Research proposals cannot request secrets or host execution."
@@ -105,7 +106,7 @@ class ExperimentEvidence(BaseModel):
     @model_validator(mode="after")
     def validate_verifier_provenance(self) -> ExperimentEvidence:
         if self.independent_verification_passed and not self.verifier_revision:
-            raise ValueError("A passing independent verifier requires its revision.")
+            raise ValueError("A passing independent verifier requires verifier revision.")
         metric_names = [metric.name for metric in self.metrics]
         if len(metric_names) != len(set(metric_names)):
             raise ValueError("Metric names must be unique within an evidence record.")
