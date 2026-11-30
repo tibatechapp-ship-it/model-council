@@ -159,14 +159,24 @@ def test_unknown_schema_version_is_rejected(tmp_path):
     path = tmp_path / "future-schema.sqlite3"
     with sqlite3.connect(path) as connection:
         connection.execute(
-            "CREATE TABLE schema_info (singleton INTEGER PRIMARY KEY, schema_version INTEGER NOT NULL)"
+            "CREATE TABLE schema_info ("
+            "singleton INTEGER PRIMARY KEY, "
+            "schema_version INTEGER NOT NULL)"
         )
         connection.execute(
-            "INSERT INTO schema_info(singleton, schema_version) VALUES (1, 999)"
+            "INSERT INTO schema_info(singleton, schema_version) "
+            "VALUES (1, 999)"
         )
 
     with pytest.raises(ExecutionStoreError, match="Unsupported"):
         SQLiteExecutionStore(path)
+    with sqlite3.connect(path) as connection:
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+    assert tables == {"schema_info"}
 
 
 def test_projection_cannot_change_without_an_event(tmp_path):
