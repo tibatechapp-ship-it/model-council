@@ -17,6 +17,7 @@ adding a provider means adding one module and one line here.
 from __future__ import annotations
 
 from model_council.providers.base import ModelProvider
+from model_council.providers.completion import ProviderCompletion
 from model_council.providers.echo import EchoProvider
 
 PROVIDER_CLASSES: dict[str, type[ModelProvider]] = {
