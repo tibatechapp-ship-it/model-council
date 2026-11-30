@@ -1,8 +1,8 @@
 """Concurrency and crash-atomicity tests for the SQLite execution store."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+import concurrent.futures
+import datetime
 import sqlite3
 import subprocess
 import sys
@@ -34,7 +34,7 @@ def snapshot(status: ExecutionStatus = ExecutionStatus.CREATED) -> ExecutionSnap
                 sequence=1,
                 event_type="created",
                 detail="Validated plan accepted; no provider work performed.",
-                timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                timestamp=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc),
             )
         ],
         human_approval_required=False,
@@ -48,7 +48,7 @@ def started(detail: str) -> ExecutionSnapshot:
         sequence=2,
         event_type="started",
         detail=detail,
-        timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        timestamp=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc),
     )
     return initial.model_copy(update={
         "status": ExecutionStatus.RUNNING,
@@ -69,7 +69,7 @@ def test_concurrent_identical_append_is_idempotent(tmp_path):
         barrier.wait(timeout=5)
         return store.append(candidate, plan_hash=PLAN_HASH)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(append, [first_store, second_store]))
 
     assert results == [candidate, candidate]
@@ -98,7 +98,7 @@ def test_concurrent_conflicting_append_cannot_overwrite_winner(tmp_path):
         except ExecutionStoreError:
             return "rejected"
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         outcomes = list(pool.map(append, enumerate(candidates)))
 
     assert sorted(outcomes) == ["committed", "rejected"]
