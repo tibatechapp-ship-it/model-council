@@ -128,7 +128,7 @@ def test_failure_notes_block_promotion_even_when_metrics_improve():
 
 
 def test_passing_independent_verifier_requires_verifier_revision():
-    with pytest.raises(ValueError, match="verifier revision"):
+    with pytest.raises(ValueError, match="requires its revision"):
         evidence(verifier_revision=None)
 
 
