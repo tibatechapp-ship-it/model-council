@@ -66,7 +66,7 @@ def test_specialist_runtime_calls_roles_and_persists_trace(tmp_path):
     assert result.independence_warnings
     reviewer_call = FakeProvider.calls[-1]
     assert "OTHER SPECIALIST OUTPUTS" in reviewer_call.user
-    assert result.human_gate_required is False
+    assert result.human_gate_required is True
     stored = memory.get_task(task_id=result.task_id, project_id="repo-a")
     assert stored["state"] == "needs_review"
     assert {item["stage"] for item in stored["checkpoints"]} == {
