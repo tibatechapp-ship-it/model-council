@@ -55,6 +55,22 @@ from model_council.engine.mathematical_reasoning import (
     match_theorems,
     propose_strategies,
 )
+from model_council.engine.mathematical_logic import (
+    EntailmentResult,
+    LogicFormula,
+    TruthRow,
+    TruthTableResult,
+    atom,
+    check_entailment,
+    conjunction,
+    disjunction,
+    evaluate_formula,
+    formula_symbols,
+    iff,
+    implies,
+    negate,
+    truth_table,
+)
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import (
     SpecialistResult,
@@ -72,6 +88,20 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "EntailmentResult",
+    "LogicFormula",
+    "TruthRow",
+    "TruthTableResult",
+    "atom",
+    "check_entailment",
+    "conjunction",
+    "disjunction",
+    "evaluate_formula",
+    "formula_symbols",
+    "iff",
+    "implies",
+    "negate",
+    "truth_table",
     "MathematicalFrame",
     "ProofObligation",
     "ProofObligationGraph",
