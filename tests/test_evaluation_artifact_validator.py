@@ -23,7 +23,8 @@ def valid_task() -> dict:
                    "reviewer_ids": ["reviewer-opaque-2"],
                    "reviewed_at": "2026-11-30T00:10:00Z",
                    "review_method": "exact_recomputation",
-                   "review_evidence_digest": "sha256:" + "c" * 64},
+                   "review_evidence_digest": "sha256:" + "c" * 64,
+                   "review_evidence_ref": "review-artifact://rev-00000001"},
         "grading_method": {"type": "exact_match", "grader_ref": None, "parameters": {}},
         "difficulty": "introductory",
         "source_provenance": {"kind": "original", "description": "Original controlled task.",
@@ -234,5 +235,19 @@ def test_dual_verified_oracle_accepts_two_independent_reviewer_ids():
 def test_oracle_review_evidence_digest_must_be_sha256():
     pack = valid_pack()
     pack["tasks"][0]["oracle"]["review_evidence_digest"] = "not-a-digest"
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_task_pack_data(pack)
+
+
+def test_oracle_review_evidence_reference_is_required_and_opaque():
+    pack = valid_pack()
+    del pack["tasks"][0]["oracle"]["review_evidence_ref"]
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_task_pack_data(pack)
+
+
+def test_oracle_review_evidence_reference_rejects_paths_and_urls():
+    pack = valid_pack()
+    pack["tasks"][0]["oracle"]["review_evidence_ref"] = "https://example.invalid/private-review"
     with pytest.raises(ArtifactValidationError, match="failed schema validation"):
         validate_task_pack_data(pack)
