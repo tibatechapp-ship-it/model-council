@@ -5,7 +5,10 @@ import hashlib
 import pytest
 from test_oracle_gate import make_pack, setup_review
 
-from model_council.evaluation.admitted_pair import EvaluationAdmissionError
+from model_council.evaluation.admitted_pair import (
+    BudgetVerificationError,
+    EvaluationAdmissionError,
+)
 from model_council.evaluation.benchmark_admission import (
     BenchmarkAdmissionError,
     evaluate_admitted_benchmark,
@@ -175,3 +178,33 @@ def test_replayed_attestation_cannot_score_second_benchmark(tmp_path):
     evaluate_admitted_benchmark(score_records(task["task_id"]), [pair], **kwargs)
     with pytest.raises(Exception, match="oracle admission rejected"):
         evaluate_admitted_benchmark(score_records(task["task_id"]), [pair], **kwargs)
+
+
+def test_unavailable_runtime_measurements_block_oracle_admission_before_nonce(tmp_path):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    for side in ("left", "right"):
+        run_record = pair[side]
+        run_record["schema_version"] = 2
+        run_record["observed"].update(
+            {
+                "input_tokens": None,
+                "output_tokens": None,
+                "usage_status": "unavailable",
+                "cost_usd": None,
+                "cost_status": "unavailable",
+                "retries": None,
+                "retry_status": "unavailable",
+            }
+        )
+    with pytest.raises(BudgetVerificationError, match="budget verification is not_evaluable"):
+        evaluate_admitted_benchmark(
+            score_records(task["task_id"]),
+            [pair],
+            evidence_registry=registry,
+            trust_store=trust,
+            replay_store=replay,
+            minimum_pairs=1,
+            minimum_pairs_per_domain=1,
+            required_domains={"mathematics"},
+        )
+    assert replay.contains("oracle-review-nonce-00000001") is False
