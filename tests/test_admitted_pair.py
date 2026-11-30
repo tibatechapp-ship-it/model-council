@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from admission_evidence_helpers import bind_run
 from test_oracle_gate import make_pack, setup_review
 
 from model_council.evaluation.admitted_pair import (
@@ -13,7 +14,7 @@ from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
 
 def make_run(task, pack, *, label: str, run_id: str) -> dict:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run_id,
         "pair_id": "pair-math-0001",
         "task_id": task["task_id"],
@@ -55,6 +56,9 @@ def make_run(task, pack, *, label: str, run_id: str) -> dict:
             "duration_seconds": 2,
             "retries": 0,
             "artifact_digests": [],
+            "usage_status": "complete",
+            "cost_status": "measured",
+            "retry_status": "tracked",
         },
         "grading": {
             "status": "not_graded",
@@ -70,8 +74,8 @@ def test_admitted_pair_requires_valid_oracle_and_consumes_replay_nonce(tmp_path)
     registry = LocalEvidenceRegistry(tmp_path / "evidence")
     pack, task = make_pack(registry)
     trust, replay, attestations = setup_review(pack, task, tmp_path)
-    left = make_run(task, pack, label="A", run_id="run-math-0001")
-    right = make_run(task, pack, label="B", run_id="run-math-0002")
+    left, left_evidence = bind_run(make_run(task, pack, label="A", run_id="run-math-0001"))
+    right, right_evidence = bind_run(make_run(task, pack, label="B", run_id="run-math-0002"))
 
     admitted = validate_admitted_run_pair(
         left,
@@ -81,6 +85,8 @@ def test_admitted_pair_requires_valid_oracle_and_consumes_replay_nonce(tmp_path)
         evidence_registry=registry,
         trust_store=trust,
         replay_store=replay,
+        left_protocol_evidence=left_evidence,
+        right_protocol_evidence=right_evidence,
     )
     assert admitted["valid"] is True
     assert admitted["grading_authorized"] is True

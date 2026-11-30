@@ -7,12 +7,16 @@ have exactly one successfully admitted A/B execution pair.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+import sqlite3
 from typing import Any
 
 from model_council.evaluation.admitted_pair import validate_admitted_run_pair
 from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
 from model_council.evaluation.paired import evaluate_records
-from model_council.evaluation.reviewer_attestations import ReviewerTrustStore
+from model_council.evaluation.reviewer_attestations import (
+    AttestationError,
+    ReviewerTrustStore,
+)
 
 
 class BenchmarkAdmissionError(ValueError):
@@ -53,7 +57,10 @@ def evaluate_admitted_benchmark(
     for index, candidate in enumerate(run_pairs, start=1):
         if not isinstance(candidate, Mapping):
             raise BenchmarkAdmissionError(f"run_pairs[{index}] must be an object")
-        required = {"left", "right", "task_pack", "attestations"}
+        required = {
+            "left", "right", "task_pack", "attestations",
+            "left_protocol_evidence", "right_protocol_evidence",
+        }
         if not required.issubset(candidate):
             missing = sorted(required - set(candidate))
             raise BenchmarkAdmissionError(
@@ -86,6 +93,7 @@ def evaluate_admitted_benchmark(
         raise BenchmarkAdmissionError("; ".join(details))
 
     admission_decisions: list[dict[str, Any]] = []
+    campaign_nonces: set[str] = set()
     for task_id, pair_id, candidate in candidates:
         admitted = validate_admitted_run_pair(
             candidate["left"],
@@ -95,6 +103,9 @@ def evaluate_admitted_benchmark(
             evidence_registry=evidence_registry,
             trust_store=trust_store,
             replay_store=replay_store,
+            left_protocol_evidence=candidate["left_protocol_evidence"],
+            right_protocol_evidence=candidate["right_protocol_evidence"],
+            used_nonces=campaign_nonces,
         )
         decision = admitted["oracle_admission"]
         admission_decisions.append(
@@ -106,6 +117,14 @@ def evaluate_admitted_benchmark(
                 "verified_reviewer_ids": decision["verified_reviewer_ids"],
             }
         )
+
+    consume_many = getattr(replay_store, "consume_many", None)
+    if not callable(consume_many):
+        raise BenchmarkAdmissionError("replay store must provide atomic consume_many")
+    try:
+        consume_many(sorted(campaign_nonces))
+    except (AttestationError, sqlite3.Error) as exc:
+        raise BenchmarkAdmissionError("campaign nonce batch could not be consumed atomically") from exc
 
     return {
         "schema_version": 1,

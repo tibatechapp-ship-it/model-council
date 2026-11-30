@@ -48,3 +48,20 @@ verify these sidecars automatically. It prepares and verifies the association;
 the admission pipeline must explicitly call the verifier before treating the
 sidecar as admitted evidence. No benchmark result or sandbox claim follows
 from this feature alone.
+
+
+## Admission enforcement (measurement-v2 campaign path)
+
+The guarded admission APIs require two explicit sidecars on every candidate:
+`left_protocol_evidence` and `right_protocol_evidence`. Each sidecar is verified
+against its exact run record before oracle review admission. Missing, malformed,
+tampered, stale-schema, or identity-mismatched sidecars fail closed.
+
+`evaluate_admitted_benchmark` verifies every candidate while collecting reviewer
+nonces in a campaign-local set. It does not persist any nonce while individual
+pairs are being checked. Only after every scored task has passed run-pair,
+budget, sidecar, and oracle checks does it call the replay store's atomic
+`consume_many` once for the complete campaign. A duplicate or previously used
+nonce aborts that transaction; no partial campaign nonce consumption is
+accepted. The sidecars provide integrity and run identity binding, not runner,
+provider, or operator authentication.

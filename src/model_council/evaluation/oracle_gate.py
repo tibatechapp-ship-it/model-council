@@ -56,6 +56,7 @@ def evaluate_oracle_gate(
     evidence_registry: LocalEvidenceRegistry,
     trust_store: ReviewerTrustStore,
     replay_store: Any,
+    used_nonces: set[str] | None = None,
 ) -> OracleGateDecision:
     """Approve only when pack, evidence bytes, signatures and replay state verify.
 
@@ -111,7 +112,7 @@ def evaluate_oracle_gate(
             pack_id=pack_id,
             pack_version=pack_version,
             task=task,
-            used_nonces=replay_store,
+            used_nonces=used_nonces if used_nonces is not None else replay_store,
         )
     except AttestationError:
         return OracleGateDecision(

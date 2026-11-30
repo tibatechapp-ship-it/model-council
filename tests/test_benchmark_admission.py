@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 
 import pytest
+from admission_evidence_helpers import bind_run
 from test_oracle_gate import make_pack, setup_review
 
 from model_council.evaluation.admitted_pair import (
@@ -18,7 +19,7 @@ from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
 
 def run(task, pack, *, label: str, run_id: str) -> dict:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run_id,
         "pair_id": "pair-" + task["task_id"],
         "task_id": task["task_id"],
@@ -60,6 +61,9 @@ def run(task, pack, *, label: str, run_id: str) -> dict:
             "duration_seconds": 2,
             "retries": 0,
             "artifact_digests": [],
+            "usage_status": "complete",
+            "cost_status": "measured",
+            "retry_status": "tracked",
         },
         "grading": {
             "status": "not_graded",
@@ -104,9 +108,13 @@ def setup_case(tmp_path):
     registry = LocalEvidenceRegistry(tmp_path / "evidence")
     pack, task = make_pack(registry)
     trust, replay, attestations = setup_review(pack, task, tmp_path)
+    left, left_evidence = bind_run(run(task, pack, label="A", run_id="run-A-0001"))
+    right, right_evidence = bind_run(run(task, pack, label="B", run_id="run-B-0002"))
     pair = {
-        "left": run(task, pack, label="A", run_id="run-A-0001"),
-        "right": run(task, pack, label="B", run_id="run-B-0002"),
+        "left": left,
+        "right": right,
+        "left_protocol_evidence": left_evidence,
+        "right_protocol_evidence": right_evidence,
         "task_pack": pack,
         "attestations": attestations,
     }
