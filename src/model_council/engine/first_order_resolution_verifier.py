@@ -122,7 +122,12 @@ def verify_first_order_resolution_inference(
     proof-search completeness, or theoremhood.
     """
     try:
-        if inference.left_index >= len(left) or inference.right_index >= len(right):
+        if (
+            inference.left_index < 0
+            or inference.right_index < 0
+            or inference.left_index >= len(left)
+            or inference.right_index >= len(right)
+        ):
             return False
         standardized_right = _independent_standardize_right(left, right)
         left_pivot = left[inference.left_index]
