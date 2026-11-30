@@ -371,6 +371,57 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "observed": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "timeout",
+                  "error",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "observed"
+        ]
+      },
+      "then": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_graded",
+                  "needs_adjudication"
+                ]
+              },
+              "score": {
+                "type": "null"
+              },
+              "passed": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "score",
+              "passed"
+            ]
+          }
+        },
+        "required": [
+          "grading"
+        ]
+      }
     }
   ]
 }
