@@ -10,6 +10,10 @@ from model_council.engine.execution import (
     ExecutionSnapshot,
     ExecutionStatus,
 )
+from model_council.engine.execution_store import (
+    SQLiteExecutionStore,
+    management_plan_hash,
+)
 from model_council.engine.orchestration import (
     ManagementPlan,
     PlanPolicy,
@@ -23,19 +27,41 @@ from model_council.providers import ProviderRegistry
 
 @dataclass(frozen=True)
 class ExecutionOutcome:
-    """Observed result, lifecycle snapshot, and in-memory approval handle."""
+    """Observed result, lifecycle snapshot, and optional durable store handle."""
 
     snapshot: ExecutionSnapshot
     result: object | None
     ledger: ExecutionLedger
     error: str | None = None
+    store: SQLiteExecutionStore | None = None
+    plan_hash: str | None = None
 
 
 class ExecutionController:
     """Execute only plans that map exactly to the existing public runtime."""
 
-    def __init__(self, registry: ProviderRegistry | None = None) -> None:
+    def __init__(
+        self,
+        registry: ProviderRegistry | None = None,
+        store: SQLiteExecutionStore | None = None,
+    ) -> None:
         self.registry = registry or ProviderRegistry()
+        self.store = store
+
+    def _persist(
+        self,
+        ledger: ExecutionLedger,
+        plan_hash: str,
+        *,
+        create: bool = False,
+    ) -> None:
+        if self.store is None:
+            return
+        snapshot = ledger.snapshot()
+        if create:
+            self.store.create(snapshot, plan_hash=plan_hash)
+        else:
+            self.store.append(snapshot, plan_hash=plan_hash)
 
     def execute(
         self,
@@ -44,11 +70,13 @@ class ExecutionController:
         plan: ManagementPlan,
         policy: PlanPolicy,
     ) -> ExecutionOutcome:
-        """Run the complete council protocol as one observed atomic phase.
+        """Run the council protocol as one observed atomic phase.
 
         ProtocolRunner does not expose independently callable phase boundaries.
         Only [council_protocol, decision_gate] is executable. Provider call
         counts and token usage remain unknown; only elapsed wall time is measured.
+        If a store is configured, every observed ledger transition is committed
+        before execution proceeds or an outcome is returned.
         """
         if not isinstance(question, str):
             raise ValueError("Question must be text.")
@@ -78,7 +106,11 @@ class ExecutionController:
             ),
         )
         ledger = ExecutionLedger(profile, plan, policy)
+        digest = management_plan_hash(plan)
+        # Durable creation and RUNNING transition must commit before provider work.
+        self._persist(ledger, digest, create=True)
         ledger.start()
+        self._persist(ledger, digest)
         started = monotonic()
         try:
             result = council.deliberate(question)
@@ -86,33 +118,43 @@ class ExecutionController:
             snapshot = ledger.fail(
                 f"Runtime failed: {type(exc).__name__}; details redacted."
             )
+            self._persist(ledger, digest)
             return ExecutionOutcome(
                 snapshot=snapshot,
                 result=None,
                 ledger=ledger,
                 error=f"runtime_failed:{type(exc).__name__}",
+                store=self.store,
+                plan_hash=digest,
             )
 
         elapsed = monotonic() - started
         usage_snapshot = ledger.record_usage(elapsed_seconds=elapsed)
+        self._persist(ledger, digest)
         if usage_snapshot.status is ExecutionStatus.BLOCKED:
             return ExecutionOutcome(
-                snapshot=usage_snapshot, result=result, ledger=ledger
+                snapshot=usage_snapshot,
+                result=result,
+                ledger=ledger,
+                store=self.store,
+                plan_hash=digest,
             )
         if getattr(getattr(result, "status", None), "value", None) != "completed":
             snapshot = ledger.fail(
                 "Council protocol returned a non-completed result; "
                 "partial output is not treated as successful execution."
             )
+            self._persist(ledger, digest)
             return ExecutionOutcome(
                 snapshot=snapshot,
                 result=result,
                 ledger=ledger,
                 error="protocol_not_completed",
+                store=self.store,
+                plan_hash=digest,
             )
         governance = getattr(result, "governance", None)
         if governance is None and plan.governance_assignments:
-            # A required governance team that emits no report is incomplete.
             ledger.human_approval_required = True
         elif governance is not None:
             governance_status = (
@@ -122,23 +164,33 @@ class ExecutionController:
                 snapshot = ledger.block(
                     "Independent governance gate returned blocked."
                 )
+                self._persist(ledger, digest)
                 return ExecutionOutcome(
                     snapshot=snapshot,
                     result=result,
                     ledger=ledger,
                     error="governance_blocked",
+                    store=self.store,
+                    plan_hash=digest,
                 )
             if governance_status != "provisional_pass":
-                # Missing, malformed, or review_required governance output
-                # must never be silently treated as a pass.
                 ledger.human_approval_required = True
         ledger.record_phase_completed("council_protocol")
+        self._persist(ledger, digest)
         snapshot = ledger.record_phase_completed("decision_gate")
+        self._persist(ledger, digest)
         return ExecutionOutcome(
-            snapshot=snapshot, result=result, ledger=ledger
+            snapshot=snapshot,
+            result=result,
+            ledger=ledger,
+            store=self.store,
+            plan_hash=digest,
         )
 
     @staticmethod
     def decide(outcome: ExecutionOutcome, approved: bool) -> ExecutionSnapshot:
-        """Apply an explicit human decision at the ledger's decision gate."""
-        return outcome.ledger.record_human_approval(approved)
+        """Apply and persist an explicit human decision at the decision gate."""
+        snapshot = outcome.ledger.record_human_approval(approved)
+        if outcome.store is not None and outcome.plan_hash is not None:
+            outcome.store.append(snapshot, plan_hash=outcome.plan_hash)
+        return snapshot
