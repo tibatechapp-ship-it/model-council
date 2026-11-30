@@ -167,7 +167,7 @@ def verify_protocol_evidence(document: str | Mapping[str, Any]) -> dict[str, Any
         raise ProtocolEvidenceError("payload_sha256 must be a lowercase SHA-256 digest")
     if _sha256(_canonical_json(payload)) != digest:
         raise ProtocolEvidenceError("protocol evidence payload digest mismatch")
-    if payload["schema_version"] != 1 or payload["kind"] != "protocol-telemetry-evidence":
+    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1 or payload["kind"] != "protocol-telemetry-evidence":
         raise ProtocolEvidenceError("unsupported protocol evidence schema or kind")
     if not isinstance(payload["council_id"], str) or not payload["council_id"]:
         raise ProtocolEvidenceError("council_id must be a non-empty string")
@@ -184,7 +184,7 @@ def verify_protocol_evidence(document: str | Mapping[str, Any]) -> dict[str, Any
     for expected_sequence, event in enumerate(payload["events"], start=1):
         if not isinstance(event, dict) or set(event) != _EVENT_KEYS:
             raise ProtocolEvidenceError(f"event {expected_sequence} has unexpected or missing fields")
-        if event["sequence"] != expected_sequence:
+        if type(event["sequence"]) is not int or event["sequence"] != expected_sequence:
             raise ProtocolEvidenceError("event sequence must be contiguous and one-based")
         if not isinstance(event["content"], str):
             raise ProtocolEvidenceError(f"event {expected_sequence} content must be a string")
