@@ -44,14 +44,19 @@ revision as separate management phases.
   human decision gate.
 - High/critical stakes stop at the human decision gate. The returned
   `ExecutionOutcome` carries the in-memory ledger handle needed to record an
-  explicit approval or denial.
+  explicit approval or denial. The current library call does not authenticate
+  the human identity; a host/API integration must enforce identity and
+  authorization before invoking the decision method.
 
 ## Explicit limitations
 
 - The ledger remains in-memory; it is not durable, tamper-resistant, or
   recoverable after process loss.
-- Wall-clock enforcement is bounded by the existing ProtocolRunner deadline;
-  custom providers that ignore timeouts may continue in background threads.
+- Elapsed wall-time overruns are detected after the atomic call and block its
+  completion record. ProtocolRunner has its own deadline; governance review
+  has a separate timeout, so this is not yet one global hard deadline.
+- Custom providers that ignore timeouts may continue in background threads;
+  arbitrary provider code cannot be forcibly cancelled.
 - The controller cannot hard-cancel arbitrary provider code.
 - No evidence-fetch, external action, or independent governance phase executor
   is exposed by this milestone.

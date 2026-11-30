@@ -238,3 +238,63 @@ def test_invalid_question_is_rejected_before_provider_resolution():
     with pytest.raises(ValueError, match="between 3 and 20000"):
         ExecutionController(registry).execute("  ", profile, plan, policy)
     assert registry.calls == 0
+
+
+
+def test_controller_runs_the_real_offline_echo_protocol():
+    profile = TaskProfile(
+        objective="Assess whether the feature is ready for release.",
+        domain="software_engineering",
+        stakes="low",
+        privacy_class="public",
+        required_roles=["analyst", "critic", "reviewer"],
+    )
+    members = [
+        CandidateMember(
+            member_id="optimist",
+            provider_family="echo",
+            model_id="optimist",
+        ),
+        CandidateMember(
+            member_id="skeptic",
+            provider_family="echo",
+            model_id="skeptic",
+        ),
+        CandidateMember(
+            member_id="pragmatist",
+            provider_family="echo",
+            model_id="pragmatist",
+        ),
+    ]
+    policy = PlanPolicy(
+        allowed_members=members,
+        allowed_roles=["analyst", "critic", "reviewer"],
+        max_wall_time_seconds=60,
+        max_provider_calls=30,
+        max_total_tokens=10000,
+    )
+    plan = ManagementPlan(
+        rationale="Run the actual offline council protocol.",
+        assignments=[
+            {"role": "analyst", "member_id": "optimist"},
+            {"role": "critic", "member_id": "skeptic"},
+            {"role": "reviewer", "member_id": "pragmatist"},
+        ],
+        phase_order=["council_protocol", "decision_gate"],
+        max_wall_time_seconds=50,
+        max_provider_calls=25,
+        max_total_tokens=9000,
+        stop_conditions=["Stop if the protocol fails."],
+    )
+
+    outcome = ExecutionController().execute(
+        "Assess this release candidate.", profile, plan, policy
+    )
+
+    assert outcome.result.status.value == "completed"
+    assert len(outcome.result.positions) == 3
+    assert len(outcome.result.ballots) == 3
+    assert outcome.snapshot.status is ExecutionStatus.COMPLETED
+    assert outcome.snapshot.usage.elapsed_seconds is not None
+    assert outcome.snapshot.usage.provider_calls is None
+    assert outcome.snapshot.usage.total_tokens is None
