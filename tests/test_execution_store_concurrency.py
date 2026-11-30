@@ -1,12 +1,12 @@
 """Concurrency and crash-atomicity tests for the SQLite execution store."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import sqlite3
 import subprocess
 import sys
 import threading
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 
 from model_council.engine.execution import (
     ExecutionEvent,
