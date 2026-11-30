@@ -44,7 +44,10 @@ def plan():
             {"role": "chair", "member_id": "m1"},
             {"role": "red_team", "member_id": "m2"},
         ],
-        phase_order=["independent_positions", "red_team", "methodology_review", "decision_gate"],
+        phase_order=[
+            "independent_positions", "red_team",
+            "methodology_review", "decision_gate",
+        ],
         max_wall_time_seconds=90,
         max_provider_calls=8,
         max_total_tokens=6000,
@@ -150,7 +153,9 @@ def test_duplicate_roles_in_task_profile_are_rejected():
         )
 
 
-def test_same_provider_family_warns_but_does_not_claim_independence(profile, policy, plan):
+def test_same_provider_family_warns_but_does_not_claim_independence(
+    profile, policy, plan
+):
     same_family = PlanPolicy.model_validate({**policy.model_dump(), "allowed_members": [
         policy.allowed_members[0],
         policy.allowed_members[1].model_copy(update={"provider_family": "alpha"}),
