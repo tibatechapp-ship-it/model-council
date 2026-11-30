@@ -5,6 +5,7 @@ import pytest
 
 from model_council.engine.execution import ExecutionStatus
 from model_council.engine.execution_controller import ExecutionController
+from model_council.engine.execution_store import SQLiteExecutionStore
 from model_council.engine.orchestration import (
     CandidateMember,
     ManagementPlan,
@@ -298,3 +299,66 @@ def test_controller_runs_the_real_offline_echo_protocol():
     assert outcome.snapshot.usage.elapsed_seconds is not None
     assert outcome.snapshot.usage.provider_calls is None
     assert outcome.snapshot.usage.total_tokens is None
+
+
+
+def test_controller_persists_all_successful_transitions(monkeypatch, tmp_path):
+    profile, plan, policy = make_inputs()
+    fake_completed_council(monkeypatch)
+    store = SQLiteExecutionStore(tmp_path / "controller.sqlite3")
+
+    outcome = ExecutionController(store=store).execute(
+        "Review this change.", profile, plan, policy
+    )
+
+    restored = store.get(outcome.snapshot.execution_id)
+    assert restored == outcome.snapshot
+    assert [event.event_type for event in restored.events] == [
+        "created",
+        "started",
+        "usage_recorded",
+        "phase_completed",
+        "phase_completed",
+        "completed",
+    ]
+
+
+def test_controller_persists_human_decision(monkeypatch, tmp_path):
+    profile, plan, policy = make_inputs("high")
+    fake_completed_council(monkeypatch)
+    store = SQLiteExecutionStore(tmp_path / "controller.sqlite3")
+    controller = ExecutionController(store=store)
+
+    outcome = controller.execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert store.get(outcome.snapshot.execution_id).status is (
+        ExecutionStatus.AWAITING_HUMAN
+    )
+
+    decided = controller.decide(outcome, True)
+
+    assert decided.status is ExecutionStatus.COMPLETED
+    assert store.get(outcome.snapshot.execution_id) == decided
+
+
+def test_controller_persists_runtime_failure(monkeypatch, tmp_path):
+    profile, plan, policy = make_inputs()
+
+    class FakeCouncil:
+        def deliberate(self, question):
+            raise TimeoutError("private provider response")
+
+    monkeypatch.setattr(
+        "model_council.engine.execution_controller.build_council_from_plan",
+        lambda *args, **kwargs: FakeCouncil(),
+    )
+    store = SQLiteExecutionStore(tmp_path / "controller.sqlite3")
+
+    outcome = ExecutionController(store=store).execute(
+        "Review this change.", profile, plan, policy
+    )
+
+    assert outcome.snapshot.status is ExecutionStatus.FAILED
+    assert store.get(outcome.snapshot.execution_id) == outcome.snapshot
+    assert "private" not in (outcome.error or "")
