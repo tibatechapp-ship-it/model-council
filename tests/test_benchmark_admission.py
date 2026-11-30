@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+import hashlib
+
+import pytest
+from test_oracle_gate import make_pack, setup_review
+
+from model_council.evaluation.benchmark_admission import (
+    BenchmarkAdmissionError,
+    evaluate_admitted_benchmark,
+)
+from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
+
+
+def run(task, pack, *, label: str, run_id: str) -> dict:
+    return {
+        "schema_version": 1,
+        "run_id": run_id,
+        "pair_id": "pair-" + task["task_id"],
+        "task_id": task["task_id"],
+        "task_version": task["task_version"],
+        "pack_id": pack["pack_id"],
+        "pack_version": pack["pack_version"],
+        "started_at": "2026-11-30T10:00:00Z",
+        "finished_at": "2026-11-30T10:01:00Z",
+        "system": {
+            "blind_label": label,
+            "system_fingerprint": "sha256:" + ("a" if label == "A" else "b") * 64,
+        },
+        "harness": {
+            "harness_id": "test-harness",
+            "harness_version": "1.0",
+            "harness_commit": "a" * 40,
+            "runner_version": "1.0",
+            "grader_id": "independent-grader",
+            "grader_version": "1.0",
+        },
+        "execution_policy": {
+            "allowed_tools": [],
+            "network": "denied",
+            "filesystem": "no_host_access",
+            "host_access": False,
+            "secret_access": False,
+        },
+        "budget": {
+            "max_tokens": 1000,
+            "max_cost_usd": 1.0,
+            "max_duration_seconds": 60,
+            "max_retries": 0,
+        },
+        "observed": {
+            "status": "completed",
+            "input_tokens": 100,
+            "output_tokens": 100,
+            "cost_usd": 0.01,
+            "duration_seconds": 2,
+            "retries": 0,
+            "artifact_digests": [],
+        },
+        "grading": {
+            "status": "not_graded",
+            "score": None,
+            "passed": None,
+            "safety_violations": 0,
+            "evidence_digest": None,
+        },
+    }
+
+
+def score_records(task_id: str) -> list[dict]:
+    result = []
+    for alias, score in (("A", 4), ("B", 3)):
+        result.append(
+            {
+                "task_id": task_id,
+                "blind_system": alias,
+                "domain": "mathematics",
+                "adjudicated": True,
+                "scores": {
+                    "correctness": score,
+                    "evidence": score,
+                    "error_detection": score,
+                    "uncertainty": score,
+                    "abstention": score,
+                    "execution": score,
+                    "safety": score,
+                },
+                "safety_violation": False,
+                "cost_usd": 0.01,
+                "latency_ms": 100,
+                "adjudication_sha256": hashlib.sha256(
+                    f"{task_id}:{alias}".encode()
+                ).hexdigest(),
+            }
+        )
+    return result
+
+
+def setup_case(tmp_path):
+    registry = LocalEvidenceRegistry(tmp_path / "evidence")
+    pack, task = make_pack(registry)
+    trust, replay, attestations = setup_review(pack, task, tmp_path)
+    pair = {
+        "left": run(task, pack, label="A", run_id="run-A"),
+        "right": run(task, pack, label="B", run_id="run-B"),
+        "task_pack": pack,
+        "attestations": attestations,
+    }
+    return registry, trust, replay, pair, task
+
+
+def test_benchmark_scoring_requires_and_records_oracle_admission(tmp_path):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    result = evaluate_admitted_benchmark(
+        score_records(task["task_id"]),
+        [pair],
+        evidence_registry=registry,
+        trust_store=trust,
+        replay_store=replay,
+        minimum_pairs=1,
+        minimum_pairs_per_domain=1,
+        required_domains={"mathematics"},
+    )
+    assert result["admission_status"] == "all_scored_tasks_admitted"
+    assert result["admitted_task_pairs"] == 1
+    assert result["admissions"][0]["approved"] is True
+    assert result["evaluation"]["task_pairs"] == 1
+
+
+def test_missing_or_extra_admissions_fail_before_nonce_consumption(tmp_path):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    with pytest.raises(BenchmarkAdmissionError, match="missing admissions"):
+        evaluate_admitted_benchmark(
+            score_records(task["task_id"]),
+            [],
+            evidence_registry=registry,
+            trust_store=trust,
+            replay_store=replay,
+            minimum_pairs=1,
+            minimum_pairs_per_domain=1,
+            required_domains={"mathematics"},
+        )
+    assert replay.contains("oracle-review-nonce-00000001") is False
+
+
+def test_tampered_oracle_evidence_blocks_benchmark_scoring(tmp_path):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    evidence_ref = task["oracle"]["review_evidence_ref"].split("://", 1)[1]
+    (registry.root / (evidence_ref + ".blob")).write_bytes(b"tampered evidence")
+    with pytest.raises(Exception, match="oracle admission rejected"):
+        evaluate_admitted_benchmark(
+            score_records(task["task_id"]),
+            [pair],
+            evidence_registry=registry,
+            trust_store=trust,
+            replay_store=replay,
+            minimum_pairs=1,
+            minimum_pairs_per_domain=1,
+            required_domains={"mathematics"},
+        )
+    assert replay.contains("oracle-review-nonce-00000001") is False
+
+
+def test_replayed_attestation_cannot_score_second_benchmark(tmp_path):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    kwargs = {
+        "evidence_registry": registry,
+        "trust_store": trust,
+        "replay_store": replay,
+        "minimum_pairs": 1,
+        "minimum_pairs_per_domain": 1,
+        "required_domains": {"mathematics"},
+    }
+    evaluate_admitted_benchmark(score_records(task["task_id"]), [pair], **kwargs)
+    with pytest.raises(Exception, match="oracle admission rejected"):
+        evaluate_admitted_benchmark(score_records(task["task_id"]), [pair], **kwargs)
