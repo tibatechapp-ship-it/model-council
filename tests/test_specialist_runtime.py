@@ -1,5 +1,5 @@
 """Tests for provider-backed specialist coordination."""
-from model_council.engine.intelligence import TaskDomain, TaskSpec
+from model_council.engine.intelligence import ExpertRole, TaskDomain, TaskSpec
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import SpecialistRuntime
 from model_council.providers.base import CompletionRequest, ModelProvider, TaskKind
@@ -25,12 +25,22 @@ class FakeRegistry:
         return FakeProvider(model=kwargs.get("model"), timeout=kwargs.get("timeout"))
 
 
+def _math_assignments():
+    roles = (
+        ExpertRole.PROBLEM_DECOMPOSER,
+        ExpertRole.MATHEMATICS_EXPERT,
+        ExpertRole.FORMAL_VERIFIER,
+        ExpertRole.INDEPENDENT_REVIEWER,
+    )
+    return {role.value: "fake:unit" for role in roles}
+
+
 def test_specialist_runtime_calls_roles_and_persists_trace(tmp_path):
     FakeProvider.calls = []
     memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
     memory.remember(
         project_id="repo-a",
-        content="The repository requires Python 3.10 compatibility.",
+        content="Matrix conditioning numerical algorithms require Python 3.10 compatibility.",
         source_ref="pyproject.toml",
         source_version="commit-123",
         trust_level="verified",
@@ -38,17 +48,10 @@ def test_specialist_runtime_calls_roles_and_persists_trace(tmp_path):
     task = TaskSpec(
         objective="Design and verify a robust numerical algorithm for matrix conditioning.",
         domain=TaskDomain.MATHEMATICS,
-        requires_external_evidence=False,
     )
-    provider_specs = {role.value: "fake:unit" for role in (
-        __import__("model_council.engine.intelligence", fromlist=["ExpertRole"]).ExpertRole
-    ) if role.value in {
-        "problem_decomposer", "mathematics_expert", "formal_verifier",
-        "independent_reviewer",
-    }}
     runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
     result = runtime.run(
-        project_id="repo-a", task=task, provider_specs=provider_specs
+        project_id="repo-a", task=task, provider_specs=_math_assignments()
     )
     assert result.status == "needs_review"
     assert len(result.specialists) == 4
@@ -90,13 +93,9 @@ def test_runtime_does_not_promote_model_outputs_to_trusted_memory(tmp_path):
         objective="Analyze an optimization problem with constraints.",
         domain=TaskDomain.MATHEMATICS,
     )
-    roles = {
-        "problem_decomposer", "mathematics_expert",
-        "formal_verifier", "independent_reviewer",
-    }
     result = runtime.run(
         project_id="repo-a", task=task,
-        provider_specs={role: "fake:unit" for role in roles},
+        provider_specs=_math_assignments(),
     )
     assert memory.search(
         project_id="repo-a", query="Candidate analysis"
