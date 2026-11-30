@@ -155,3 +155,35 @@ def test_packaged_schemas_match_public_contract_schemas():
     public_schemas = root / "schemas"
     for name in ("sealed-task-pack.schema.json", "evaluation-run.schema.json"):
         assert (package_schemas / name).read_bytes() == (public_schemas / name).read_bytes()
+
+
+@pytest.mark.parametrize("status", ["timeout", "error", "cancelled"])
+def test_failed_execution_cannot_carry_a_numeric_grade(status: str):
+    left, right = valid_run("A"), valid_run("B")
+    left["observed"]["status"] = status
+    left["observed"]["failure_code"] = "execution_failed"
+    left["grading"] = {
+        "status": "graded",
+        "score": 1.0,
+        "passed": None,
+        "safety_violations": 0,
+        "evidence_digest": "sha256:" + "b" * 64,
+    }
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_run_pair_data(left, right)
+
+
+def test_failed_execution_may_be_preserved_for_adjudication_without_score():
+    left, right = valid_run("A"), valid_run("B")
+    left["observed"]["status"] = "timeout"
+    left["observed"]["failure_code"] = "deadline_exceeded"
+    left["grading"] = {
+        "status": "needs_adjudication",
+        "score": None,
+        "passed": None,
+        "safety_violations": 0,
+        "evidence_digest": None,
+    }
+    result = validate_run_pair_data(left, right)
+    assert result["valid"] is True
+    assert result["grading_statuses"]["A"] == "needs_adjudication"
