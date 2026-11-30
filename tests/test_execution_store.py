@@ -15,7 +15,6 @@ from model_council.engine.execution_store import (
     SQLiteExecutionStore,
 )
 
-
 PLAN_HASH = "a" * 64
 
 
