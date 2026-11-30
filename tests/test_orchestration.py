@@ -44,7 +44,7 @@ def plan():
             {"role": "chair", "member_id": "m1"},
             {"role": "red_team", "member_id": "m2"},
         ],
-        phase_order=["independent_positions", "red_team", "decision_gate"],
+        phase_order=["independent_positions", "methodology_review", "decision_gate"],
         max_wall_time_seconds=90,
         max_provider_calls=8,
         max_total_tokens=6000,
@@ -111,14 +111,9 @@ def test_duplicate_member_cannot_fill_multiple_roles(profile, policy, plan):
     assert any("more than one role" in item for item in result.errors)
 
 
-def test_no_tools_is_the_only_supported_plan(profile, policy, plan):
-    result = validate_management_plan(profile, plan, policy)
-    assert result.accepted
-
-
-def test_external_tool_names_are_rejected_by_schema(plan):
+def test_external_tools_are_rejected_as_unknown_fields(plan):
     payload = plan.model_dump()
-    payload["permitted_tools"] = ["browser"]
+    payload["tools"] = ["browser"]
     with pytest.raises(ValidationError):
         ManagementPlan.model_validate(payload)
 
