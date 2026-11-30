@@ -111,3 +111,26 @@ def test_transcript_flag(capsys):
     assert exit_code == 0
     out = capsys.readouterr().out
     assert "FULL TRANSCRIPT" in out
+
+
+def test_agent_command_runs_specialist_runtime_with_offline_test_double(tmp_path, capsys):
+    providers = {
+        "problem_decomposer": "echo:generalist",
+        "mathematics_expert": "echo:generalist",
+        "formal_verifier": "echo:generalist",
+        "independent_reviewer": "echo:generalist",
+    }
+    exit_code = main([
+        "agent",
+        "--project-id", "cli-test-project",
+        "--domain", "mathematics",
+        "--objective", "Analyze a constrained matrix optimization problem.",
+        "--providers", json.dumps(providers),
+        "--memory-db", str(tmp_path / "agent-memory.sqlite3"),
+    ])
+    assert exit_code == 5
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "needs_review"
+    assert len(payload["specialists"]) == 4
+    assert payload["independence_warnings"]
+    assert payload["task_id"]
