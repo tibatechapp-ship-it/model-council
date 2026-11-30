@@ -6,8 +6,8 @@ have exactly one successfully admitted A/B execution pair.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
 import sqlite3
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from model_council.evaluation.admitted_pair import validate_admitted_run_pair

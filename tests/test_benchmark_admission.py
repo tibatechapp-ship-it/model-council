@@ -4,9 +4,8 @@ import copy
 import hashlib
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from admission_evidence_helpers import bind_run
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from test_oracle_gate import make_pack, setup_review
 
 from model_council.evaluation.admitted_pair import (
