@@ -11,7 +11,8 @@ import math
 import statistics
 import sys
 from pathlib import Path
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 SYSTEMS = ("A", "B")
 DOMAINS = {
@@ -280,10 +281,14 @@ def evaluate_records(
         ),
         "limitations": [
             "The harness scores adjudicated records; it does not verify answers.",
-            "Adjudicators must be blinded to system identity and use a preregistered rubric.",
-            "The A/B identity key must remain outside this input and be revealed only after scoring.",
-            "A SHA-256 digest identifies an adjudication artifact but does not authenticate its author.",
-            "This report is not proof of general intelligence or universal superiority.",
+            "Adjudicators must be blinded to system identity and use a "
+            "preregistered rubric.",
+            "The A/B identity key must remain outside this input and be revealed "
+            "only after scoring.",
+            "A SHA-256 digest identifies an adjudication artifact but does not "
+            "authenticate its author.",
+            "This report is not proof of general intelligence or universal "
+            "superiority.",
         ],
     }
 
