@@ -35,6 +35,12 @@ from model_council.engine.first_order_equality import (
     verify_equality_resolution,
     verify_superposition,
 )
+from model_council.engine.first_order_model_finder import (
+    FiniteModelCertificate,
+    FiniteModelVerification,
+    find_finite_first_order_model,
+    verify_finite_model,
+)
 
 
 Clause = tuple[FirstOrderLiteral, ...]
@@ -92,9 +98,13 @@ class FirstOrderEntailmentResult(BaseModel):
         "unknown",
         "certificate_rejected",
         "clausification_budget_exceeded",
+        "not_entailed_verified",
+        "model_certificate_rejected",
     ]
     certificate: FirstOrderResolutionCertificate | None = None
     verification: FirstOrderResolutionVerification | None = None
+    model_certificate: FiniteModelCertificate | None = None
+    model_verification: FiniteModelVerification | None = None
     search_steps: int = Field(ge=0)
     assurance: str
     input_formula_digest: str | None = Field(
@@ -499,6 +509,8 @@ def prove_first_order_entailment(
     max_literals_per_clause: int = 64,
     max_cnf_clauses: int = 10_000,
     max_cnf_literals: int = 100_000,
+    max_model_domain_size: int = 2,
+    max_model_interpretations: int = 20_000,
 ) -> FirstOrderEntailmentResult:
     """Attempt entailment by refuting premises together with negated conclusion.
 
@@ -554,14 +566,55 @@ def prove_first_order_entailment(
         max_term_depth=max_term_depth,
         max_literals_per_clause=max_literals_per_clause,
     )
-    if search.status == "no_refutation_found":
+    if search.status in {"no_refutation_found", "unknown"}:
+        model_search = find_finite_first_order_model(
+            cnf.clauses,
+            max_domain_size=max_model_domain_size,
+            max_interpretations=max_model_interpretations,
+        )
+        if model_search.certificate is not None:
+            model_verification = verify_finite_model(
+                cnf.clauses, model_search.certificate
+            )
+            if not model_verification.valid:
+                return FirstOrderEntailmentResult(
+                    status="model_certificate_rejected",
+                    model_certificate=model_search.certificate,
+                    model_verification=model_verification,
+                    search_steps=search.generated_steps,
+                    assurance=(
+                        "The independent finite-model checker rejected the "
+                        "candidate interpretation."
+                    ),
+                    **provenance,
+                )
+            return FirstOrderEntailmentResult(
+                status="not_entailed_verified",
+                model_certificate=model_search.certificate,
+                model_verification=model_verification,
+                search_steps=search.generated_steps,
+                assurance=(
+                    "An independently checked finite model satisfies the "
+                    "Skolemized premises plus negated conclusion."
+                ),
+                **provenance,
+            )
+        if search.status == "no_refutation_found":
+            return FirstOrderEntailmentResult(
+                status="no_refutation_found",
+                search_steps=search.generated_steps,
+                assurance=(
+                    search.assurance + " " + model_search.assurance
+                ),
+                **provenance,
+            )
         return FirstOrderEntailmentResult(
-            status="no_refutation_found",
+            status="unknown",
             search_steps=search.generated_steps,
-            assurance=search.assurance,
+            assurance=search.assurance + " " + model_search.assurance,
             **provenance,
         )
-    if search.status == "unknown" or search.certificate is None:
+    if search.certificate is None:
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
