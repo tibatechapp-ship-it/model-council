@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from model_council.domain.models import CouncilStatus
 from model_council.engine.config import DeliberationConfig
@@ -230,6 +230,8 @@ class ProtocolRunner:
 
         self.config = config or DeliberationConfig()
         self.registry = registry or ProviderRegistry()
+        self._deadline_at = 0.0
+        self.deadline_exceeded = False
         self.members: list[ActiveMember] = []
         for index, member in enumerate(members):
             provider = self.registry.get(
@@ -252,6 +254,8 @@ class ProtocolRunner:
     # ----------------------------------------------------------------- run
     def run(self, question: str) -> DeliberationResult:
         started = time.monotonic()
+        self._deadline_at = started + self.config.max_duration_seconds
+        self.deadline_exceeded = False
         transcript = Transcript()
         errors: list[MemberError] = []
         transcript.add_system_note(
@@ -303,7 +307,7 @@ class ProtocolRunner:
 
         if not finals:
             status = CouncilStatus.FAILED
-        elif errors:
+        elif errors or self.deadline_exceeded:
             status = CouncilStatus.PARTIAL
         else:
             status = CouncilStatus.COMPLETED
@@ -338,6 +342,8 @@ class ProtocolRunner:
             uncertainties=uncertainties,
             errors=errors,
             duration_ms=duration_ms,
+            max_duration_seconds=self.config.max_duration_seconds,
+            deadline_exceeded=self.deadline_exceeded,
             transcript=transcript,
         )
 
@@ -547,33 +553,66 @@ class ProtocolRunner:
         """Run provider calls in parallel, preserving member order."""
         if not prompts:
             return {}
+        remaining = self._deadline_at - time.monotonic()
+        if remaining <= 0:
+            self.deadline_exceeded = True
+            transcript.add_system_note(
+                f"{phase.value.upper()} skipped: the session wall-clock "
+                "deadline was reached before this phase started."
+            )
+            return {}
+
         results: dict = {}
         members = list(prompts)
-        with ThreadPoolExecutor(max_workers=self.config.max_workers) as pool:
-            futures = {
-                pool.submit(self._safe_complete, member, prompts[member]): member
-                for member in members
-            }
-            for future, member in futures.items():
-                try:
-                    results[member] = future.result()
-                except Exception as exc:  # noqa: BLE001 - boundary
-                    member.failed = True
-                    # Provider exceptions are untrusted and may contain URLs,
-                    # response bodies, or credentials. Keep diagnostics non-sensitive.
-                    message = (
-                        f"{type(exc).__name__}: provider call failed; "
-                        "exception details redacted."
-                    )
-                    errors.append(
-                        MemberError(
-                            member=member.name, phase=phase, error=message
-                        )
-                    )
-                    transcript.add_system_note(
-                        f"{member.name} failed in {phase.value} "
-                        f"(round {round_number or '-'}): {message}"
-                    )
+        pool = ThreadPoolExecutor(max_workers=self.config.max_workers)
+        futures = {}
+        for member in members:
+            # Built-in HTTP providers use this per-call timeout. A custom
+            # provider may ignore it; the session still stops waiting at deadline.
+            member.provider.timeout = min(self.config.timeout, remaining)
+            futures[
+                pool.submit(self._safe_complete, member, prompts[member])
+            ] = member
+
+        done, pending = wait(futures, timeout=remaining)
+        for future, member in futures.items():
+            if future not in done:
+                future.cancel()
+                member.failed = True
+                self.deadline_exceeded = True
+                message = (
+                    "Session wall-clock deadline exceeded; provider result "
+                    "discarded."
+                )
+                errors.append(
+                    MemberError(member=member.name, phase=phase, error=message)
+                )
+                transcript.add_system_note(
+                    f"{member.name} exceeded the session deadline in "
+                    f"{phase.value} (round {round_number or '-'})."
+                )
+                continue
+            try:
+                results[member] = future.result()
+            except Exception as exc:  # noqa: BLE001 - provider boundary
+                member.failed = True
+                # Provider exceptions are untrusted; never preserve their details.
+                message = (
+                    f"{type(exc).__name__}: provider call failed; "
+                    "exception details redacted."
+                )
+                errors.append(
+                    MemberError(member=member.name, phase=phase, error=message)
+                )
+                transcript.add_system_note(
+                    f"{member.name} failed in {phase.value} "
+                    f"(round {round_number or '-'}): {message}"
+                )
+
+        # Do not block the caller on a custom provider that ignores timeout.
+        # Pending futures are cancelled when possible; running threads cannot
+        # be forcibly killed and may finish in the background.
+        pool.shutdown(wait=not pending, cancel_futures=True)
         return results
 
     @staticmethod
