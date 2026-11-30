@@ -159,7 +159,9 @@ def _clauses_hold(
     functions: Mapping[tuple[str, int], tuple[int, ...]],
     predicates: Mapping[tuple[str, int], tuple[bool, ...]],
     domain_size: int,
-) -> tuple[bool, int]:
+    *,
+    max_assignment_checks: int,
+) -> tuple[bool, int, bool]:
     checked = 0
     for clause in clauses:
         variables: set[str] = set()
@@ -170,17 +172,21 @@ def _clauses_hold(
         names = tuple(sorted(variables))
         for values in itertools.product(range(domain_size), repeat=len(names)):
             assignment = dict(zip(names, values, strict=True))
+            if checked >= max_assignment_checks:
+                return False, checked, True
             checked += 1
             if not _clause_holds(
                 clause, assignment, functions, predicates, domain_size
             ):
-                return False, checked
-    return True, checked
+                return False, checked, False
+    return True, checked, False
 
 
 def verify_finite_model(
     clauses: tuple[Clause, ...],
     certificate: FiniteModelCertificate,
+    *,
+    max_assignment_checks: int = 100_000,
 ) -> FiniteModelVerification:
     """Independently check a complete finite interpretation against every clause."""
     try:
@@ -225,9 +231,20 @@ def verify_finite_model(
                 raise ValueError("Predicate table has the wrong size.")
             if any(not isinstance(value, bool) for value in values):
                 raise ValueError("Predicate truth table contains a non-boolean.")
-        holds, assignments = _clauses_hold(
-            clauses, function_items, predicate_items, domain_size
+        holds, assignments, budget_exceeded = _clauses_hold(
+            clauses,
+            function_items,
+            predicate_items,
+            domain_size,
+            max_assignment_checks=max_assignment_checks,
         )
+        if budget_exceeded:
+            return FiniteModelVerification(
+                valid=False,
+                checked_clauses=0,
+                checked_assignments=assignments,
+                reason="Independent model checking exceeded its assignment budget.",
+            )
         if not holds:
             return FiniteModelVerification(
                 valid=False, checked_clauses=0, checked_assignments=assignments,
@@ -251,17 +268,32 @@ def find_finite_first_order_model(
     *,
     max_domain_size: int = 2,
     max_interpretations: int = 20_000,
+    max_assignment_checks: int = 100_000,
 ) -> FiniteModelSearchResult:
     """Enumerate finite structures under explicit domain and candidate budgets."""
     if not 1 <= max_domain_size <= 5:
         raise ValueError("max_domain_size must be between 1 and 5.")
     if not 1 <= max_interpretations <= 1_000_000:
         raise ValueError("max_interpretations must be between 1 and 1,000,000.")
+    if not 1 <= max_assignment_checks <= 10_000_000:
+        raise ValueError("max_assignment_checks must be between 1 and 10,000,000.")
     function_signatures, predicate_signatures = _signature(clauses)
     candidates_checked = 0
     digest = _digest(clauses)
 
     for domain_size in range(1, max_domain_size + 1):
+        if any(
+            domain_size ** arity > 10_000
+            for _, arity in function_signatures + predicate_signatures
+        ):
+            return FiniteModelSearchResult(
+                status="budget_exhausted",
+                candidates_checked=candidates_checked,
+                assurance=(
+                    "A function or predicate table exceeded the 10,000-cell "
+                    "representation bound."
+                ),
+            )
         descriptors = [
             ("function", symbol, arity)
             for symbol, arity in function_signatures
@@ -274,9 +306,10 @@ def find_finite_first_order_model(
         chosen_predicates: dict[tuple[str, int], tuple[bool, ...]] = {}
         found: FiniteModelCertificate | None = None
         exhausted = False
+        assignment_budget_exceeded = False
 
         def visit(position: int) -> None:
-            nonlocal candidates_checked, found, exhausted
+            nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded
             if found is not None or exhausted:
                 return
             if position == len(descriptors):
@@ -284,9 +317,16 @@ def find_finite_first_order_model(
                     exhausted = True
                     return
                 candidates_checked += 1
-                holds, _ = _clauses_hold(
-                    clauses, chosen_functions, chosen_predicates, domain_size
+                holds, _, assignment_budget_exceeded = _clauses_hold(
+                    clauses,
+                    chosen_functions,
+                    chosen_predicates,
+                    domain_size,
+                    max_assignment_checks=max_assignment_checks,
                 )
+                if assignment_budget_exceeded:
+                    exhausted = True
+                    return
                 if holds:
                     found = FiniteModelCertificate(
                         input_digest=digest,
@@ -347,8 +387,13 @@ def find_finite_first_order_model(
                 status="budget_exhausted",
                 candidates_checked=candidates_checked,
                 assurance=(
-                    "The interpretation budget was reached. No conclusion about "
-                    "satisfiability follows."
+                    (
+                        "The clause-assignment budget was reached. No conclusion "
+                        "about satisfiability follows."
+                        if assignment_budget_exceeded
+                        else "The interpretation budget was reached. No conclusion "
+                        "about satisfiability follows."
+                    )
                 ),
             )
 
