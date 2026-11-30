@@ -21,6 +21,17 @@ from model_council.evaluation.oracle_gate import (
 from model_council.evaluation.reviewer_attestations import ReviewerTrustStore
 
 
+class BudgetVerificationError(ArtifactValidationError):
+    """Raised when one or more runtime budgets cannot be verified."""
+
+    def __init__(self, verification: Mapping[str, Any]) -> None:
+        self.verification = dict(verification)
+        super().__init__(
+            "grading blocked: runtime budget verification is "
+            f"{verification.get('status', 'unknown')}"
+        )
+
+
 class EvaluationAdmissionError(ArtifactValidationError):
     """Raised when a run pair cannot be admitted against a reviewed oracle."""
 
@@ -50,6 +61,8 @@ def validate_admitted_run_pair(
     no admitted result is returned.
     """
     pair = validate_run_pair_data(dict(left), dict(right), dict(task_pack))
+    if pair["budget_verification"]["status"] != "verified":
+        raise BudgetVerificationError(pair["budget_verification"])
     task_id = str(left["task_id"])
     decision = evaluate_oracle_gate(
         task_pack,
