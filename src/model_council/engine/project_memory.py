@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import time
@@ -17,17 +18,20 @@ from typing import Any
 
 
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
-_TOKEN_RE = re.compile(r"[a-zA-Z0-9_]{2,}")
+_TOKEN_RE = re.compile(r"[\\w]{2,}", re.UNICODE)
 
 
 class ProjectMemoryStore:
     """SQLite memory isolated by project_id with provenance and invalidation."""
 
     def __init__(self, database: str | Path, *, timeout: float = 5.0) -> None:
-        self.database = str(database)
+        database_path = Path(database).expanduser()
+        self.database = str(database_path)
         self.timeout = timeout
-        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._initialize()
+        if os.name == "posix":
+            os.chmod(database_path, 0o600)
 
     @contextmanager
     def _connect(self):
