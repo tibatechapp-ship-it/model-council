@@ -8,6 +8,12 @@ Design contract for the next implementation milestone. This document is not evid
 
 No agent is presumed stronger than the baseline. A candidate earns adoption only through a preregistered, blinded, paired evaluation. If evidence is insufficient, the result is **no winner**. Safety-critical failures cannot be offset by higher average accuracy.
 
+## M1 implementation status (2026-11-30)
+
+The first typed planning contract is implemented in `src/model_council/engine/orchestration.py` and exported from the package. It provides strict, immutable Pydantic models for `TaskProfile`, `CandidateMember`, `RoleAssignment`, `ManagementPlan`, `PlanPolicy`, and `PlanValidation`, plus a deterministic `validate_management_plan` function. The validator checks exact role coverage, allowlisted member IDs, optional member capabilities, unique role/member assignments, phase ordering, hard time/call/token ceilings, and enforceable USD accounting. High/critical stakes and confidential/restricted privacy classes emit mandatory human-review warnings. Shared provider families emit a correlation warning, never an independence claim. Free-text fields are explicitly treated as untrusted data. The plan schema has no tool-execution field, so this milestone cannot authorize browser, shell, filesystem, or network tools.
+
+**M1 boundary:** this is a typed plan contract and pure policy validator only. It does not yet ask a chair model to propose plans, select live providers, execute deliberation from a plan, acquire evidence, or persist task state. Those belong to M2 onward. Tests are being run by the PR CI; do not treat a commit as validated until the new workflow run is green.
+
 ## Lifecycle
 
 1. **Intake and task classification**
