@@ -160,4 +160,4 @@ def test_member_cannot_be_reused_across_teams():
     )
     result = validate_management_plan(profile, plan, policy)
     assert not result.accepted
-    assert any("cannot fill both" in error for error in result.errors)
+    assert any("more than one role" in error for error in result.errors)
