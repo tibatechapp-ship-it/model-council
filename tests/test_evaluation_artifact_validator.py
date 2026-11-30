@@ -15,10 +15,15 @@ from model_council.evaluation.artifact_validation import (
 
 def valid_task() -> dict:
     return {
-        "task_id": "mc-math-0001", "domain": "mathematics", "task_version": "1.0.0",
+        "task_id": "mc-math-0001", "author_id": "author-opaque-1",
+        "domain": "mathematics", "task_version": "1.0.0",
         "prompt": "Compute the exact value of 2 + 2.", "expected_artifact": {"answer": "4"},
         "oracle": {"kind": "exact_reference", "review_status": "human_verified",
-                   "description": "Exact arithmetic reference.", "evidence_ref": None},
+                   "description": "Exact arithmetic reference.", "evidence_ref": None,
+                   "reviewer_ids": ["reviewer-opaque-2"],
+                   "reviewed_at": "2026-11-30T00:10:00Z",
+                   "review_method": "exact_recomputation",
+                   "review_evidence_digest": "sha256:" + "c" * 64},
         "grading_method": {"type": "exact_match", "grader_ref": None, "parameters": {}},
         "difficulty": "introductory",
         "source_provenance": {"kind": "original", "description": "Original controlled task.",
@@ -202,3 +207,32 @@ def test_graded_run_requires_score_pass_result_and_evidence(field: str, value):
     left["grading"][field] = value
     with pytest.raises(ArtifactValidationError, match="failed schema validation"):
         validate_run_pair_data(left, right)
+
+
+def test_oracle_author_cannot_be_its_own_reviewer():
+    pack = valid_pack()
+    pack["tasks"][0]["oracle"]["reviewer_ids"] = ["author-opaque-1"]
+    with pytest.raises(ArtifactValidationError, match="reviewer must differ from task author"):
+        validate_task_pack_data(pack)
+
+
+def test_dual_verified_oracle_requires_two_distinct_reviewers():
+    pack = valid_pack()
+    pack["tasks"][0]["oracle"]["review_status"] = "dual_verified"
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_task_pack_data(pack)
+
+
+def test_dual_verified_oracle_accepts_two_independent_reviewer_ids():
+    pack = valid_pack()
+    pack["tasks"][0]["oracle"]["review_status"] = "dual_verified"
+    pack["tasks"][0]["oracle"]["reviewer_ids"] = ["reviewer-opaque-2", "reviewer-opaque-3"]
+    result = validate_task_pack_data(pack)
+    assert result["valid"] is True
+
+
+def test_oracle_review_evidence_digest_must_be_sha256():
+    pack = valid_pack()
+    pack["tasks"][0]["oracle"]["review_evidence_digest"] = "not-a-digest"
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_task_pack_data(pack)
