@@ -66,6 +66,8 @@ class LocalEvidenceRegistry:
         flags |= getattr(os, "O_NOFOLLOW", 0)
         for _ in range(5):
             token = secrets.token_urlsafe(32)
+            if not token[0].isalnum():
+                continue
             path = self.root / (token + ".blob")
             try:
                 descriptor = os.open(path, flags, 0o600)
