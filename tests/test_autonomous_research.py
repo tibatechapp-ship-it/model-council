@@ -2,6 +2,7 @@
 import pytest
 
 from model_council.engine.autonomous_research import AutonomousResearchEngine
+from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.creative_research import (
     ExperimentEvidence,
     ExperimentProposal,
@@ -168,3 +169,48 @@ def test_rejected_candidate_is_not_added_to_pareto_frontier():
     assert result.portfolio is None
     assert result.cycles[0].assessment is not None
     assert not result.cycles[0].assessment.eligible_for_human_review
+
+
+
+def test_research_loop_persists_checkpoints_and_requires_review(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+
+    def generator(*, objective, proposal_id, iteration, prior_evidence):
+        return make_proposal()
+
+    def runner(proposal):
+        return make_evidence("durable-run")
+
+    result = AutonomousResearchEngine(
+        proposal_generator=generator,
+        experiment_runner=runner,
+        memory=memory,
+    ).run(
+        session_id="session-1",
+        project_id="project-a",
+        objective="Explore and preserve evidence.",
+    )
+
+    with memory._connect() as db:
+        row = db.execute(
+            "SELECT task_id, state FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()
+    assert row["state"] == "needs_review"
+    stored = memory.get_task(task_id=row["task_id"], project_id="project-a")
+    assert stored["result"]["session_id"] == "session-1"
+    assert {item["stage"] for item in stored["checkpoints"]} == {
+        "experiment",
+        "research_summary",
+    }
+
+
+
+def test_durable_research_requires_project_id(tmp_path):
+    engine = AutonomousResearchEngine(
+        proposal_generator=lambda **kwargs: None,
+        experiment_runner=lambda proposal: None,
+        memory=ProjectMemoryStore(tmp_path / "research.sqlite3"),
+    )
+    with pytest.raises(ValueError, match="project_id is required"):
+        engine.run(session_id="session-1", objective="Explore.")
