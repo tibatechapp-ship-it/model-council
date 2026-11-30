@@ -12,7 +12,9 @@ No agent is presumed stronger than the baseline. A candidate earns adoption only
 
 The first typed planning contract is implemented in `src/model_council/engine/orchestration.py` and exported from the package. It provides strict, immutable Pydantic models for `TaskProfile`, `CandidateMember`, `RoleAssignment`, `ManagementPlan`, `PlanPolicy`, and `PlanValidation`, plus a deterministic `validate_management_plan` function. The validator checks exact role coverage, allowlisted member IDs, optional member capabilities, unique role/member assignments, phase ordering, hard time/call/token ceilings, and enforceable USD accounting. High/critical stakes and confidential/restricted privacy classes emit mandatory human-review warnings. Shared provider families emit a correlation warning, never an independence claim. Free-text fields are explicitly treated as untrusted data. The plan schema has no tool-execution field, so this milestone cannot authorize browser, shell, filesystem, or network tools.
 
-**M1 boundary:** this is a typed plan contract and pure policy validator only. It does not yet ask a chair model to propose plans, select live providers, execute deliberation from a plan, acquire evidence, or persist task state. Those belong to M2 onward. Tests are being run by the PR CI; do not treat a commit as validated until the new workflow run is green.
+**M1 boundary:** this is a typed plan contract and pure policy validator. The first M2 adapter, `build_council_from_plan`, now validates the plan before resolving any providers, resolves only selected allowlisted members, checks local provider readiness, and constructs a `Council` without issuing completion requests. Tests explicitly verify that a rejected plan causes zero provider resolutions and that unselected allowlisted candidates are not resolved.
+
+**Still not implemented:** a chair model does not yet propose the plan; this adapter accepts an already-created typed plan. It does not acquire evidence, persist task state, or autonomously execute tools. Those remain later M2/M3 work.
 
 ## Lifecycle
 
