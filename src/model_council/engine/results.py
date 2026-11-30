@@ -74,6 +74,8 @@ class DeliberationResult(BaseModel):
     uncertainties: list[str] = Field(default_factory=list)
     errors: list[MemberError] = Field(default_factory=list)
     duration_ms: int = Field(default=0, ge=0)
+    max_duration_seconds: float = Field(default=180.0, gt=0)
+    deadline_exceeded: bool = False
     transcript: Transcript = Field(default_factory=Transcript)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
