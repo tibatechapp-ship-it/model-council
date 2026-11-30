@@ -50,8 +50,13 @@ class ExperimentProposal(BaseModel):
     @model_validator(mode="after")
     def enforce_safety_boundary(self) -> ExperimentProposal:
         if self.secret_access or self.host_execution:
-            raise ValueError("Research proposals cannot request secrets or host execution.")
-        if self.network_access and self.sandbox != SandboxProfile.CONTAINER_RESTRICTED_NETWORK:
+            raise ValueError(
+                "Research proposals cannot request secrets or host execution."
+            )
+        if (
+            self.network_access
+            and self.sandbox != SandboxProfile.CONTAINER_RESTRICTED_NETWORK
+        ):
             raise ValueError("Network access requires the restricted-network sandbox.")
         if not self.requires_human_approval:
             raise ValueError("Human approval is mandatory for research promotion.")
@@ -117,7 +122,9 @@ def assess_experiment(evidence: ExperimentEvidence) -> ExperimentAssessment:
         reasons.append("The run contains recorded failures requiring review.")
     failed_metrics = [metric.name for metric in evidence.metrics if not metric.improved]
     if failed_metrics:
-        reasons.append("Metrics did not meet improvement criteria: " + ", ".join(failed_metrics))
+        reasons.append(
+            "Metrics did not meet improvement criteria: " + ", ".join(failed_metrics)
+        )
     if reasons:
         decision = (
             ExperimentDecision.INCONCLUSIVE
@@ -151,7 +158,9 @@ class PlaybookVersion(BaseModel):
     @model_validator(mode="after")
     def require_evidence_gate(self) -> PlaybookVersion:
         if not self.assessment.eligible_for_human_review:
-            raise ValueError("Playbook versions require an accepted evidence assessment.")
+            raise ValueError(
+                "Playbook versions require an accepted evidence assessment."
+            )
         if self.human_approved != bool(self.approved_by):
             raise ValueError("Approval state and reviewer identity must agree.")
         return self
@@ -163,4 +172,6 @@ def approve_playbook(version: PlaybookVersion, *, reviewer_id: str) -> PlaybookV
         raise ValueError("A non-empty authenticated reviewer identifier is required.")
     if version.human_approved:
         return version
-    return version.model_copy(update={"human_approved": True, "approved_by": reviewer_id.strip()})
+    return version.model_copy(
+        update={"human_approved": True, "approved_by": reviewer_id.strip()}
+    )
