@@ -8,7 +8,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-_SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
+_SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas"
 
 
 class ArtifactValidationError(ValueError):

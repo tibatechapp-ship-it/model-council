@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 import pytest
 
@@ -146,3 +147,11 @@ def test_finished_timestamp_cannot_precede_start():
     left["finished_at"] = "2026-11-29T23:59:59Z"
     with pytest.raises(ArtifactValidationError, match="precedes"):
         validate_run_pair_data(left, right)
+
+
+def test_packaged_schemas_match_public_contract_schemas():
+    root = Path(__file__).resolve().parents[1]
+    package_schemas = root / "src" / "model_council" / "schemas"
+    public_schemas = root / "schemas"
+    for name in ("sealed-task-pack.schema.json", "evaluation-run.schema.json"):
+        assert (package_schemas / name).read_bytes() == (public_schemas / name).read_bytes()
