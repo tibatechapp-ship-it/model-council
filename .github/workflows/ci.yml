@@ -25,7 +25,7 @@ jobs:
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,math]"
       - name: Run tests with coverage
         run: python -m pytest -q --cov=model_council --cov-report=term-missing
 
@@ -55,7 +55,7 @@ jobs:
       - name: Install project and pip-audit
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
+          python -m pip install -e ".[math]"
           python -m pip install pip-audit
       - name: Audit installed dependencies
         run: pip-audit
