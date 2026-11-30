@@ -1,10 +1,8 @@
 """Typed completion telemetry returned by model providers.
 
 Usage values are optional because providers and compatibility endpoints do not
-all expose token accounting. Missing values must remain missing; callers must
-never estimate them and label the estimate as provider-reported usage.
+all expose token accounting. Missing values must remain missing.
 """
-
 from __future__ import annotations
 
 from typing import Literal
@@ -18,9 +16,10 @@ class ProviderCompletion(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     text: str
-    input_tokens: int | None = Field(default=None, ge=0)
-    output_tokens: int | None = Field(default=None, ge=0)
+    input_tokens: int | None = Field(default=None, strict=True, ge=0)
+    output_tokens: int | None = Field(default=None, strict=True, ge=0)
     request_id: str | None = None
+    finish_reason: str | None = None
     usage_source: Literal["provider_reported", "unavailable"] = "unavailable"
 
     @property
