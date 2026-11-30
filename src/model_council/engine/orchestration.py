@@ -1,0 +1,148 @@
+"""Typed, fail-closed preflight planning contracts.
+
+This module validates a model-proposed management plan against deterministic
+local policy. It does not call providers, fetch evidence, or execute tools.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+class TaskProfile(StrictModel):
+    objective: str = Field(min_length=3, max_length=2000)
+    domain: str = Field(min_length=2, max_length=80)
+    stakes: Literal["low", "moderate", "high", "critical"]
+    privacy_class: Literal["public", "internal", "confidential", "restricted"]
+    evidence_freshness_hours: int | None = Field(default=None, ge=0, le=87600)
+    constraints: list[str] = Field(default_factory=list, max_length=20)
+    unknowns: list[str] = Field(default_factory=list, max_length=20)
+    required_roles: list[str] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def unique_roles(self):
+        if len(set(self.required_roles)) != len(self.required_roles):
+            raise ValueError("required_roles must be unique")
+        if any(not role.strip() or len(role) > 64 for role in self.required_roles):
+            raise ValueError("required_roles contain an invalid role")
+        return self
+
+
+class CandidateMember(StrictModel):
+    member_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_.:-]+$")
+    provider_family: str = Field(min_length=1, max_length=64)
+    model_id: str = Field(min_length=1, max_length=128)
+    capabilities: list[str] = Field(default_factory=list, max_length=20)
+
+
+class RoleAssignment(StrictModel):
+    role: str = Field(min_length=1, max_length=64)
+    member_id: str = Field(min_length=1, max_length=64)
+
+
+class ManagementPlan(StrictModel):
+    rationale: str = Field(min_length=3, max_length=3000)
+    assignments: list[RoleAssignment] = Field(min_length=1, max_length=10)
+    phase_order: list[Literal[
+        "independent_positions", "evidence_review", "red_team",
+        "methodology_review", "revision", "decision_gate"
+    ]] = Field(min_length=1, max_length=6)
+    permitted_tools: list[Literal["none"]] = Field(default_factory=list, max_length=1)
+    max_wall_time_seconds: int = Field(ge=1, le=900)
+    max_provider_calls: int = Field(ge=1, le=50)
+    max_total_tokens: int = Field(ge=1, le=100000)
+    max_cost_usd: float | None = Field(default=None, gt=0, le=10000)
+    stop_conditions: list[str] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def unique_assignments_and_phases(self):
+        roles = [item.role for item in self.assignments]
+        if len(roles) != len(set(roles)):
+            raise ValueError("each role may be assigned only once")
+        if len(self.phase_order) != len(set(self.phase_order)):
+            raise ValueError("phase_order must not contain duplicates")
+        if any(not item.strip() or len(item) > 300 for item in self.stop_conditions):
+            raise ValueError("stop_conditions contain an invalid entry")
+        return self
+
+
+class PlanPolicy(StrictModel):
+    allowed_members: list[CandidateMember] = Field(min_length=1, max_length=10)
+    allowed_roles: list[str] = Field(min_length=1, max_length=10)
+    max_wall_time_seconds: int = Field(default=180, ge=1, le=900)
+    max_provider_calls: int = Field(default=20, ge=1, le=50)
+    max_total_tokens: int = Field(default=20000, ge=1, le=100000)
+    allow_external_tools: bool = False
+    cost_accounting_enforced: bool = False
+
+    @model_validator(mode="after")
+    def unique_member_ids(self):
+        ids = [item.member_id for item in self.allowed_members]
+        if len(ids) != len(set(ids)):
+            raise ValueError("allowed member IDs must be unique")
+        if len(self.allowed_roles) != len(set(self.allowed_roles)):
+            raise ValueError("allowed roles must be unique")
+        return self
+
+
+class PlanValidation(StrictModel):
+    accepted: bool
+    errors: list[str] = Field(default_factory=list, max_length=30)
+    warnings: list[str] = Field(default_factory=list, max_length=20)
+
+
+def validate_management_plan(
+    profile: TaskProfile,
+    plan: ManagementPlan,
+    policy: PlanPolicy,
+) -> PlanValidation:
+    """Deterministically validate an untrusted proposed plan; never executes it."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    allowed = {member.member_id: member for member in policy.allowed_members}
+    allowed_roles = set(policy.allowed_roles)
+
+    if set(profile.required_roles) - allowed_roles:
+        errors.append("Task requires roles not enabled by policy.")
+    assigned_roles = {item.role for item in plan.assignments}
+    if assigned_roles != set(profile.required_roles):
+        errors.append("Plan assignments must exactly match required task roles.")
+
+    selected: list[CandidateMember] = []
+    for assignment in plan.assignments:
+        if assignment.role not in allowed_roles:
+            errors.append(f"Role is not permitted: {assignment.role}.")
+        member = allowed.get(assignment.member_id)
+        if member is None:
+            errors.append(f"Unknown or unavailable member: {assignment.member_id}.")
+        else:
+            selected.append(member)
+
+    if len({item.member_id for item in selected}) != len(selected):
+        errors.append("A member cannot fill more than one role.")
+    if len(selected) > len(policy.allowed_members):
+        errors.append("Selected member count exceeds the allowlist.")
+    if plan.max_wall_time_seconds > policy.max_wall_time_seconds:
+        errors.append("Plan exceeds the hard wall-time ceiling.")
+    if plan.max_provider_calls > policy.max_provider_calls:
+        errors.append("Plan exceeds the provider-call ceiling.")
+    if plan.max_total_tokens > policy.max_total_tokens:
+        errors.append("Plan exceeds the token ceiling.")
+    if plan.permitted_tools and not policy.allow_external_tools:
+        errors.append("External tools are disabled by policy.")
+    if plan.max_cost_usd is not None and not policy.cost_accounting_enforced:
+        errors.append("USD ceiling rejected: enforceable billing accounting is unavailable.")
+
+    if profile.stakes in {"high", "critical"}:
+        warnings.append("Human approval is mandatory before consequential action.")
+    if profile.privacy_class in {"confidential", "restricted"}:
+        warnings.append("Human/privacy review required before external provider disclosure.")
+    if len({item.provider_family.casefold() for item in selected}) < len(selected):
+        warnings.append("Shared provider family detected; provider diversity is not independence.")
+
+    return PlanValidation(accepted=not errors, errors=errors, warnings=warnings)
