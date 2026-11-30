@@ -18,7 +18,7 @@ from typing import Any
 
 
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
-_TOKEN_RE = re.compile(r"[\\w]{2,}", re.UNICODE)
+_TOKEN_RE = re.compile(r"[\w]{2,}", re.UNICODE)
 
 
 class ProjectMemoryStore:
