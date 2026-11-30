@@ -122,7 +122,8 @@ def evaluate_formula(
     """Evaluate a formula; missing symbols and non-boolean values fail closed."""
     required = set(formula_symbols(formula))
     if required - assignment.keys():
-        raise ValueError(f"Missing truth assignments: {sorted(required - assignment.keys())}")
+        missing = sorted(required - assignment.keys())
+        raise ValueError(f"Missing truth assignments: {missing}")
     if any(type(value) is not bool for value in assignment.values()):
         raise ValueError("Truth assignments must contain actual booleans.")
 
