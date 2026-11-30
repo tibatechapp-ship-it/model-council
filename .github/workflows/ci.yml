@@ -27,6 +27,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,math]"
       - name: Run tests with coverage
+        env:
+          PYTHONTRACEMALLOC: "5"
         run: python -m pytest -q --cov=model_council --cov-report=term-missing
 
   lint:
