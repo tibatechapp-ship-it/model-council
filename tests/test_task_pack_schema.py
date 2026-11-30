@@ -177,7 +177,9 @@ def test_valid_blinded_run_record(blind_label: str):
     run = valid_run()
     run["system"]["blind_label"] = blind_label
     errors = list(
-        Draft202012Validator(RUN_SCHEMA, format_checker=FormatChecker()).iter_errors(run)
+        Draft202012Validator(
+            RUN_SCHEMA, format_checker=FormatChecker()
+        ).iter_errors(run)
     )
     assert errors == []
 
