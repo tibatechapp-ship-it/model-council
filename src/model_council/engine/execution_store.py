@@ -9,8 +9,8 @@ import json
 import os
 import re
 import sqlite3
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -78,6 +78,22 @@ class SQLiteExecutionStore:
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
                     schema_version INTEGER NOT NULL
                 );
+                """
+            )
+            row = connection.execute(
+                "SELECT schema_version FROM schema_info WHERE singleton = 1"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO schema_info(singleton, schema_version) VALUES (1, ?)",
+                    (SCHEMA_VERSION,),
+                )
+            elif row["schema_version"] != SCHEMA_VERSION:
+                raise ExecutionStoreError(
+                    "Unsupported execution-store schema version."
+                )
+            connection.executescript(
+                """
                 CREATE TABLE IF NOT EXISTS executions (
                     execution_id TEXT PRIMARY KEY,
                     idempotency_key TEXT UNIQUE,
@@ -99,18 +115,6 @@ class SQLiteExecutionStore:
                 );
                 """
             )
-            row = connection.execute(
-                "SELECT schema_version FROM schema_info WHERE singleton = 1"
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    "INSERT INTO schema_info(singleton, schema_version) VALUES (1, ?)",
-                    (SCHEMA_VERSION,),
-                )
-            elif row["schema_version"] != SCHEMA_VERSION:
-                raise ExecutionStoreError(
-                    "Unsupported execution-store schema version."
-                )
         try:
             os.chmod(self.path, 0o600)
         except OSError:
@@ -247,8 +251,13 @@ class SQLiteExecutionStore:
             if len(snapshot.events) < len(stored):
                 raise ExecutionStoreError("Snapshot cannot remove persisted events.")
             for old, new in zip(stored, snapshot.events):
-                if old["sequence"] != new.sequence or old["event_json"] != self._json(new):
-                    raise ExecutionStoreError("Snapshot attempts to rewrite an event.")
+                if (
+                    old["sequence"] != new.sequence
+                    or old["event_json"] != self._json(new)
+                ):
+                    raise ExecutionStoreError(
+                        "Snapshot attempts to rewrite an event."
+                    )
             new_events = snapshot.events[len(stored):]
             expected = len(stored) + 1
             if new_events and new_events[0].sequence != expected:
