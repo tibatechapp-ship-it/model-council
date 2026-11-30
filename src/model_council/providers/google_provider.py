@@ -1,6 +1,9 @@
 """Google Gemini provider (Generative Language API)."""
+
 from __future__ import annotations
+
 import os
+
 from model_council.providers.base import CompletionRequest, ModelProvider
 from model_council.providers.errors import ProviderResponseError
 from model_council.providers.http import post_json_response
