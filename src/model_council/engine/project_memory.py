@@ -18,6 +18,8 @@ from typing import Any
 
 
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
+_RELATION_TYPES = {"supports", "contradicts", "derived_from", "tests", "refines", "applies_to", "refutes", "explains"}
+_TASK_RELATION_TYPES = {"context", "hypothesis", "evidence", "strategy", "failure", "result"}
 _TOKEN_RE = re.compile(r"[\w]{2,}", re.UNICODE)
 
 
