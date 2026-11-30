@@ -90,11 +90,13 @@ from model_council.engine.specialist_runtime import (
     ToolObservation,
 )
 from model_council.engine.resolution_proofs import (
+    FormulaProofResult,
     ResolutionCertificate,
     ResolutionSearchResult,
     ResolutionStep,
     ResolutionVerification,
     build_resolution_refutation,
+    prove_formula_entailment,
     verify_resolution_refutation,
 )
 from model_council.engine.results import (
@@ -106,11 +108,13 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "FormulaProofResult",
     "ResolutionCertificate",
     "ResolutionSearchResult",
     "ResolutionStep",
     "ResolutionVerification",
     "build_resolution_refutation",
+    "prove_formula_entailment",
     "verify_resolution_refutation",
     "CNFProblem",
     "FormulaEntailmentResult",
