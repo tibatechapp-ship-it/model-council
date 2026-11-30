@@ -196,7 +196,9 @@ class SQLiteExecutionStore:
                         raise ExecutionStoreError(
                             "Idempotency key was already used for a different plan."
                         )
-                    return ExecutionSnapshot.model_validate_json(existing["snapshot_json"])
+                    return ExecutionSnapshot.model_validate_json(
+                        existing["snapshot_json"]
+                    )
             try:
                 connection.execute(
                     """
