@@ -50,6 +50,11 @@ class ExecutionController:
         Only [council_protocol, decision_gate] is executable. Provider call
         counts and token usage remain unknown; only elapsed wall time is measured.
         """
+        if not isinstance(question, str):
+            raise ValueError("Question must be text.")
+        question = question.strip()
+        if not 3 <= len(question) <= 20000:
+            raise ValueError("Question must contain between 3 and 20000 characters.")
         validation = validate_management_plan(profile, plan, policy)
         if not validation.accepted:
             raise PlanRejectedError(validation.errors)

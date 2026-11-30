@@ -222,3 +222,19 @@ def test_missing_required_governance_report_forces_human_gate(monkeypatch):
         "Review this change.", profile, plan, policy
     )
     assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN
+
+
+
+def test_invalid_question_is_rejected_before_provider_resolution():
+    profile, plan, policy = make_inputs()
+
+    class CountingRegistry:
+        calls = 0
+        def get(self, *args, **kwargs):
+            self.calls += 1
+            raise AssertionError("invalid question must not resolve providers")
+
+    registry = CountingRegistry()
+    with pytest.raises(ValueError, match="between 3 and 20000"):
+        ExecutionController(registry).execute("  ", profile, plan, policy)
+    assert registry.calls == 0
