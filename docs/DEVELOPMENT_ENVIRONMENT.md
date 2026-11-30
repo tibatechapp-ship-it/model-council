@@ -118,13 +118,19 @@ Termux uses Android's Bionic environment, which does not have the same wheel
 availability as standard glibc Linux. Do not force uv-managed CPython or compile
 large native tools on-device just to match the CI image.
 
-Use the newest Python package available from the configured Termux repositories.
-Python 3.11+ is supported, while CI verifies the latest stable Python 3.15.2.
+The official Termux package recipe currently targets CPython 3.14.10; the
+upstream CPython 3.15.2 release is not yet the Termux package baseline. Do not
+install the generic Android embeddable archive into Termux or force a source
+build merely to match CI. Update the native Termux package and confirm its
+version first. Python 3.11+ is supported by this project and its MCP SDK, while
+Linux CI separately verifies CPython 3.15.2.
+
 Install the runtime and MCP extras without the optional desktop tooling group:
 
 ~~~bash
 pkg update && pkg upgrade
-pkg install python git
+pkg install python python-pip git
+python --version
 python -m pip install -e ".[mcp]"
 python scripts/check_development_environment.py --require-mcp
 ~~~
