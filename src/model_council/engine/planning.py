@@ -68,7 +68,9 @@ def propose_management_plan(
             ["Configured chair provider could not be initialized."]
         ) from None
     if not provider.is_available():
-        raise PlanRejectedError(["Chair provider credentials/configuration unavailable."])
+        raise PlanRejectedError([
+            "Chair provider credentials/configuration unavailable."
+        ])
 
     payload = {
         "task_profile": profile.model_dump(mode="json"),
