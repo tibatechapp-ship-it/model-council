@@ -298,8 +298,17 @@ def resolve_first_order_clauses(
     """
     if not right_variable_prefix or len(right_variable_prefix) > 40:
         raise ValueError("right_variable_prefix must contain 1 to 40 characters.")
+    occupied: set[str] = set()
+    for literal in left + right:
+        for term in literal.arguments:
+            occupied.update(_free_variables_term(term))
+    prefix = right_variable_prefix
+    suffix = 0
+    while any(f"{prefix}{name}" in occupied for name in occupied):
+        suffix += 1
+        prefix = f"{right_variable_prefix}{suffix}_"
     standardized_right = tuple(
-        _standardize_literal(item, right_variable_prefix) for item in right
+        _standardize_literal(item, prefix) for item in right
     )
     results: list[ResolutionInference] = []
     for left_index, left_literal in enumerate(left):
