@@ -9,6 +9,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from model_council.engine.config import DeliberationConfig
+from model_council.engine.council import Council, CouncilMember
+from model_council.providers import ProviderRegistry
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
@@ -182,3 +186,60 @@ def validate_management_plan(
         errors=errors,
         warnings=warnings,
     )
+
+
+
+class PlanRejectedError(ValueError):
+    """Raised when preflight policy or provider readiness rejects a plan."""
+
+    def __init__(self, errors: list[str]) -> None:
+        self.errors = errors
+        super().__init__("Management plan rejected: " + "; ".join(errors))
+
+
+def build_council_from_plan(
+    profile: TaskProfile,
+    plan: ManagementPlan,
+    policy: PlanPolicy,
+    registry: ProviderRegistry | None = None,
+    config: DeliberationConfig | None = None,
+) -> Council:
+    """Resolve only allowlisted experts after policy validation.
+
+    Provider instances are constructed and checked for local availability, but
+    no completion request is made. Invalid plans are rejected before registry
+    access, so they cannot trigger provider work.
+    """
+    validation = validate_management_plan(profile, plan, policy)
+    if not validation.accepted:
+        raise PlanRejectedError(validation.errors)
+
+    registry = registry or ProviderRegistry()
+    candidates = {item.member_id: item for item in policy.allowed_members}
+    selected_ids = [item.member_id for item in plan.assignments]
+    members: list[CouncilMember] = []
+
+    for member_id in selected_ids:
+        candidate = candidates[member_id]
+        try:
+            provider = registry.get(
+                candidate.provider_family,
+                model=candidate.model_id,
+            )
+        except (KeyError, ValueError) as exc:
+            raise PlanRejectedError(
+                [f"Configured provider unavailable for {member_id}: {type(exc).__name__}"]
+            ) from None
+        if not provider.is_available():
+            raise PlanRejectedError(
+                [f"Provider credentials/configuration unavailable for {member_id}."]
+            )
+        members.append(
+            CouncilMember(
+                name=member_id,
+                provider=candidate.provider_family,
+                model=candidate.model_id,
+            )
+        )
+
+    return Council(members=members, config=config, registry=registry)
