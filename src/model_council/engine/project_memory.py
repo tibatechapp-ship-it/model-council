@@ -5,7 +5,6 @@ Only user_confirmed/verified records are returned by trusted retrieval.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -13,6 +12,7 @@ import re
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -207,7 +207,8 @@ class ProjectMemoryStore:
             if source_ref:
                 cursor = db.execute(
                     """UPDATE project_memory SET invalidated_at=?
-                       WHERE project_id=? AND source_ref=? AND invalidated_at IS NULL""",
+                       WHERE project_id=? AND source_ref=?
+                         AND invalidated_at IS NULL""",
                     (now, project, source_ref),
                 )
             else:
@@ -309,7 +310,10 @@ class ProjectMemoryStore:
                 (task_id, project),
             ).fetchall()
         result = dict(row)
-        result["result"] = json.loads(result.pop("result_json")) if result["result_json"] else None
+        result["result"] = (
+            json.loads(result.pop("result_json"))
+            if result["result_json"] else None
+        )
         result["checkpoints"] = [
             {
                 "checkpoint_id": item["checkpoint_id"],
