@@ -1,6 +1,6 @@
 """Fail-closed management-plan validation tests."""
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from model_council.engine.orchestration import (
     CandidateMember,
