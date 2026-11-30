@@ -170,7 +170,7 @@ class AgentManager:
                 "Use empty arrays when appropriate. Do not fabricate evidence. "
                 + _ROLE_MANDATES[role]
             ),
-            user="Audit this completed council session.\n" + context,
+            user=f"ROLE: {role}\nAudit this completed council session.\n" + context,
             max_tokens=1400,
             temperature=0.1,
         )
