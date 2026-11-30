@@ -125,8 +125,8 @@ def test_tseitin_dpll_proves_modus_ponens_from_formula_trees():
 
 
 def test_tseitin_dpll_returns_countermodel_for_invalid_argument():
-    from model_council.engine.mathematical_logic import atom, implies
     from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import atom, implies
 
     p, q = atom("P"), atom("Q")
     result = check_formula_entailment((implies(p, q),), p)
