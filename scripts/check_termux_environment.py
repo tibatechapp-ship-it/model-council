@@ -61,7 +61,7 @@ def main() -> int:
 
     if not termux:
         errors.append("This diagnostic must run inside the Termux Android app.")
-    if sys.version_info < (3, 11):
+    if sys.version_info < (3, 11):  # noqa: UP036 - guard is required for standalone device diagnostics
         errors.append("Python 3.11 or newer is required.")
     if not versions["model-council"]:
         errors.append("Install MODEL-COUNCIL into the active environment first.")
@@ -69,9 +69,7 @@ def main() -> int:
         if not versions[name]:
             errors.append(f"Required package is missing: {name}")
 
-    pip_check = subprocess.run(
-        [sys.executable, "-m", "pip", "check"], check=False, capture_output=True, text=True
-    )
+    pip_check = subprocess.run([sys.executable, "-m", "pip", "check"], check=False, capture_output=True, text=True)
     if pip_check.returncode:
         errors.append("pip check failed: " + (pip_check.stdout + pip_check.stderr).strip())
 
