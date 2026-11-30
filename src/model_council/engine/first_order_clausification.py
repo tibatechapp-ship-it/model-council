@@ -300,16 +300,22 @@ def _to_cnf(
             ))
             if len(clauses) > max_clauses:
                 raise OverflowError("CNF clause budget exceeded.")
+            if sum(len(clause) for clause in clauses) > max_literals:
+                raise OverflowError("CNF literal budget exceeded.")
         return tuple(clauses)
     if isinstance(expr, _Or):
-        result: tuple[_Clause, ...] = ()
+        result: tuple[_Clause, ...] | None = None
         for item in expr.items:
             right = _to_cnf(
                 item, max_clauses=max_clauses, max_literals=max_literals
             )
-            if not result:
+            if not right:
+                return ()
+            if result is None:
                 result = right
                 continue
+            if not result:
+                return ()
             combined: list[_Clause] = []
             for left_clause in result:
                 for right_clause in right:
@@ -321,6 +327,7 @@ def _to_cnf(
                         if sum(len(clause) for clause in combined) > max_literals:
                             raise OverflowError("CNF literal budget exceeded.")
             result = tuple(dict.fromkeys(combined))
+        assert result is not None
         if sum(len(clause) for clause in result) > max_literals:
             raise OverflowError("CNF literal budget exceeded.")
         return result
