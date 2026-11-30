@@ -20,17 +20,20 @@ does not grant tools, network, filesystem, or shell permissions.
   an explicit event. It never replays provider work.
 - `awaiting_human` records remain pending for an authenticated host to resolve.
 
-## Integration contract
+## Controller integration
 
-The host/controller must call `create` after the validated ledger has emitted
-its initial `created` event, then call `append` after each observed ledger
-transition. The snapshot must include the complete event prefix. The store
-rejects rewrites, deletions, non-contiguous sequences, and plan identity changes.
+When `ExecutionController` is constructed with a store, it derives a stable
+SHA-256 digest from the validated plan and persists the initial CREATED
+snapshot before starting provider work. It then persists RUNNING, observed
+usage, each completed phase, terminal failure/block/completion, and the
+human approval or denial transition. A persistence error prevents the
+controller from proceeding past that transition.
 
-This milestone provides the durable persistence primitive; it does not yet
-wire automatic persistence into every `ExecutionController` transition. That
-integration is a separate gate and must be completed before describing all
-runtime executions as durably audited.
+The host may still use the store directly, but it must preserve the complete
+event prefix. The store rejects rewrites, deletions, non-contiguous sequences,
+and plan identity changes. Human decisions are persisted after the library
+decision method; the host remains responsible for authenticating the person
+before calling it.
 
 ## Security and operational limits
 
