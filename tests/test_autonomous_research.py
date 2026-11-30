@@ -303,7 +303,7 @@ def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path)
     counterevidence = by_id[refutation_id]
     assert counterevidence["trust_level"] == "verified"
     assert counterevidence["source_ref"] == "paper:counterexample"
-    assert counterevidence["retrieval_origin"] == "graph"
+    assert counterevidence["retrieval_origin"] == "search+graph"
     assert counterevidence["graph_relations"][0]["relation_type"] == "refutes"
     assert counterevidence["graph_relations"][0]["direction"] == "outgoing"
     assert result.cycles[0].memory_context == received[0]
