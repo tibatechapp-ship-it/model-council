@@ -235,10 +235,14 @@ def test_schema_v1_database_migrates_without_losing_memory(tmp_path):
         project_id="alpha", content="Preserve this verified fact.",
         source_ref="legacy.md", source_version="v1", trust_level="verified",
     )
-    with sqlite3.connect(path) as db:
+    db = sqlite3.connect(path)
+    try:
         db.execute("DROP TABLE memory_relations")
         db.execute("DROP TABLE task_memory_links")
         db.execute("PRAGMA user_version = 1")
+        db.commit()
+    finally:
+        db.close()
     migrated = ProjectMemoryStore(path)
     assert migrated.search(
         project_id="alpha", query="verified fact",
