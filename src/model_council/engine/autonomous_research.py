@@ -133,9 +133,7 @@ class AutonomousResearchEngine:
         eligible = tuple(
             item
             for item in evidence_records
-            if item.reproducible
-            and item.independent_verification_passed
-            and not item.failure_notes
+            if assess_experiment(item).eligible_for_human_review
         )
         portfolio = (
             rank_experiment_portfolio(eligible) if eligible else None
