@@ -344,3 +344,88 @@ def test_research_loop_keeps_memory_retrieval_task_scoped(tmp_path):
             (memory_id,),
         ).fetchone()
     assert link["relation_type"] == "context"
+
+
+
+def test_runner_failure_is_persisted_as_a_checkpoint(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+
+    def generator(*, objective, proposal_id, iteration, prior_evidence):
+        return make_proposal()
+
+    def runner(proposal):
+        raise TimeoutError("runner timeout")
+
+    result = AutonomousResearchEngine(
+        proposal_generator=generator,
+        experiment_runner=runner,
+        memory=memory,
+    ).run(
+        session_id="session-runner-failure",
+        project_id="project-a",
+        objective="Preserve failed attempts.",
+    )
+
+    stored = memory.get_task(task_id=result.task_id, project_id="project-a")
+    failure = next(
+        item for item in stored["checkpoints"]
+        if item["stage"] == "experiment_runner_failure"
+    )
+    assert failure["state"] == "failed"
+    assert failure["notes"]["error_type"] == "TimeoutError"
+    assert failure["notes"]["automatic_replay"] is False
+    assert stored["state"] == "needs_review"
+
+
+def test_invalid_proposal_closes_durable_task(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+    engine = AutonomousResearchEngine(
+        proposal_generator=lambda **kwargs: make_proposal(proposal_id="wrong-session"),
+        experiment_runner=lambda proposal: make_evidence("unused"),
+        memory=memory,
+    )
+
+    with pytest.raises(ValueError, match="session proposal_id"):
+        engine.run(
+            session_id="session-invalid-proposal",
+            project_id="project-a",
+            objective="Reject invalid proposal identity.",
+        )
+
+    with memory._connect() as db:
+        task_id = db.execute(
+            "SELECT task_id FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()["task_id"]
+    stored = memory.get_task(task_id=task_id, project_id="project-a")
+    assert stored["state"] == "failed"
+    assert stored["result"]["failure_stage"] == "proposal_validation"
+    assert stored["result"]["automatic_replay"] is False
+
+
+def test_mismatched_runner_evidence_closes_durable_task(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+    engine = AutonomousResearchEngine(
+        proposal_generator=lambda **kwargs: make_proposal(),
+        experiment_runner=lambda proposal: make_evidence(
+            "wrong-evidence", proposal_id="another-session"
+        ),
+        memory=memory,
+    )
+
+    with pytest.raises(ValueError, match="does not match"):
+        engine.run(
+            session_id="session-invalid-evidence",
+            project_id="project-a",
+            objective="Reject evidence bound to another proposal.",
+        )
+
+    with memory._connect() as db:
+        task_id = db.execute(
+            "SELECT task_id FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()["task_id"]
+    stored = memory.get_task(task_id=task_id, project_id="project-a")
+    assert stored["state"] == "failed"
+    assert stored["result"]["failure_stage"] == "evidence_validation"
+    assert stored["result"]["automatic_replay"] is False
