@@ -322,9 +322,10 @@ def verify_first_order_resolution_refutation(
                 reason="A parent is missing or appears after its child.",
             )
         if isinstance(step.inference, FactoringInference):
-            if step.left_parent != step.right_parent or not verify_first_order_factoring_inference(
+            factor_valid = verify_first_order_factoring_inference(
                 left, step.inference
-            ):
+            )
+            if step.left_parent != step.right_parent or not factor_valid:
                 return FirstOrderResolutionVerification(
                     valid=False,
                     checked_steps=index,
