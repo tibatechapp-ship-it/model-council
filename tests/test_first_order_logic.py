@@ -158,3 +158,12 @@ def test_substitution_recurses_through_function_terms():
 def test_exists_quantifier_tracks_its_bound_variable():
     formula = exists("x", predicate("P", variable("x"), variable("z")))
     assert free_variables(formula) == ("z",)
+
+
+def test_resolution_standardization_avoids_existing_prefixed_variable_names():
+    left = (lit("P", variable("x"), variable("r_x")),)
+    right = (lit("P", variable("x"), variable("r_x"), negated=True),)
+    results = resolve_first_order_clauses(left, right)
+    assert len(results) == 1
+    assert results[0].resolvent == ()
+    assert results[0].substitution["x"] != variable("r_x")
