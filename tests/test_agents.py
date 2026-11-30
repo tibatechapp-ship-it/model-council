@@ -14,6 +14,7 @@ from model_council.providers import (
 )
 from model_council.providers.base import CompletionRequest, ModelProvider
 
+
 class _GovernanceStub(ModelProvider):
     name = "governance_stub"
     label = "deterministic governance test provider"
