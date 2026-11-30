@@ -1,6 +1,6 @@
 """Durable SQLite execution-store regression tests."""
-from datetime import datetime, timezone
 import sqlite3
+from datetime import datetime, timezone
 
 import pytest
 
