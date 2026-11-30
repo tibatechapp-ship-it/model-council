@@ -48,3 +48,15 @@ The certificate checker validates the resolution derivation, not the
 natural-language-to-formula translation or the Tseitin encoder that produced
 the CNF. Those remain separate trusted boundaries. The generator's output is
 not considered verified until the independent verifier accepts it.
+
+## End-to-end formula API
+
+`prove_formula_entailment(premises, conclusion)` connects the layers:
+
+1. DPLL checks the encoded premises plus the negated conclusion.
+2. If SAT, it returns a countermodel checked against the original formula trees.
+3. If UNSAT, bounded resolution saturation constructs a refutation.
+4. The independent verifier replays the certificate.
+5. Only an accepted certificate yields `entailed_verified`.
+
+If either search budget is exhausted, the result is `unknown`. A DPLL UNSAT result alone is not promoted to a verified proof.
