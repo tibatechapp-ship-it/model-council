@@ -72,7 +72,7 @@ def evaluate_oracle_gate(
 
     try:
         validate_task_pack_data(dict(task_pack))
-    except (ArtifactValidationError, TypeError, KeyError) as exc:
+    except (ArtifactValidationError, TypeError, KeyError):
         return OracleGateDecision(False, "rejected", "invalid_task_pack", **base)
 
     matches = [
