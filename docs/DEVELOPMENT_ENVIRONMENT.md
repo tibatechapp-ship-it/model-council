@@ -77,7 +77,7 @@ The server accepts JSON payloads, not filesystem paths. It does not read
 arbitrary files, invoke shell commands, access credentials, make network
 requests, execute model outputs, or run benchmark tasks. This is a narrow
 first integration, not an unrestricted MCP bridge or an external MCP Hub
-connection.
+connection. A host application or MCP Hub must be configured separately to launch this local stdio process.
 
 Use MCP Inspector only against a local development instance and inspect tool
 schemas before connecting it to a host. Remote HTTP deployment, OAuth, tenant
