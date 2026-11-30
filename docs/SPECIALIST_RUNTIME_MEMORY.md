@@ -57,3 +57,25 @@ separate human approval path.
 - authenticated human approval and durable audit identity;
 - cancellation/lease recovery for timed-out background provider calls;
 - paired benchmarks against model-only baselines.
+
+## Running the first specialist session
+
+The runtime is exposed through the `agent` CLI command. Supply a provider
+assignment for every role selected by the task router:
+
+```bash
+model-council agent \
+  --project-id geologia \
+  --domain mathematics \
+  --complexity expert \
+  --objective "Analyze a constrained inverse problem and identify numerical stability limits." \
+  --providers '{"problem_decomposer":"openai:gpt-4o-mini","mathematics_expert":"anthropic:claude-3-5-haiku-latest","formal_verifier":"google:gemini-2.0-flash","independent_reviewer":"openrouter:openai/gpt-4o-mini"}' \
+  --memory-db ~/.model-council/project-memory.sqlite3
+```
+
+The exact model identifiers must be supported by the connected providers.
+Credentials remain in environment variables used by the existing provider
+adapters; never put API keys in the JSON assignment map. A shared provider
+namespace for producer and reviewer roles is flagged and results in
+`needs_review`, not independent certification. The Echo provider can exercise
+the local plumbing offline but is only a deterministic test double.
