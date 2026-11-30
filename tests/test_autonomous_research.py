@@ -2,13 +2,13 @@
 import pytest
 
 from model_council.engine.autonomous_research import AutonomousResearchEngine
-from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.creative_research import (
     ExperimentEvidence,
     ExperimentProposal,
     MetricComparison,
     MetricDirection,
 )
+from model_council.engine.project_memory import ProjectMemoryStore
 
 
 def make_proposal(**overrides):
@@ -43,7 +43,6 @@ def make_evidence(run_id, *, candidate=0.9, proposal_id="session-1"):
         verifier_revision="123456789abcd",
     )
 
-
 def test_research_loop_generates_executes_and_compares_candidates():
     generated = []
     executed = []
@@ -71,7 +70,6 @@ def test_research_loop_generates_executes_and_compares_candidates():
     assert result.human_review_required
     assert result.stop_reason == "iteration_budget_exhausted"
 
-
 def test_research_loop_stops_when_generator_declines():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
         return None
@@ -84,7 +82,6 @@ def test_research_loop_stops_when_generator_declines():
 
     assert result.cycles == ()
     assert result.stop_reason == "generator_declined_further_candidates"
-
 
 def test_research_loop_stops_and_records_runner_failure():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
@@ -104,7 +101,6 @@ def test_research_loop_stops_and_records_runner_failure():
     assert result.cycles[0].evidence is None
     assert result.stop_reason == "experiment_runner_failed"
 
-
 def test_research_loop_rejects_evidence_for_another_proposal():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
         return make_proposal()
@@ -117,7 +113,6 @@ def test_research_loop_rejects_evidence_for_another_proposal():
             proposal_generator=generator,
             experiment_runner=runner,
         ).run(session_id="session-1", objective="Explore.")
-
 
 def test_research_loop_rejects_duplicate_run_ids():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
@@ -133,7 +128,6 @@ def test_research_loop_rejects_duplicate_run_ids():
             max_iterations=2,
         ).run(session_id="session-1", objective="Explore.")
 
-
 def test_research_loop_bounds_iteration_budget():
     with pytest.raises(ValueError, match="between 1 and 20"):
         AutonomousResearchEngine(
@@ -141,7 +135,6 @@ def test_research_loop_bounds_iteration_budget():
             experiment_runner=lambda proposal: None,
             max_iterations=21,
         )
-
 
 def test_research_loop_rejects_generator_changing_session_identity():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
@@ -152,7 +145,6 @@ def test_research_loop_rejects_generator_changing_session_identity():
             proposal_generator=generator,
             experiment_runner=lambda proposal: None,
         ).run(session_id="session-1", objective="Explore.")
-
 
 def test_rejected_candidate_is_not_added_to_pareto_frontier():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
@@ -169,8 +161,6 @@ def test_rejected_candidate_is_not_added_to_pareto_frontier():
     assert result.portfolio is None
     assert result.cycles[0].assessment is not None
     assert not result.cycles[0].assessment.eligible_for_human_review
-
-
 
 def test_research_loop_persists_checkpoints_and_requires_review(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
@@ -200,8 +190,6 @@ def test_research_loop_persists_checkpoints_and_requires_review(tmp_path):
         "research_summary",
     }
 
-
-
 def test_durable_research_requires_project_id(tmp_path):
     engine = AutonomousResearchEngine(
         proposal_generator=lambda **kwargs: None,
@@ -210,8 +198,6 @@ def test_durable_research_requires_project_id(tmp_path):
     )
     with pytest.raises(ValueError, match="project_id is required"):
         engine.run(session_id="session-1", objective="Explore.")
-
-
 
 def test_generator_failure_closes_durable_task_without_replay(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
