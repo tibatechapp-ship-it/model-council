@@ -156,7 +156,7 @@ def test_research_loop_rejects_generator_changing_session_identity():
 
 def test_rejected_candidate_is_not_added_to_pareto_frontier():
     def generator(*, objective, proposal_id, iteration, prior_evidence):
-        return make_proposal()
+        return make_proposal() if iteration == 1 else None
 
     def runner(proposal):
         return make_evidence("rejected", candidate=0.7)
@@ -176,7 +176,7 @@ def test_research_loop_persists_checkpoints_and_requires_review(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
 
     def generator(*, objective, proposal_id, iteration, prior_evidence):
-        return make_proposal()
+        return make_proposal() if iteration == 1 else None
 
     def runner(proposal):
         return make_evidence("durable-run")
