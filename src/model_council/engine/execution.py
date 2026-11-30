@@ -158,6 +158,9 @@ class ExecutionLedger:
                 violations.append("USD accounting is not enforceable")
             elif updated.cost_usd > min(self.plan.max_cost_usd, self.policy.max_cost_usd):
                 violations.append("USD cost ceiling exceeded")
+        elif self.policy.cost_accounting_enforced and self.policy.max_cost_usd is not None:
+            if updated.cost_usd > self.policy.max_cost_usd:
+                violations.append("USD policy cost ceiling exceeded")
         if violations:
             self.status = ExecutionStatus.BLOCKED
             self._append("blocked", detail="; ".join(violations))
