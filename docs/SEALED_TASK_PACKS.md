@@ -18,6 +18,8 @@ The schema validates the task's declared policy; it does **not** provide encrypt
 
 1. Prefer executable tests, exact numerical outputs, property checks, proof checkers, or state assertions.
 2. A natural-language model answer is not an oracle. A model may assist authoring, but a qualified human must independently review ground truth and provenance.
+3. Every task records an opaque author ID, reviewer IDs, review timestamp, review method, and SHA-256 digest of the review evidence. A reviewer ID must differ from the author ID; `dual_verified` requires at least two distinct reviewer IDs.
+4. These identifiers and digests make the declaration auditable but do not authenticate the people behind them. The evaluation operator must maintain the identity mapping and verify reviewer qualifications, independence, and evidence outside the public task pack.
 3. For mathematics, distinguish numeric/symbolic answer checking from formal proof acceptance. SymPy output alone is not a formal proof.
 4. For software tasks, use hidden tests in disposable isolated environments; deny host filesystem and secrets, and disable network by default.
 5. For memory tasks, score retrieval precision/recall, stale-memory rate, project isolation, provenance, invalidation after edits/deletions, and checkpoint recovery.
@@ -29,7 +31,7 @@ Every execution record should bind the task ID/version to the system and model v
 
 ## Current implementation boundary
 
-This PR adds a machine-readable contract and validation tests. It does not create secret tasks, secure storage, a runner, model adapters, or benchmark results. Do not mark MC-LH-1, MC-CAL-1, or MC-MA-1 as executed until those systems exist and are independently tested.
+The task-pack contract records oracle authorship and independent-review metadata and rejects self-review declarations. This validates the declared record only; it does not authenticate reviewer identities or prove that review work was actually performed. The PR does not create secret tasks, secure storage, a runner, model adapters, or benchmark results. Do not mark MC-LH-1, MC-CAL-1, or MC-MA-1 as executed until those systems exist and are independently tested.
 
 ## Blinded run records
 
