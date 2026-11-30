@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+import copy
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from model_council.evaluation.reviewer_attestations import (
+    AttestationError,
+    ReviewerKey,
+    ReviewerTrustStore,
+    public_key_fingerprint,
+    sign_review_attestation,
+    verify_review_attestation,
+)
+
+
+@pytest.fixture
+def review_context():
+    private = Ed25519PrivateKey.generate()
+    public = private.public_key()
+    task = {
+        "task_id": "math-proof-001",
+        "task_version": "1.2.0",
+        "author_id": "author-opaque",
+        "oracle": {
+            "reviewer_ids": ["reviewer-a", "reviewer-b"],
+            "reviewed_at": "2026-11-30T10:00:00Z",
+            "review_method": "formal_checker",
+            "review_evidence_ref": "review-artifact://review-evidence-0001",
+            "review_evidence_digest": "sha256:" + "a" * 64,
+        },
+    }
+    trust = ReviewerTrustStore({
+        "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public),
+    })
+    return private, public, task, trust
+
+
+def make_attestation(private, task, nonce="nonce-token-000000000001"):
+    return sign_review_attestation(
+        private_key=private,
+        key_id="reviewer-key-a",
+        pack_id="sealed-math",
+        pack_version="1.0.0",
+        task=task,
+        reviewer_id="reviewer-a",
+        nonce=nonce,
+    )
+
+
+def test_valid_signature_binds_exact_task_and_evidence(review_context):
+    private, public, task, trust = review_context
+    attestation = make_attestation(private, task)
+    used = set()
+
+    payload = verify_review_attestation(
+        attestation,
+        trust_store=trust,
+        pack_id="sealed-math",
+        pack_version="1.0.0",
+        task=task,
+        used_nonces=used,
+    )
+
+    assert payload["task_id"] == task["task_id"]
+    assert payload["reviewer_id"] == "reviewer-a"
+    assert len(public_key_fingerprint(public)) == len("sha256:") + 64
+    assert len(used) == 1
+
+
+@pytest.mark.parametrize("change", [
+    {"pack_id": "different-pack"},
+    {"pack_version": "2.0.0"},
+    {"task_id": "different-task"},
+    {"task_version": "9.9.9"},
+    {"review_evidence_digest": "sha256:" + "b" * 64},
+    {"review_evidence_ref": "review-artifact://different-evidence-0002"},
+])
+def test_signature_cannot_be_replayed_for_changed_context(review_context, change):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    altered = copy.deepcopy(task)
+    if "pack_id" in change or "pack_version" in change:
+        pack_id = change.get("pack_id", "sealed-math")
+        pack_version = change.get("pack_version", "1.0.0")
+    else:
+        altered["task"].update({}) if False else None
+        altered.update({key: value for key, value in change.items() if key in {"task_id", "task_version"}})
+        for key in ("review_evidence_digest", "review_evidence_ref"):
+            if key in change:
+                altered["oracle"][key] = change[key]
+        pack_id, pack_version = "sealed-math", "1.0.0"
+
+    with pytest.raises(AttestationError, match="not bound"):
+        verify_review_attestation(
+            attestation,
+            trust_store=trust,
+            pack_id=pack_id,
+            pack_version=pack_version,
+            task=altered,
+        )
+
+
+def test_signature_tampering_is_rejected(review_context):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    attestation["signature"] = attestation["signature"][:-2] + "AA"
+
+    with pytest.raises(AttestationError, match="signature"):
+        verify_review_attestation(
+            attestation, trust_store=trust, pack_id="sealed-math",
+            pack_version="1.0.0", task=task,
+        )
+
+
+def test_revoked_and_unknown_keys_are_rejected(review_context):
+    private, public, task, _ = review_context
+    attestation = make_attestation(private, task)
+    revoked = ReviewerTrustStore({
+        "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public, revoked=True),
+    })
+    with pytest.raises(AttestationError, match="revoked"):
+        verify_review_attestation(
+            attestation, trust_store=revoked, pack_id="sealed-math",
+            pack_version="1.0.0", task=task,
+        )
+    with pytest.raises(AttestationError, match="not trusted"):
+        verify_review_attestation(
+            attestation, trust_store=ReviewerTrustStore({}), pack_id="sealed-math",
+            pack_version="1.0.0", task=task,
+        )
+
+
+def test_key_cannot_attest_as_another_reviewer(review_context):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    changed = copy.deepcopy(attestation)
+    changed["key_id"] = "reviewer-key-b"
+    with pytest.raises(AttestationError, match="not trusted"):
+        verify_review_attestation(
+            changed, trust_store=trust, pack_id="sealed-math",
+            pack_version="1.0.0", task=task,
+        )
+
+
+def test_replay_nonce_is_rejected(review_context):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    used = set()
+    verify_review_attestation(
+        attestation, trust_store=trust, pack_id="sealed-math",
+        pack_version="1.0.0", task=task, used_nonces=used,
+    )
+    with pytest.raises(AttestationError, match="already been used"):
+        verify_review_attestation(
+            attestation, trust_store=trust, pack_id="sealed-math",
+            pack_version="1.0.0", task=task, used_nonces=used,
+        )
+
+
+def test_author_cannot_sign_own_reference_answer(review_context):
+    private, _, task, _ = review_context
+    with pytest.raises(AttestationError, match="cannot attest"):
+        sign_review_attestation(
+            private_key=private, key_id="reviewer-key-a",
+            pack_id="sealed-math", pack_version="1.0.0",
+            task=task, reviewer_id="author-opaque",
+            nonce="nonce-token-000000000002",
+        )
+
+
+def test_invalid_nonce_is_rejected(review_context):
+    private, _, task, _ = review_context
+    with pytest.raises(AttestationError, match="nonce"):
+        make_attestation(private, task, nonce="short")
