@@ -192,7 +192,7 @@ def test_rejects_empty_or_unknown_required_domain_set():
 def test_jsonl_rejects_duplicate_object_keys_at_any_depth(tmp_path):
     path = tmp_path / "ambiguous.jsonl"
     path.write_text(
-        '{"task_id":"first","task_id":"shadowed"}\\n',
+        '{"task_id":"first","task_id":"shadowed"}\n',
         encoding="utf-8",
     )
     with pytest.raises(EvaluationError, match="duplicate JSON object key"):
@@ -200,7 +200,7 @@ def test_jsonl_rejects_duplicate_object_keys_at_any_depth(tmp_path):
 
     nested = tmp_path / "ambiguous-nested.jsonl"
     nested.write_text(
-        '{"task_id":"first","scores":{"correctness":4,"correctness":0}}\\n',
+        '{"task_id":"first","scores":{"correctness":4,"correctness":0}}\n',
         encoding="utf-8",
     )
     with pytest.raises(EvaluationError, match="duplicate JSON object key"):
