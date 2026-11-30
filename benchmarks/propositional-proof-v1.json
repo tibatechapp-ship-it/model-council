@@ -1,0 +1,313 @@
+{
+  "schema_version": 1,
+  "suite_id": "propositional-proof-v1",
+  "purpose": "Public deterministic evaluation of the bounded propositional proof kernel; not a hidden holdout and not a measure of language-model or memory performance.",
+  "tasks": [
+    {
+      "id": "mp",
+      "premises": [
+        {
+          "op": "atom",
+          "symbol": "P"
+        },
+        {
+          "op": "implies",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "Q"
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "hypothetical-syllogism",
+      "premises": [
+        {
+          "op": "implies",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        },
+        {
+          "op": "implies",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "Q"
+            },
+            {
+              "op": "atom",
+              "symbol": "R"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "atom",
+            "symbol": "P"
+          },
+          {
+            "op": "atom",
+            "symbol": "R"
+          }
+        ]
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "disjunctive-syllogism",
+      "premises": [
+        {
+          "op": "or",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        },
+        {
+          "op": "not",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "Q"
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "and-elimination",
+      "premises": [
+        {
+          "op": "and",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "P"
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "biconditional-symmetry",
+      "premises": [
+        {
+          "op": "iff",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "iff",
+        "args": [
+          {
+            "op": "atom",
+            "symbol": "Q"
+          },
+          {
+            "op": "atom",
+            "symbol": "P"
+          }
+        ]
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "de-morgan",
+      "premises": [
+        {
+          "op": "not",
+          "args": [
+            {
+              "op": "and",
+              "args": [
+                {
+                  "op": "atom",
+                  "symbol": "P"
+                },
+                {
+                  "op": "atom",
+                  "symbol": "Q"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "or",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "atom",
+                "symbol": "P"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "atom",
+                "symbol": "Q"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": "entailed"
+    },
+    {
+      "id": "converse-fallacy",
+      "premises": [
+        {
+          "op": "implies",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "atom",
+            "symbol": "Q"
+          },
+          {
+            "op": "atom",
+            "symbol": "P"
+          }
+        ]
+      },
+      "expected": "counterexample"
+    },
+    {
+      "id": "affirming-consequent",
+      "premises": [
+        {
+          "op": "implies",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            },
+            {
+              "op": "atom",
+              "symbol": "Q"
+            }
+          ]
+        },
+        {
+          "op": "atom",
+          "symbol": "Q"
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "P"
+      },
+      "expected": "counterexample"
+    },
+    {
+      "id": "unrelated-conclusion",
+      "premises": [
+        {
+          "op": "atom",
+          "symbol": "P"
+        },
+        {
+          "op": "atom",
+          "symbol": "Q"
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "R"
+      },
+      "expected": "counterexample"
+    },
+    {
+      "id": "explosion",
+      "premises": [
+        {
+          "op": "atom",
+          "symbol": "P"
+        },
+        {
+          "op": "not",
+          "args": [
+            {
+              "op": "atom",
+              "symbol": "P"
+            }
+          ]
+        }
+      ],
+      "conclusion": {
+        "op": "atom",
+        "symbol": "Q"
+      },
+      "expected": "entailed"
+    }
+  ]
+}
