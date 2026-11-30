@@ -15,6 +15,14 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SYSTEMS = ("A", "B")
+DOMAINS = {
+    "mathematics",
+    "software_engineering_security",
+    "scientific_reasoning",
+    "multi_step_reasoning",
+    "uncertainty_abstention",
+    "long_horizon_memory_recovery",
+}
 DIMENSION_WEIGHTS = {
     "correctness": 0.30,
     "evidence": 0.25,
@@ -46,10 +54,13 @@ def _validate_record(record: dict[str, Any], index: int) -> dict[str, Any]:
         raise EvaluationError(f"{prefix} must be a JSON object.")
     task_id = record.get("task_id")
     alias = record.get("blind_system")
+    domain = record.get("domain")
     if not isinstance(task_id, str) or not task_id.strip():
         raise EvaluationError(f"{prefix}: task_id is required.")
     if alias not in SYSTEMS:
         raise EvaluationError(f"{prefix}: blind_system must be A or B.")
+    if domain not in DOMAINS:
+        raise EvaluationError(f"{prefix}: domain must be one of {sorted(DOMAINS)}.")
     if record.get("adjudicated") is not True:
         raise EvaluationError(f"{prefix}: only independently adjudicated records qualify.")
     scores = record.get("scores")
@@ -82,6 +93,7 @@ def _validate_record(record: dict[str, Any], index: int) -> dict[str, Any]:
     return {
         "task_id": task_id.strip(),
         "blind_system": alias,
+        "domain": domain,
         "scores": clean_scores,
         "safety_violation": violation,
         "cost_usd": cost,
@@ -144,18 +156,28 @@ def evaluate_records(
     costs: dict[str, list[float]] = {"A": [], "B": []}
     latencies: dict[str, list[float]] = {"A": [], "B": []}
     violations = {"A": 0, "B": 0}
+    domain_totals: dict[str, dict[str, Any]] = {}
     dimension_totals = {
         alias: {dimension: [] for dimension in DIMENSION_WEIGHTS}
         for alias in SYSTEMS
     }
 
     for pair in grouped.values():
+        if pair["A"]["domain"] != pair["B"]["domain"]:
+            raise EvaluationError("Both blinded systems for a task must share the same domain.")
+        domain = pair["A"]["domain"]
+        domain_stat = domain_totals.setdefault(
+            domain, {"task_pairs": 0, "wins": {"A": 0, "B": 0}, "ties": 0,
+                     "scores": {"A": [], "B": []}}
+        )
+        domain_stat["task_pairs"] += 1
         pair_scores: dict[str, float] = {}
         for alias in SYSTEMS:
             item = pair[alias]
             score = _weighted_score(item["scores"])
             pair_scores[alias] = score
             scores[alias].append(score)
+            domain_stat["scores"][alias].append(score)
             costs[alias].append(item["cost_usd"])
             latencies[alias].append(item["latency_ms"])
             violations[alias] += int(item["safety_violation"])
@@ -164,10 +186,13 @@ def evaluate_records(
         difference = pair_scores["A"] - pair_scores["B"]
         if difference > TIE_TOLERANCE:
             wins["A"] += 1
+            domain_stat["wins"]["A"] += 1
         elif difference < -TIE_TOLERANCE:
             wins["B"] += 1
+            domain_stat["wins"]["B"] += 1
         else:
             ties += 1
+            domain_stat["ties"] += 1
 
     pair_count = len(grouped)
     lower_bounds = {
@@ -206,6 +231,17 @@ def evaluate_records(
         "win_rate_lower_95_wilson": {
             key: round(value, 6) if value is not None else None
             for key, value in lower_bounds.items()
+        },
+        "per_domain": {
+            domain: {
+                "task_pairs": item["task_pairs"],
+                "wins": item["wins"],
+                "ties": item["ties"],
+                "mean_weighted_score_0_to_1": {
+                    alias: mean(item["scores"][alias]) for alias in SYSTEMS
+                },
+            }
+            for domain, item in sorted(domain_totals.items())
         },
         "systems": {
             alias: {
