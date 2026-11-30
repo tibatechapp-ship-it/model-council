@@ -29,7 +29,7 @@ From the repository root:
 uv python install 3.15
 uv python pin 3.15
 uv lock
-uv sync --extra dev --extra mcp
+uv sync --extra dev --extra mcp --extra tooling
 ~~~
 
 The repository does not yet commit uv.lock. The commands above generate it;
@@ -40,7 +40,7 @@ Until the lockfile is committed, dependency resolution remains version-range bas
 
 ~~~bash
 python -m compileall -q src scripts
-python scripts/check_development_environment.py --require-mcp
+python scripts/check_development_environment.py --require-mcp --full-toolchain
 python -m pytest -q
 ruff check .
 ruff format --check src/model_council/evaluation/artifact_validation.py src/model_council/mcp_server.py scripts/validate_evaluation_artifacts.py
@@ -60,7 +60,7 @@ clients. New integrations use MCPServer and Client, not the v1 FastMCP import.
 Install the optional integration:
 
 ~~~bash
-uv sync --extra mcp
+uv sync --extra mcp --extra tooling
 ~~~
 
 Run the local stdio server:
@@ -93,3 +93,25 @@ isolation, rate limiting, and server-side authorization are not implemented.
 - Different system fingerprints do not prove system independence.
 - A valid artifact is not a benchmark pass or a superiority claim.
 - The human coordinator retains control of unblinding and final decisions.
+
+
+## Android Termux notes
+
+Termux uses Android's Bionic environment, which does not have the same wheel
+availability as standard glibc Linux. Do not force uv-managed CPython or compile
+large native tools on-device just to match the CI image.
+
+Use the newest Python package available from the configured Termux repositories.
+Python 3.11+ is supported, while CI verifies the latest stable Python 3.15.2.
+Install the runtime and MCP extras without the optional desktop tooling group:
+
+~~~bash
+pkg update && pkg upgrade
+pkg install python git
+python -m pip install -e ".[mcp]"
+python scripts/check_development_environment.py --require-mcp
+~~~
+
+The full uv/Ruff/pip-audit toolchain remains mandatory in Linux CI. The checker
+allows those optional developer tools to be absent on Termux unless
+--full-toolchain is explicitly requested.
