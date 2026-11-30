@@ -6,6 +6,7 @@ Only user_confirmed/verified records are returned by trusted retrieval.
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import json
 import re
 import sqlite3
@@ -28,14 +29,18 @@ class ProjectMemoryStore:
         Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(
             self.database, timeout=self.timeout, isolation_level=None
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
-        return connection
+        try:
+            yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
         with self._connect() as db:
