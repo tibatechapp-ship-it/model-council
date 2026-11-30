@@ -44,7 +44,7 @@ jobs:
       - name: Resolve and emit universal dependency lock
         if: matrix.python-version == '3.15'
         run: |
-          uv lock --all-extras
+          uv lock
           echo BEGIN_UV_LOCK
           cat uv.lock
           echo END_UV_LOCK
