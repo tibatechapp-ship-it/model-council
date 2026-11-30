@@ -511,6 +511,7 @@ def prove_first_order_entailment(
     max_cnf_literals: int = 100_000,
     max_model_domain_size: int = 2,
     max_model_interpretations: int = 20_000,
+    max_model_assignment_checks: int = 100_000,
 ) -> FirstOrderEntailmentResult:
     """Attempt entailment by refuting premises together with negated conclusion.
 
@@ -571,10 +572,13 @@ def prove_first_order_entailment(
             cnf.clauses,
             max_domain_size=max_model_domain_size,
             max_interpretations=max_model_interpretations,
+            max_assignment_checks=max_model_assignment_checks,
         )
         if model_search.certificate is not None:
             model_verification = verify_finite_model(
-                cnf.clauses, model_search.certificate
+                cnf.clauses,
+                model_search.certificate,
+                max_assignment_checks=max_model_assignment_checks,
             )
             if not model_verification.valid:
                 return FirstOrderEntailmentResult(
