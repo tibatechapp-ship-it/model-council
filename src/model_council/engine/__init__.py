@@ -89,6 +89,14 @@ from model_council.engine.specialist_runtime import (
     SymbolicMathRequest,
     ToolObservation,
 )
+from model_council.engine.resolution_proofs import (
+    ResolutionCertificate,
+    ResolutionSearchResult,
+    ResolutionStep,
+    ResolutionVerification,
+    build_resolution_refutation,
+    verify_resolution_refutation,
+)
 from model_council.engine.results import (
     CritiqueTurn,
     DeliberationResult,
@@ -98,6 +106,12 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "ResolutionCertificate",
+    "ResolutionSearchResult",
+    "ResolutionStep",
+    "ResolutionVerification",
+    "build_resolution_refutation",
+    "verify_resolution_refutation",
     "CNFProblem",
     "FormulaEntailmentResult",
     "LogicClause",
