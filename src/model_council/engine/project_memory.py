@@ -18,8 +18,13 @@ from typing import Any
 
 
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
-_RELATION_TYPES = {"supports", "contradicts", "derived_from", "tests", "refines", "applies_to", "refutes", "explains"}
-_TASK_RELATION_TYPES = {"context", "hypothesis", "evidence", "strategy", "failure", "result"}
+_RELATION_TYPES = {
+    "supports", "contradicts", "derived_from", "tests", "refines",
+    "applies_to", "refutes", "explains",
+}
+_TASK_RELATION_TYPES = {
+    "context", "hypothesis", "evidence", "strategy", "failure", "result",
+}
 _TOKEN_RE = re.compile(r"[\w]{2,}", re.UNICODE)
 
 
@@ -231,13 +236,22 @@ class ProjectMemoryStore:
             metadata = json.loads(row["metadata_json"])
             metadata_text = json.dumps(metadata, ensure_ascii=False, sort_keys=True)
             fields = {
-                "content": set(token.casefold() for token in _TOKEN_RE.findall(row["content"])),
-                "metadata": set(token.casefold() for token in _TOKEN_RE.findall(metadata_text)),
-                "source_ref": set(token.casefold() for token in _TOKEN_RE.findall(row["source_ref"])),
+                "content": {
+                    token.casefold() for token in _TOKEN_RE.findall(row["content"])
+                },
+                "metadata": {
+                    token.casefold() for token in _TOKEN_RE.findall(metadata_text)
+                },
+                "source_ref": {
+                    token.casefold() for token in _TOKEN_RE.findall(row["source_ref"])
+                },
             }
             weights = {"content": 1.0, "metadata": 0.8, "source_ref": 0.45}
             matched = {name: sorted(terms & values) for name, values in fields.items()}
-            score = sum(weights[name] * len(values) / len(terms) for name, values in matched.items())
+            score = sum(
+                weights[name] * len(values) / len(terms)
+                for name, values in matched.items()
+            )
             if not score:
                 continue
             relation = linked.get(row["memory_id"])
@@ -296,10 +310,13 @@ class ProjectMemoryStore:
                    (relation_id, project_id, source_memory_id, target_memory_id,
                     relation_type, metadata_json, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(project_id, source_memory_id, target_memory_id, relation_type)
+                   ON CONFLICT(
+                       project_id, source_memory_id, target_memory_id, relation_type
+                   )
                    DO NOTHING""",
                 (relation_id, project, source_memory_id, target_memory_id,
-                 relation_type, json.dumps(metadata or {}, ensure_ascii=False, sort_keys=True),
+                 relation_type,
+                 json.dumps(metadata or {}, ensure_ascii=False, sort_keys=True),
                  time.time()),
             )
             existing = db.execute(
@@ -326,7 +343,8 @@ class ProjectMemoryStore:
         with self._connect() as db:
             rows = db.execute(
                 """SELECT r.relation_type, r.metadata_json,
-                          CASE WHEN r.source_memory_id=? THEN 'outgoing' ELSE 'incoming' END AS direction,
+                          CASE WHEN r.source_memory_id=? THEN 'outgoing'
+                               ELSE 'incoming' END AS direction,
                           m.memory_id, m.content, m.source_ref, m.source_version,
                           m.trust_level, m.metadata_json AS memory_metadata
                    FROM memory_relations r
@@ -384,7 +402,9 @@ class ProjectMemoryStore:
                 """INSERT INTO task_memory_links
                    (project_id, task_id, memory_id, relation_type, created_at)
                    VALUES (?, ?, ?, ?, ?)
-                   ON CONFLICT(project_id, task_id, memory_id, relation_type) DO NOTHING""",
+                   ON CONFLICT(
+                       project_id, task_id, memory_id, relation_type
+                   ) DO NOTHING""",
                 (project, task_id, memory_id, relation_type, time.time()),
             )
 
