@@ -324,7 +324,10 @@ def test_specialist_runtime_supplies_trusted_graph_counterevidence(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
     anchor_id = memory.remember(
         project_id="repo-a",
-        content="Verified matrix conditioning algorithm invariant strategy for numerical stability.",
+        content=(
+            "Verified matrix conditioning algorithm invariant strategy "
+            "for numerical stability."
+        ),
         source_ref="notes:matrix-invariant",
         source_version="commit-20",
         trust_level="verified",
@@ -399,7 +402,10 @@ def test_specialist_runtime_supplies_trusted_graph_counterevidence(tmp_path):
     assert set(records) == {anchor_id, counterexample_id}
     assert records[counterexample_id]["retrieval_origin"] == "graph"
     assert records[counterexample_id]["trust_level"] == "verified"
-    assert records[counterexample_id]["graph_relations"][0]["relation_type"] == "refutes"
+    assert (
+        records[counterexample_id]["graph_relations"][0]["relation_type"]
+        == "refutes"
+    )
     assert records[counterexample_id]["graph_relations"][0]["direction"] == "outgoing"
     linked = memory.get_task_context(
         project_id="repo-a", task_id=result.task_id, trusted_only=True
