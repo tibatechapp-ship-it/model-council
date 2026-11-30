@@ -65,8 +65,19 @@ uv sync --locked --extra mcp --extra tooling
 Run the local stdio server:
 
 ~~~bash
-uv run --extra mcp python -m model_council.mcp_server
+uv run --locked --extra mcp --extra tooling python -m model_council.mcp_server
 ~~~
+
+To register it in an MCP Hub or desktop host that supports stdio, configure:
+- command: uv
+- arguments: run, --locked, --extra, mcp, --extra, tooling, python, -m, model_council.mcp_server
+- working directory: the absolute path to this repository
+- transport: stdio
+
+The host launches the process locally; no HTTP endpoint or credentials are
+needed for this read-only validator. The exact configuration-file shape varies
+between MCP hosts, so map these command, arguments, working-directory, and
+transport fields into that host's schema.
 
 The server exposes two read-only tools:
 
