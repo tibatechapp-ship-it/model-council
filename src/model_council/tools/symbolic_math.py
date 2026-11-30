@@ -29,7 +29,10 @@ class SymbolicMathAdapter:
     """Small allowlisted interface for exact symbolic calculations."""
 
     _FUNCTION_NAMES = frozenset(
-        {"sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt", "abs", "pi", "E"}
+        {
+            "sin", "cos", "tan", "asin", "acos", "atan",
+            "exp", "log", "sqrt", "abs", "pi", "E",
+        }
     )
     _BINARY_OPERATORS: dict[type[ast.operator], str] = {
         ast.Add: "__add__",
@@ -120,7 +123,9 @@ class SymbolicMathAdapter:
                 method_name = self._BINARY_OPERATORS.get(type(node.op))
                 if method_name is None:
                     raise SymbolicMathError("Unsupported binary operator.")
-                if isinstance(node.op, ast.Pow) and isinstance(node.right, ast.Constant):
+                if isinstance(node.op, ast.Pow) and isinstance(
+                    node.right, ast.Constant
+                ):
                     exponent = node.right.value
                     if (
                         isinstance(exponent, bool)
@@ -131,7 +136,10 @@ class SymbolicMathAdapter:
                 left = visit(node.left)
                 right = visit(node.right)
                 if isinstance(node.op, ast.Pow) and right.is_number:
-                    if right.is_integer is True and abs(int(right)) > self._MAX_LITERAL_EXPONENT:
+                    if (
+                        right.is_integer is True
+                        and abs(int(right)) > self._MAX_LITERAL_EXPONENT
+                    ):
                         raise SymbolicMathError("Literal exponent exceeds the limit.")
                 return getattr(left, method_name)(right)
             if isinstance(node, ast.UnaryOp):
@@ -141,10 +149,14 @@ class SymbolicMathAdapter:
                 return getattr(visit(node.operand), method_name)()
             if isinstance(node, ast.Call):
                 if not isinstance(node.func, ast.Name):
-                    raise SymbolicMathError("Only direct allowlisted function calls are allowed.")
+                    raise SymbolicMathError(
+                        "Only direct allowlisted function calls are allowed."
+                    )
                 function = self._functions.get(node.func.id)
                 if function is None or node.keywords or len(node.args) != 1:
-                    raise SymbolicMathError("Unsupported function or function arguments.")
+                    raise SymbolicMathError(
+                        "Unsupported function or function arguments."
+                    )
                 return function(visit(node.args[0]))
             raise SymbolicMathError(
                 f"Unsupported expression syntax: {type(node).__name__}"
@@ -155,7 +167,9 @@ class SymbolicMathAdapter:
         except (ArithmeticError, TypeError, ValueError) as exc:
             if isinstance(exc, SymbolicMathError):
                 raise
-            raise SymbolicMathError("Expression could not be evaluated symbolically.") from exc
+            raise SymbolicMathError(
+                "Expression could not be evaluated symbolically."
+            ) from exc
 
     @staticmethod
     def _render(value: Any) -> str:
