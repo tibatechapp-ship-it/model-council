@@ -184,3 +184,31 @@ def test_skolemization_preserves_contradictory_existential_instance():
         clause[0].arguments == (function("skolem_0"),)
         for clause in result.clauses
     )
+
+
+def test_negated_universal_quantifier_becomes_existential_skolem_witness():
+    formula = neg(forall("x", predicate("P", variable("x"))))
+    result = clausify_first_order_formula(formula)
+    assert result.status == "complete"
+    assert result.skolem_symbols == ("skolem_0",)
+    assert result.clauses[0][0].negated
+    assert result.clauses[0][0].arguments == (function("skolem_0"),)
+
+
+def test_shadowed_quantifier_binders_are_standardized_apart():
+    formula = forall(
+        "x",
+        conjunction(
+            predicate("Outer", variable("x")),
+            exists("x", predicate("Inner", variable("x"))),
+        ),
+    )
+    result = clausify_first_order_formula(formula)
+    assert result.status == "complete"
+    assert result.standardized_variables == ("v_0", "v_1")
+    by_predicate = {
+        clause[0].predicate: clause[0].arguments
+        for clause in result.clauses
+    }
+    assert by_predicate["Outer"] == (variable("v_0"),)
+    assert by_predicate["Inner"] == (function("skolem_0", variable("v_0")),)
