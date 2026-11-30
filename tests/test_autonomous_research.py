@@ -270,6 +270,7 @@ def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path)
     result = AutonomousResearchEngine(
         proposal_generator=generator,
         experiment_runner=lambda proposal: make_evidence("memory-run"),
+        max_iterations=1,
         memory=memory,
     ).run(
         session_id="session-1",
