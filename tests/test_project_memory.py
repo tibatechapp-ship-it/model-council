@@ -122,3 +122,17 @@ def test_memory_schema_version_is_declared(tmp_path):
     store = ProjectMemoryStore(tmp_path / "schema.sqlite3")
     with store._connect() as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_database_symlink_is_rejected(tmp_path):
+    import os
+
+    target = tmp_path / "target.sqlite3"
+    ProjectMemoryStore(target)
+    link = tmp_path / "linked.sqlite3"
+    try:
+        os.symlink(target, link)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform.")
+    with pytest.raises(ValueError, match="must not be a symlink"):
+        ProjectMemoryStore(link)
