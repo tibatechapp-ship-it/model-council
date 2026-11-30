@@ -88,13 +88,15 @@ def run_suite(path: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(\n        "--suite", type=Path, default=Path("benchmarks/propositional-proof-v1.json")\n    )
+    parser.add_argument(
+        "--suite", type=Path, default=Path("benchmarks/propositional-proof-v1.json")
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = run_suite(args.suite)
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
     return 0 if report["passed"] == report["total"] else 1
 
