@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
+from pathlib import Path
 
-from mcp import Client
+from mcp import Client, StdioServerParameters
 
 from model_council.mcp_server import build_server
 
@@ -41,5 +43,34 @@ def test_mcp_server_tools_over_in_memory_transport():
             )
             assert result.is_error is False
             assert json.loads(result.content[0].text)["valid"] is True
+
+    asyncio.run(exercise())
+
+
+def test_mcp_stdio_process_exposes_both_validation_tools():
+    root = Path(__file__).resolve().parents[1]
+
+    async def exercise() -> None:
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "model_council.mcp_server"],
+            cwd=str(root),
+        )
+        async with Client(params) as client:
+            listed = await client.list_tools()
+            assert {tool.name for tool in listed.tools} == {
+                "validate_task_pack", "validate_run_pair"
+            }
+            task_result = await client.call_tool(
+                "validate_task_pack", {"payload_json": "{}"}
+            )
+            pair_result = await client.call_tool(
+                "validate_run_pair",
+                {"left_run_json": "{}", "right_run_json": "{}"},
+            )
+            assert task_result.is_error is False
+            assert pair_result.is_error is False
+            assert json.loads(task_result.content[0].text)["valid"] is False
+            assert json.loads(pair_result.content[0].text)["valid"] is False
 
     asyncio.run(exercise())
