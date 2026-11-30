@@ -181,11 +181,7 @@ def validate_run_pair_data(
     by_label = {left["system"]["blind_label"]: left, right["system"]["blind_label"]: right}
     budget_status = (
         "verified"
-        if all(
-            value == "verified"
-            for checks in (left_budget_checks, right_budget_checks)
-            for value in checks.values()
-        )
+        if all(value == "verified" for checks in (left_budget_checks, right_budget_checks) for value in checks.values())
         else "not_evaluable"
     )
     return {
