@@ -76,6 +76,7 @@ class DeliberationResult(BaseModel):
     duration_ms: int = Field(default=0, ge=0)
     max_duration_seconds: float = Field(default=180.0, gt=0)
     deadline_exceeded: bool = False
+    governance: dict | None = None
     transcript: Transcript = Field(default_factory=Transcript)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
