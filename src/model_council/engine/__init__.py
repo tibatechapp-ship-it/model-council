@@ -13,6 +13,10 @@ from model_council.engine.execution_controller import (
     ExecutionController,
     ExecutionOutcome,
 )
+from model_council.engine.execution_store import (
+    ExecutionStoreError,
+    SQLiteExecutionStore,
+)
 from model_council.engine.orchestration import (
     CandidateMember,
     ManagementPlan,
@@ -39,6 +43,8 @@ __all__ = [
     "ExecutionLedger",
     "ExecutionSnapshot",
     "ExecutionStatus",
+    "ExecutionStoreError",
+    "SQLiteExecutionStore",
     "UsageRecord",
     "CandidateMember",
     "PlanRejectedError",
