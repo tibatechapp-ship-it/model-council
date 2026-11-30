@@ -191,3 +191,87 @@ def approve_playbook(version: PlaybookVersion, *, reviewer_id: str) -> PlaybookV
     return version.model_copy(
         update={"human_approved": True, "approved_by": reviewer_id.strip()}
     )
+
+
+class ExperimentPortfolioAssessment(BaseModel):
+    """Pareto comparison of candidates on one shared benchmark profile."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    benchmark_suite: str
+    frontier_run_ids: tuple[str, ...]
+    dominated_run_ids: tuple[str, ...]
+    excluded_run_ids: tuple[str, ...]
+    comparison_dimensions: tuple[str, ...]
+
+
+def rank_experiment_portfolio(
+    candidates: tuple[ExperimentEvidence, ...],
+) -> ExperimentPortfolioAssessment:
+    """Return a Pareto frontier without collapsing trade-offs into one score.
+
+    Candidates that are non-reproducible, independently unverified, or contain
+    failure notes are excluded. Every remaining candidate must use the same
+    proposal, benchmark suite, and metric dimensions.
+    """
+    if not candidates:
+        raise ValueError("At least one experiment candidate is required.")
+    first = candidates[0]
+    dimensions = tuple(sorted(metric.name for metric in first.metrics))
+    if len({item.run_id for item in candidates}) != len(candidates):
+        raise ValueError("Experiment run IDs must be unique.")
+    for item in candidates[1:]:
+        if item.proposal_id != first.proposal_id:
+            raise ValueError("Candidates must belong to the same proposal.")
+        if item.benchmark_suite != first.benchmark_suite:
+            raise ValueError("Candidates must use the same benchmark suite.")
+        if tuple(sorted(metric.name for metric in item.metrics)) != dimensions:
+            raise ValueError("Candidates must report identical metric dimensions.")
+        directions = {metric.name: metric.direction for metric in first.metrics}
+        if any(directions[m.name] != m.direction for m in item.metrics):
+            raise ValueError("Metric directions must match across candidates.")
+
+    eligible = [
+        item
+        for item in candidates
+        if item.reproducible
+        and item.independent_verification_passed
+        and not item.failure_notes
+    ]
+    excluded = tuple(item.run_id for item in candidates if item not in eligible)
+    metric_map = {
+        item.run_id: {metric.name: metric for metric in item.metrics}
+        for item in eligible
+    }
+
+    def dominates(left: ExperimentEvidence, right: ExperimentEvidence) -> bool:
+        better = False
+        for name in dimensions:
+            a = metric_map[left.run_id][name]
+            b = metric_map[right.run_id][name]
+            a_value = a.candidate if a.direction == MetricDirection.MAXIMIZE else -a.candidate
+            b_value = b.candidate if b.direction == MetricDirection.MAXIMIZE else -b.candidate
+            if a_value < b_value:
+                return False
+            if a_value > b_value:
+                better = True
+        return better
+
+    frontier = tuple(
+        item.run_id
+        for item in eligible
+        if not any(
+            other.run_id != item.run_id and dominates(other, item)
+            for other in eligible
+        )
+    )
+    dominated = tuple(
+        item.run_id for item in eligible if item.run_id not in frontier
+    )
+    return ExperimentPortfolioAssessment(
+        benchmark_suite=first.benchmark_suite,
+        frontier_run_ids=frontier,
+        dominated_run_ids=dominated,
+        excluded_run_ids=excluded,
+        comparison_dimensions=dimensions,
+    )
