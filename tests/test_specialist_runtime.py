@@ -106,3 +106,21 @@ def test_runtime_does_not_promote_model_outputs_to_trusted_memory(tmp_path):
         project_id="repo-a", query="Candidate analysis"
     ) == []
     assert memory.get_task(task_id=result.task_id, project_id="repo-a") is not None
+
+
+def test_specialist_runtime_rejects_malformed_provider_spec_before_task_creation(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+    task = TaskSpec(
+        objective="Analyze an optimization problem with constraints.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    assignments = _math_assignments()
+    assignments["mathematics_expert"] = " : "
+    try:
+        runtime.run(project_id="repo-a", task=task, provider_specs=assignments)
+    except ValueError as exc:
+        assert "Invalid member spec" in str(exc)
+    else:
+        raise AssertionError("Malformed provider spec was accepted.")
+    assert memory.search(project_id="repo-a", query="optimization") == []
