@@ -12,6 +12,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.creative_research import (
     ExperimentAssessment,
     ExperimentEvidence,
@@ -69,19 +70,34 @@ class AutonomousResearchEngine:
         proposal_generator: ProposalGenerator,
         experiment_runner: ApprovedExperimentRunner,
         max_iterations: int = 5,
+        memory: ProjectMemoryStore | None = None,
     ) -> None:
         if not 1 <= max_iterations <= 20:
             raise ValueError("max_iterations must be between 1 and 20.")
         self.proposal_generator = proposal_generator
         self.experiment_runner = experiment_runner
         self.max_iterations = max_iterations
+        self.memory = memory
 
-    def run(self, *, session_id: str, objective: str) -> ResearchSessionResult:
+    def run(
+        self,
+        *,
+        session_id: str,
+        objective: str,
+        project_id: str | None = None,
+    ) -> ResearchSessionResult:
         if not session_id.strip():
             raise ValueError("session_id must not be empty.")
         if not objective.strip():
             raise ValueError("objective must not be empty.")
 
+        if self.memory is not None and not (project_id and project_id.strip()):
+            raise ValueError("project_id is required when durable memory is enabled.")
+        task_id = (
+            self.memory.start_task(project_id=project_id, objective=objective)
+            if self.memory is not None and project_id is not None
+            else None
+        )
         cycles: list[ResearchCycle] = []
         evidence_records: list[ExperimentEvidence] = []
         seen_run_ids: set[str] = set()
@@ -121,14 +137,21 @@ class AutonomousResearchEngine:
                 raise ValueError("Experiment runner returned a duplicate run_id.")
             seen_run_ids.add(evidence.run_id)
             evidence_records.append(evidence)
-            cycles.append(
-                ResearchCycle(
-                    iteration=iteration,
-                    proposal=proposal,
-                    evidence=evidence,
-                    assessment=assess_experiment(evidence),
-                )
+            cycle = ResearchCycle(
+                iteration=iteration,
+                proposal=proposal,
+                evidence=evidence,
+                assessment=assess_experiment(evidence),
             )
+            cycles.append(cycle)
+            if self.memory is not None and project_id is not None and task_id:
+                self.memory.checkpoint(
+                    task_id=task_id,
+                    project_id=project_id,
+                    stage="experiment",
+                    state=cycle.assessment.decision.value,
+                    notes=cycle.model_dump(mode="json"),
+                )
 
         eligible = tuple(
             item
@@ -138,10 +161,33 @@ class AutonomousResearchEngine:
         portfolio = (
             rank_experiment_portfolio(eligible) if eligible else None
         )
-        return ResearchSessionResult(
+        result = ResearchSessionResult(
             session_id=session_id,
             objective=objective,
             cycles=tuple(cycles),
             portfolio=portfolio,
             stop_reason=stop_reason,
         )
+        if self.memory is not None and project_id is not None and task_id:
+            self.memory.checkpoint(
+                task_id=task_id,
+                project_id=project_id,
+                stage="research_summary",
+                state="completed",
+                notes={
+                    "stop_reason": result.stop_reason,
+                    "cycle_count": len(result.cycles),
+                    "frontier_run_ids": (
+                        list(result.portfolio.frontier_run_ids)
+                        if result.portfolio is not None
+                        else []
+                    ),
+                },
+            )
+            self.memory.finish_task(
+                task_id=task_id,
+                project_id=project_id,
+                state="needs_review",
+                result=result.model_dump(mode="json"),
+            )
+        return result
