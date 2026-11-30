@@ -5,8 +5,8 @@ Only user_confirmed/verified records are returned by trusted retrieval.
 """
 from __future__ import annotations
 
-import hashlib
 from contextlib import contextmanager
+import hashlib
 import json
 import re
 import sqlite3
