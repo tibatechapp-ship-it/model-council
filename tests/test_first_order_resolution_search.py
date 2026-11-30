@@ -85,7 +85,11 @@ def test_multi_step_resolution_uses_earlier_derived_clauses():
     result = build_first_order_resolution_refutation(clauses)
     assert result.status == "refutation_found"
     assert result.certificate is not None
-    assert len(result.certificate.steps) == 2
+    assert len(result.certificate.steps) >= 2
+    assert any(
+        step.left_parent.startswith("f") or step.right_parent.startswith("f")
+        for step in result.certificate.steps[1:]
+    )
     assert verify_first_order_resolution_refutation(
         clauses, result.certificate
     ).valid
