@@ -109,15 +109,24 @@ def build_parser() -> argparse.ArgumentParser:
         "agent", help="run provider-backed specialist agents with project memory"
     )
     agent.add_argument("--project-id", required=True)
-    agent.add_argument("--domain", choices=[item.value for item in TaskDomain], required=True)
+    agent.add_argument(
+        "--domain", choices=[item.value for item in TaskDomain], required=True
+    )
     agent.add_argument("--objective", required=True)
     agent.add_argument(
         "--providers", required=True,
         help="JSON object mapping every routed role to provider:model",
     )
-    agent.add_argument("--memory-db", default="~/.model-council/project-memory.sqlite3")
-    agent.add_argument("--complexity", choices=[item.value for item in TaskComplexity], default="advanced")
-    agent.add_argument("--risk", choices=[item.value for item in TaskRisk], default="medium")
+    agent.add_argument(
+        "--memory-db", default="~/.model-council/project-memory.sqlite3"
+    )
+    agent.add_argument(
+        "--complexity", choices=[item.value for item in TaskComplexity],
+        default="advanced",
+    )
+    agent.add_argument(
+        "--risk", choices=[item.value for item in TaskRisk], default="medium"
+    )
     agent.add_argument("--requires-execution", action="store_true")
     agent.add_argument("--requires-external-evidence", action="store_true")
     agent.add_argument("--json", action="store_true")
@@ -180,7 +189,9 @@ def _run_agent_command(args: argparse.Namespace) -> int:
             isinstance(key, str) and isinstance(value, str)
             for key, value in assignments.items()
         ):
-            raise ValueError("--providers must be a JSON object of string assignments.")
+            raise ValueError(
+                "--providers must be a JSON object of string assignments."
+            )
         task = TaskSpec(
             objective=args.objective,
             domain=TaskDomain(args.domain),
