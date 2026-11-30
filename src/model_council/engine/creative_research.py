@@ -5,24 +5,24 @@ permissions, modify the host, or promote a playbook automatically.
 """
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class SandboxProfile(StrEnum):
+class SandboxProfile(str, Enum):
     PURE = "pure"
     CONTAINER_NO_NETWORK = "container_no_network"
     CONTAINER_RESTRICTED_NETWORK = "container_restricted_network"
 
 
-class MetricDirection(StrEnum):
+class MetricDirection(str, Enum):
     MAXIMIZE = "maximize"
     MINIMIZE = "minimize"
 
 
-class ExperimentDecision(StrEnum):
+class ExperimentDecision(str, Enum):
     ACCEPTED_FOR_REVIEW = "accepted_for_review"
     REJECTED = "rejected"
     INCONCLUSIVE = "inconclusive"
@@ -146,11 +146,14 @@ class PlaybookVersion(BaseModel):
     source_run_ids: tuple[str, ...] = Field(min_length=1, max_length=100)
     assessment: ExperimentAssessment
     human_approved: bool = False
+    approved_by: str | None = Field(default=None, max_length=200)
 
     @model_validator(mode="after")
     def require_evidence_gate(self) -> PlaybookVersion:
         if not self.assessment.eligible_for_human_review:
             raise ValueError("Playbook versions require an accepted evidence assessment.")
+        if self.human_approved != bool(self.approved_by):
+            raise ValueError("Approval state and reviewer identity must agree.")
         return self
 
 
@@ -160,4 +163,4 @@ def approve_playbook(version: PlaybookVersion, *, reviewer_id: str) -> PlaybookV
         raise ValueError("A non-empty authenticated reviewer identifier is required.")
     if version.human_approved:
         return version
-    return version.model_copy(update={"human_approved": True})
+    return version.model_copy(update={"human_approved": True, "approved_by": reviewer_id.strip()})
