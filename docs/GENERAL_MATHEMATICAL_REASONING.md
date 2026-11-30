@@ -36,9 +36,13 @@ preserve explicit proof obligations. A strategy plan is not a solution.
 - Fail-closed theorem matching against explicit domains and preconditions.
 - Mandatory audit checklist and a machine-readable planning_only_not_a_solution
   assurance label.
+- A proof-obligation dependency graph with unique IDs, known-dependency checks,
+  deterministic topological ordering, cycle rejection, and evidence references
+  required before an obligation can be marked discharged.
 - Regression tests for different surface descriptions sharing the same
-  declared structure, missing theorem conditions, domain mismatch, and
-  prevention of solution overclaims.
+  declared structure, missing theorem conditions, domain mismatch, proof graph
+  cycles and dependencies, evidence requirements, and prevention of solution
+  overclaims.
 
 ## Critical limitations
 
@@ -54,7 +58,8 @@ sealed cross-domain evaluation. No performance or superiority claim is made.
 - Add a provenance-bearing theorem/lemma graph and versioned definitions.
 - Connect the problem analyst to populate the frame, with uncertainty attached
   to every inferred feature.
-- Add proof-obligation DAGs and a Lean 4 adapter with checker-version evidence.
+- Connect the proof-obligation DAG to provider-backed proof decomposition and
+  a Lean 4 adapter with checker-version evidence.
 - Build sealed source/target problem pairs whose wording and domain differ but
   whose mathematical structure is controlled.
 - Score theorem applicability, strategy choice, proof validity, counterexample
