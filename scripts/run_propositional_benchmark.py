@@ -88,7 +88,7 @@ def run_suite(path: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", type=Path, default=Path("benchmarks/propositional-proof-v1.json"))
+    parser.add_argument(\n        "--suite", type=Path, default=Path("benchmarks/propositional-proof-v1.json")\n    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = run_suite(args.suite)
