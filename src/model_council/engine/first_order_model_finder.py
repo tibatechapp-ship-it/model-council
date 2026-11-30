@@ -284,7 +284,7 @@ def find_finite_first_order_model(
                     exhausted = True
                     return
                 candidates_checked += 1
-                holds, count = _clauses_hold(
+                holds, _ = _clauses_hold(
                     clauses, chosen_functions, chosen_predicates, domain_size
                 )
                 if holds:
