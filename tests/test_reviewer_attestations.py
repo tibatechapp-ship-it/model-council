@@ -311,3 +311,11 @@ def test_task_verification_uses_persistent_nonce_store(review_context, tmp_path)
             [attestation], trust_store=trust, pack_id="sealed-math",
             pack_version="1.0.0", task=task, used_nonces=replay,
         )
+
+
+
+def test_attestation_domain_separator_uses_nul_terminator():
+    from model_council.evaluation.reviewer_attestations import _DOMAIN
+
+    assert _DOMAIN.endswith(b"\\x00")
+    assert not _DOMAIN.endswith(b"\\\\0")
