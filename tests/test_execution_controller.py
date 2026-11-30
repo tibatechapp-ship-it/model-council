@@ -72,8 +72,8 @@ def test_controller_records_only_observed_atomic_protocol(monkeypatch):
         e for e in outcome.snapshot.events if e.event_type == "usage_recorded"
     ]
     assert len(usage) == 1
-    assert outcome.snapshot.usage.provider_calls == 0
-    assert outcome.snapshot.usage.total_tokens == 0
+    assert outcome.snapshot.usage.provider_calls is None
+    assert outcome.snapshot.usage.total_tokens is None
 
 
 def test_high_stakes_waits_for_explicit_human_decision(monkeypatch):
@@ -139,3 +139,15 @@ def test_partial_protocol_result_is_not_marked_completed(monkeypatch):
     )
     assert outcome.snapshot.status is ExecutionStatus.FAILED
     assert outcome.error == "protocol_not_completed"
+
+def test_usd_cap_is_rejected_until_authoritative_billing_is_available():
+    profile, plan, policy = make_inputs()
+    plan = plan.model_copy(update={"max_cost_usd": 2.0})
+    policy = policy.model_copy(update={
+        "cost_accounting_enforced": True,
+        "max_cost_usd": 3.0,
+    })
+    with pytest.raises(PlanRejectedError, match="authoritative billing telemetry"):
+        ExecutionController().execute(
+            "Review this change.", profile, plan, policy
+        )

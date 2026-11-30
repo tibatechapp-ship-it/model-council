@@ -29,8 +29,12 @@ revision as separate management phases.
 - Only allowlisted selected providers are resolved.
 - The controller measures elapsed wall time and records the observed atomic
   protocol result.
-- Provider-call counts and token usage remain unknown: the provider boundary
-  does not yet expose authoritative usage telemetry.
+- Provider-call counts and token usage remain `None` (unknown), not zero:
+  the provider boundary does not yet expose authoritative usage telemetry.
+  The ledger represents unobserved usage as `None`, never as zero.
+- The controller rejects USD budget plans until authoritative billing telemetry
+  is available; a configured cost ceiling is not treated as enforceable merely
+  because a policy field exists.
 - A non-completed protocol result or raised runtime exception is not recorded
   as successful completion.
 - High/critical stakes stop at the human decision gate. The returned

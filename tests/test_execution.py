@@ -81,8 +81,8 @@ def test_resource_overrun_blocks_without_accepting_delta(inputs, delta, expected
     result = ledger.record_usage(**delta)
     assert result.status is ExecutionStatus.BLOCKED
     assert expected in result.events[-1].detail
-    assert result.usage.provider_calls == 0
-    assert result.usage.total_tokens == 0
+    assert result.usage.provider_calls is None
+    assert result.usage.total_tokens is None
 
 
 def test_usage_is_accumulated_and_audited(inputs):

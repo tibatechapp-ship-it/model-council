@@ -33,10 +33,11 @@ class ExecutionStatus(str, Enum):
 
 
 class UsageRecord(StrictModel):
-    provider_calls: int = Field(default=0, ge=0)
-    total_tokens: int = Field(default=0, ge=0)
-    cost_usd: float = Field(default=0.0, ge=0)
-    elapsed_seconds: float = Field(default=0.0, ge=0)
+    # None means the runtime has no authoritative observation for this metric.
+    provider_calls: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)
+    elapsed_seconds: float | None = Field(default=None, ge=0)
 
 
 class ExecutionEvent(StrictModel):
@@ -124,6 +125,16 @@ class ExecutionLedger:
         self.current_phase_index = expected_index
         self._append("phase_completed", phase=phase)
         if phase == "decision_gate":
+            if (
+                (self.plan.max_cost_usd is not None or self.policy.max_cost_usd is not None)
+                and self.usage.cost_usd is None
+            ):
+                self.status = ExecutionStatus.BLOCKED
+                self._append(
+                    "blocked",
+                    detail="USD budget cannot be verified: authoritative cost telemetry is unknown.",
+                )
+                return self.snapshot()
             self.status = (
                 ExecutionStatus.AWAITING_HUMAN
                 if self.human_approval_required and not self.human_approved
@@ -136,27 +147,43 @@ class ExecutionLedger:
     def record_usage(
         self,
         *,
-        provider_calls: int = 0,
-        total_tokens: int = 0,
-        cost_usd: float = 0.0,
-        elapsed_seconds: float = 0.0,
+        provider_calls: int | None = None,
+        total_tokens: int | None = None,
+        cost_usd: float | None = None,
+        elapsed_seconds: float | None = None,
     ) -> ExecutionSnapshot:
         if self.status is not ExecutionStatus.RUNNING:
             raise ValueError("Usage can only be recorded while execution is running.")
-        if min(provider_calls, total_tokens, cost_usd, elapsed_seconds) < 0:
+        deltas = {
+            "provider_calls": provider_calls,
+            "total_tokens": total_tokens,
+            "cost_usd": cost_usd,
+            "elapsed_seconds": elapsed_seconds,
+        }
+        if any(value is not None and value < 0 for value in deltas.values()):
             raise ValueError("Usage deltas cannot be negative.")
-        updated = UsageRecord(
-            provider_calls=self.usage.provider_calls + provider_calls,
-            total_tokens=self.usage.total_tokens + total_tokens,
-            cost_usd=self.usage.cost_usd + cost_usd,
-            elapsed_seconds=self.usage.elapsed_seconds + elapsed_seconds,
-        )
+        updated_values = {}
+        for field_name, delta in deltas.items():
+            current = getattr(self.usage, field_name)
+            updated_values[field_name] = (
+                (current or 0) + delta if delta is not None else current
+            )
+        updated = UsageRecord(**updated_values)
         violations = []
-        if updated.provider_calls > self.plan.max_provider_calls:
+        if (
+            updated.provider_calls is not None
+            and updated.provider_calls > self.plan.max_provider_calls
+        ):
             violations.append("provider-call ceiling exceeded")
-        if updated.total_tokens > self.plan.max_total_tokens:
+        if (
+            updated.total_tokens is not None
+            and updated.total_tokens > self.plan.max_total_tokens
+        ):
             violations.append("token ceiling exceeded")
-        if updated.elapsed_seconds > self.plan.max_wall_time_seconds:
+        if (
+            updated.elapsed_seconds is not None
+            and updated.elapsed_seconds > self.plan.max_wall_time_seconds
+        ):
             violations.append("wall-time ceiling exceeded")
         if self.plan.max_cost_usd is not None:
             if (
@@ -164,24 +191,26 @@ class ExecutionLedger:
                 or self.policy.max_cost_usd is None
             ):
                 violations.append("USD accounting is not enforceable")
-            elif updated.cost_usd > min(
+            elif updated.cost_usd is not None and updated.cost_usd > min(
                 self.plan.max_cost_usd, self.policy.max_cost_usd
             ):
                 violations.append("USD cost ceiling exceeded")
         elif (
             self.policy.cost_accounting_enforced
             and self.policy.max_cost_usd is not None
+            and updated.cost_usd is not None
+            and updated.cost_usd > self.policy.max_cost_usd
         ):
-            if updated.cost_usd > self.policy.max_cost_usd:
-                violations.append("USD policy cost ceiling exceeded")
+            violations.append("USD policy cost ceiling exceeded")
         if violations:
             self.status = ExecutionStatus.BLOCKED
             self._append("blocked", detail="; ".join(violations))
             return self.snapshot()
         self.usage = updated
         self._append("usage_recorded", detail=(
-            f"provider_calls={provider_calls}; tokens={total_tokens}; "
-            f"cost_usd={cost_usd}; elapsed_seconds={elapsed_seconds}"
+            f"provider_calls={updated.provider_calls}; "
+            f"tokens={updated.total_tokens}; cost_usd={updated.cost_usd}; "
+            f"elapsed_seconds={updated.elapsed_seconds}"
         ))
         return self.snapshot()
 

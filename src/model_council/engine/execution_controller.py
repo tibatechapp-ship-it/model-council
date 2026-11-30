@@ -58,6 +58,11 @@ class ExecutionController:
                 "Unsupported execution graph: only council_protocol followed "
                 "by decision_gate is currently executable."
             ])
+        if plan.max_cost_usd is not None or policy.max_cost_usd is not None:
+            raise PlanRejectedError([
+                "USD cost ceilings cannot be executed until this runtime receives "
+                "authoritative billing telemetry."
+            ])
         council = build_council_from_plan(
             profile,
             plan,
