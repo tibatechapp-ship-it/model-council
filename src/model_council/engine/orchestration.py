@@ -228,7 +228,10 @@ def build_council_from_plan(
             )
         except (KeyError, ValueError) as exc:
             raise PlanRejectedError(
-                [f"Configured provider unavailable for {member_id}: {type(exc).__name__}"]
+                [
+                    f"Configured provider unavailable for {member_id}: "
+                    f"{type(exc).__name__}"
+                ]
             ) from None
         if not provider.is_available():
             raise PlanRejectedError(
