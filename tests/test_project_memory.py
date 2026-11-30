@@ -68,7 +68,9 @@ def test_task_checkpoints_are_persisted_and_project_scoped(memory):
 
 
 def test_foreign_project_cannot_write_checkpoint(memory):
-    task_id = memory.start_task(project_id="alpha", objective="Review the API contract.")
+    task_id = memory.start_task(
+        project_id="alpha", objective="Review the API contract."
+    )
     with pytest.raises(ValueError, match="does not exist"):
         memory.checkpoint(
             task_id=task_id, project_id="beta", stage="review",
