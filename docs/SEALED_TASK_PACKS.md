@@ -32,7 +32,21 @@ Every execution record should bind the task ID/version to the system and model v
 
 ## Current implementation boundary
 
-The task-pack contract records oracle authorship, independent-review metadata, an opaque review-evidence reference, and a digest. The validator rejects self-review declarations and malformed evidence references. It does not authenticate reviewer identities, retrieve private evidence, verify artifact digests against stored bytes, or prove that review work was actually performed. The PR does not create secret tasks, secure storage, a runner, model adapters, or benchmark results. Do not mark MC-LH-1, MC-CAL-1, or MC-MA-1 as executed until those systems exist and are independently tested.
+The task-pack contract records oracle authorship, independent-review metadata, an opaque review-evidence reference, and a digest. The validator rejects self-review declarations and malformed evidence references. The optional LocalEvidenceRegistry stores evidence bytes in an operator-controlled local directory (directory mode 0700; artifact mode 0600), returns an opaque reference and SHA-256 digest, and verifies the digest on retrieval. It rejects malformed references, missing files, oversized artifacts, and digest mismatches. This local backend is single-host filesystem storage: it does not encrypt data at rest, authenticate reviewers, provide multi-host coordination, or establish that review work was actually performed. Production operators must protect the host and backups, maintain reviewer identity/qualification records separately, and use a separately reviewed encrypted storage backend where required. The PR does not create secret tasks, secure storage, a runner, model adapters, or benchmark results. Do not mark MC-LH-1, MC-CAL-1, or MC-MA-1 as executed until those systems exist and are independently tested.
+
+## Private oracle evidence registry
+
+Example operator-side usage:
+
+```python
+from model_council.evaluation import LocalEvidenceRegistry
+
+registry = LocalEvidenceRegistry("/var/lib/model-council/oracle-evidence")
+reference, digest = registry.put(b"signed review record bytes")
+verified_bytes = registry.get(reference, digest)
+```
+
+Treat the returned reference as an opaque identifier, not an authorization token. Do not expose the registry directory through an HTTP static-file server or commit its contents to Git. Backups and host access must be restricted independently.
 
 ## Blinded run records
 
