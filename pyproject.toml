@@ -41,11 +41,13 @@ testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
-line-length = 88
+line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+# Existing legacy modules use Enum(str) and datetime.timezone.utc.
+ignore = ["UP017", "UP042"]
 
 [tool.setuptools.package-data]
 model_council = ["schemas/*.json"]

@@ -41,6 +41,7 @@ jobs:
         run: ruff check .
 
       - name: Ruff format check
+        if: always()
         run: ruff format --check .
 
   dependency-audit:
