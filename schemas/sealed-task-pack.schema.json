@@ -45,6 +45,7 @@
       "additionalProperties": false,
       "required": [
         "task_id",
+        "author_id",
         "domain",
         "task_version",
         "prompt",
@@ -85,7 +86,11 @@
           "required": [
             "kind",
             "review_status",
-            "description"
+            "description",
+            "reviewer_ids",
+            "reviewed_at",
+            "review_method",
+            "review_evidence_digest"
           ],
           "properties": {
             "kind": {
@@ -112,9 +117,57 @@
                 "string",
                 "null"
               ]
+            },
+            "reviewer_ids": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "reviewed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "review_method": {
+              "enum": [
+                "exact_recomputation",
+                "executable_reproduction",
+                "formal_checker",
+                "source_crosscheck",
+                "expert_adjudication"
+              ]
+            },
+            "review_evidence_digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "review_status": {
+                    "const": "dual_verified"
+                  }
+                },
+                "required": [
+                  "review_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reviewer_ids": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
         },
         "grading_method": {
           "type": "object",
@@ -242,6 +295,12 @@
             }
           },
           "additionalProperties": false
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Stable opaque author identifier; the evaluator maintains the identity mapping separately."
         }
       },
       "allOf": [
