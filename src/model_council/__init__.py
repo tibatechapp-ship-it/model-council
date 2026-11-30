@@ -30,6 +30,7 @@ from model_council.engine import (
     RoleAssignment,
     TaskProfile,
     build_council_from_plan,
+    propose_management_plan,
     validate_management_plan,
 )
 from model_council.providers import (
@@ -43,6 +44,7 @@ __all__ = [
     "CandidateMember",
     "PlanRejectedError",
     "build_council_from_plan",
+    "propose_management_plan",
     "ManagementPlan",
     "PlanPolicy",
     "PlanValidation",
