@@ -309,8 +309,14 @@ class SpecialistRuntime:
             "partial" if any(item.status == "completed" for item in results)
             else "failed"
         )
-        if warnings or task.risk.value in {"high", "critical"}:
+        if failures or warnings or task.risk.value in {"high", "critical"}:
             status = "needs_review" if status != "failed" else status
+        if reviewer_result.status != "completed":
+            warnings.append(
+                "Independent reviewer did not complete; no candidate result may be accepted."
+            )
+            if status != "failed":
+                status = "needs_review"
 
         payload = {
             "status": status,
