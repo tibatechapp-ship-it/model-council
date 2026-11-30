@@ -1,12 +1,12 @@
 """Independent, blinded evaluation utilities for MODEL-COUNCIL."""
 
-from model_council.evaluation.benchmark_admission import (
-    BenchmarkAdmissionError,
-    evaluate_admitted_benchmark,
-)
 from model_council.evaluation.admitted_pair import (
     EvaluationAdmissionError,
     validate_admitted_run_pair,
+)
+from model_council.evaluation.benchmark_admission import (
+    BenchmarkAdmissionError,
+    evaluate_admitted_benchmark,
 )
 from model_council.evaluation.evidence_registry import (
     EvidenceIntegrityError,
