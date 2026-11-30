@@ -107,6 +107,7 @@ def test_cannot_approve_before_decision_gate(inputs):
 
 def test_invalid_plan_rejected_before_ledger_creation(inputs):
     profile, plan, policy = inputs
+    bounded_policy = policy.model_copy(update={"max_total_tokens": 850})
     bad = plan.model_copy(update={"max_total_tokens": 900})
     with pytest.raises(ValueError, match="rejected"):
-        ExecutionLedger(profile, bad, policy)
+        ExecutionLedger(profile, bad, bounded_policy)
