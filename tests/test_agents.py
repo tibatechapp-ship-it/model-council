@@ -57,7 +57,7 @@ def test_manager_requires_exact_governance_roles(governance_registry):
     with pytest.raises(ValueError, match="requires exactly"):
         AgentManager({"chair": "governance_stub:chair"}, registry=governance_registry)
 
-def test_governance_agents_attach_report_to_council_result(governance_registry):
+def test_same_provider_family_never_counts_as_independent(governance_registry):
     _GovernanceStub.severity = "low"
     _GovernanceStub.malformed_role = None
     council = Council.from_specs(
@@ -66,7 +66,8 @@ def test_governance_agents_attach_report_to_council_result(governance_registry):
     )
     result = council.deliberate("Should the team ship this feature?")
     assert result.governance is not None
-    assert result.governance["status"] == "provisional_pass"
+    assert result.governance["status"] == "review_required"
+    assert result.governance["independence_warnings"]
     assert {item["role"] for item in result.governance["assessments"]} == set(
         GOVERNANCE_ROLES
     )
