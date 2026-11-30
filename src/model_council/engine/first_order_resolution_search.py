@@ -99,32 +99,6 @@ def _clause_key(clause: Clause) -> tuple:
 
 def _clauses_digest(clauses: tuple[Clause, ...]) -> str:
     payload = [
-        [
-            {
-                "predicate": literal.predicate,
-                "negated": literal.negated,
-                "arguments": [
-                    {
-                        "kind": term.kind,
-                        "symbol": term.symbol,
-                        "arguments": [
-                            {
-                                "kind": child.kind,
-                                "symbol": child.symbol,
-                                "arguments": [],
-                            }
-                            for child in term.arguments
-                        ],
-                    }
-                    for term in literal.arguments
-                ],
-            }
-            for literal in clause
-        ]
-        for clause in clauses
-    ]
-    # model_dump is used for recursive terms so the digest covers arbitrary depth.
-    payload = [
         [literal.model_dump(mode="json") for literal in clause]
         for clause in clauses
     ]
@@ -169,6 +143,19 @@ def build_first_order_resolution_refutation(
         raise ValueError("max_literals_per_clause must be between 1 and 256.")
 
     digest = _clauses_digest(clauses)
+    if len(clauses) > max_clauses or any(
+        not _clause_within_bounds(
+            clause,
+            max_term_depth=max_term_depth,
+            max_literals=max_literals_per_clause,
+        )
+        for clause in clauses
+    ):
+        return FirstOrderResolutionSearchResult(
+            status="unknown",
+            generated_steps=0,
+            assurance="resource_budget_or_term_bound_reached",
+        )
     known: dict[tuple, str] = {}
     records: list[tuple[Clause, str]] = []
     for index, clause in enumerate(clauses):
@@ -306,7 +293,10 @@ def verify_first_order_resolution_refutation(
             checked_steps=len(certificate.steps),
             reason="The declared final clause is not empty.",
         )
-    if certificate.steps and certificate.steps[-1].step_id != certificate.empty_clause_id:
+    if (
+        certificate.steps
+        and certificate.steps[-1].step_id != certificate.empty_clause_id
+    ):
         return FirstOrderResolutionVerification(
             valid=False,
             checked_steps=len(certificate.steps),
