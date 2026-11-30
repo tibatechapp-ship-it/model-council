@@ -94,10 +94,10 @@ def build_review_payload(
     if not isinstance(oracle, Mapping):
         raise AttestationError("task oracle metadata is required")
     reviewer_id = _required_text(reviewer_id, "reviewer_id")
-    if reviewer_id not in oracle.get("reviewer_ids", []):
-        raise AttestationError("signing reviewer is not declared for this task")
     if reviewer_id == task.get("author_id"):
         raise AttestationError("task authors cannot attest their own oracle")
+    if reviewer_id not in oracle.get("reviewer_ids", []):
+        raise AttestationError("signing reviewer is not declared for this task")
     if not isinstance(nonce, str) or not _NONCE.fullmatch(nonce):
         raise AttestationError("nonce must be a unique URL-safe token of at least 22 characters")
 
