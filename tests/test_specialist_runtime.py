@@ -108,7 +108,7 @@ def test_runtime_does_not_promote_model_outputs_to_trusted_memory(tmp_path):
     assert memory.get_task(task_id=result.task_id, project_id="repo-a") is not None
 
 
-def test_specialist_runtime_rejects_malformed_provider_spec_before_task_creation(tmp_path):
+def test_runtime_rejects_malformed_provider_spec_before_task_creation(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
     runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
     task = TaskSpec(
