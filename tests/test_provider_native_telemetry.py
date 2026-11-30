@@ -160,3 +160,25 @@ def test_http_helper_preserves_request_id_header(monkeypatch):
     )
     assert result.data == {"ok": True}
     assert result.request_id == "req-header"
+
+
+def test_legacy_complete_uses_one_provider_http_request(monkeypatch):
+    from model_council.providers import openai_provider
+
+    calls = []
+
+    def fake_post(*args, **kwargs):
+        calls.append(1)
+        return ProviderHTTPResponse(
+            data={
+                "id": "single-call",
+                "choices": [{"message": {"content": "answer"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 4, "completion_tokens": 2},
+            }
+        )
+
+    monkeypatch.setattr(openai_provider, "post_json_response", fake_post)
+    provider = openai_provider.OpenAIProvider(api_key="test-key")
+
+    assert provider.complete(REQUEST) == "answer"
+    assert len(calls) == 1
