@@ -1,8 +1,8 @@
 """Independent checker for single-step first-order resolution records.
 
-The checker deliberately re-derives standardization, pivot compatibility, and
-the resolvent instead of trusting the inference generator's output.
-It checks soundness of one inference, not completeness or theoremhood.
+The checker re-derives standardization, substitution, pivot compatibility, and
+the resolvent instead of trusting the inference generator's output. It checks
+soundness of one inference, not completeness or theoremhood.
 """
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from model_council.engine.first_order_logic import (
     FirstOrderLiteral,
     ResolutionInference,
     Term,
-    apply_term_substitution,
     variable,
 )
 
@@ -33,7 +32,7 @@ def _independent_standardize_right(
     left: tuple[FirstOrderLiteral, ...],
     right: tuple[FirstOrderLiteral, ...],
 ) -> tuple[FirstOrderLiteral, ...]:
-    """Recreate the kernel's deterministic apart-renaming without its helpers."""
+    """Recreate deterministic apart-renaming without kernel substitution code."""
     occupied = _variables_in_clause(left) | _variables_in_clause(right)
     prefix = "r_"
     suffix = 0
@@ -61,14 +60,39 @@ def _independent_standardize_right(
     )
 
 
-def _substitute_literal(
+def _apply_substitution_independently(
+    term: Term,
+    substitution: Mapping[str, Term],
+    trail: frozenset[str] = frozenset(),
+) -> Term:
+    """Replay a substitution without using the kernel's substitution function."""
+    if term.kind == "variable":
+        replacement = substitution.get(term.symbol)
+        if replacement is None:
+            return term
+        if term.symbol in trail:
+            raise ValueError("Cyclic substitution in inference record.")
+        return _apply_substitution_independently(
+            replacement, substitution, trail | {term.symbol}
+        )
+    return Term(
+        kind="function",
+        symbol=term.symbol,
+        arguments=tuple(
+            _apply_substitution_independently(child, substitution, trail)
+            for child in term.arguments
+        ),
+    )
+
+
+def _substitute_literal_independently(
     literal: FirstOrderLiteral, substitution: Mapping[str, Term]
 ) -> FirstOrderLiteral:
     return FirstOrderLiteral(
         predicate=literal.predicate,
         negated=literal.negated,
         arguments=tuple(
-            apply_term_substitution(term, substitution)
+            _apply_substitution_independently(term, substitution)
             for term in literal.arguments
         ),
     )
@@ -94,9 +118,8 @@ def verify_first_order_resolution_inference(
 ) -> bool:
     """Return whether a record is a sound, exact binary-resolution step.
 
-    This validates a single inference record. It does not establish that a
-    clause is satisfiable, that a proof search is complete, or that a formula
-    is a theorem.
+    This validates one inference record. It does not establish satisfiability,
+    proof-search completeness, or theoremhood.
     """
     try:
         if inference.left_index >= len(left) or inference.right_index >= len(right):
@@ -113,25 +136,27 @@ def verify_first_order_resolution_inference(
             return False
 
         substitution = inference.substitution
-        if any(not isinstance(name, str) or not isinstance(term, Term)
-               for name, term in substitution.items()):
+        if any(
+            not isinstance(name, str) or not isinstance(term, Term)
+            for name, term in substitution.items()
+        ):
             return False
 
         for first, second in zip(
             left_pivot.arguments, right_pivot.arguments, strict=True
         ):
             if (
-                apply_term_substitution(first, substitution)
-                != apply_term_substitution(second, substitution)
+                _apply_substitution_independently(first, substitution)
+                != _apply_substitution_independently(second, substitution)
             ):
                 return False
 
         expected = tuple(
-            _substitute_literal(literal, substitution)
+            _substitute_literal_independently(literal, substitution)
             for index, literal in enumerate(left)
             if index != inference.left_index
         ) + tuple(
-            _substitute_literal(literal, substitution)
+            _substitute_literal_independently(literal, substitution)
             for index, literal in enumerate(standardized_right)
             if index != inference.right_index
         )
