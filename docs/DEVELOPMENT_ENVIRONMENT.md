@@ -40,6 +40,7 @@ and commit a reviewed lockfile before calling the environment hermetic.
 
 ~~~bash
 python -m compileall -q src scripts
+python scripts/check_development_environment.py --require-mcp
 python -m pytest -q
 ruff check .
 ruff format --check src/model_council/evaluation/artifact_validation.py src/model_council/mcp_server.py scripts/validate_evaluation_artifacts.py
