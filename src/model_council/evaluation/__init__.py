@@ -26,6 +26,12 @@ from model_council.evaluation.protocol_evidence import (
     serialize_protocol_evidence,
     verify_protocol_evidence,
 )
+from model_council.evaluation.run_evidence_binding import (
+    ProtocolRunBindingError,
+    attach_protocol_evidence_to_run,
+    create_run_bound_protocol_evidence,
+    verify_run_bound_protocol_evidence,
+)
 from model_council.evaluation.reviewer_attestations import (
     AttestationError,
     ReviewerKey,
@@ -49,12 +55,12 @@ __all__ = [
     "EvidenceRegistryError",
     "LocalEvidenceRegistry",
     "OracleGateDecision",
-    "ProtocolEvidenceError",
+    "ProtocolEvidenceError",\n    "ProtocolRunBindingError",
     "ReviewerKey",
     "ReviewerTrustStore",
     "SQLiteReplayStore",
     "SQLiteReviewerTrustStore",
-    "build_protocol_evidence",
+    "attach_protocol_evidence_to_run",\n    "create_run_bound_protocol_evidence",\n    "verify_run_bound_protocol_evidence",\n    "build_protocol_evidence",
     "serialize_protocol_evidence",
     "verify_protocol_evidence",
     "build_review_payload",
