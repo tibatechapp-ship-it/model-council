@@ -12,6 +12,7 @@ from model_council.providers.telemetry import completion_with_usage
 
 
 
+
 DEFAULT_BASE_URL = "http://localhost:11434"
 class OllamaProvider(ModelProvider):
     name = "ollama"
