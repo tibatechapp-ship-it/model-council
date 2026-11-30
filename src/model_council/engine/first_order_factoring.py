@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +20,7 @@ class FactoringInference(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    rule: Literal["factoring"] = "factoring"
     left_index: int = Field(ge=0)
     right_index: int = Field(ge=0)
     predicate: str = Field(min_length=1, max_length=80)
