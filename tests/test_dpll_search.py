@@ -114,8 +114,8 @@ def test_search_node_limit_is_validated():
 
 
 def test_tseitin_dpll_proves_modus_ponens_from_formula_trees():
-    from model_council.engine.mathematical_logic import atom, implies
     from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import atom, implies
 
     p, q = atom("P"), atom("Q")
     result = check_formula_entailment((p, implies(p, q)), q)
@@ -136,8 +136,8 @@ def test_tseitin_dpll_returns_countermodel_for_invalid_argument():
 
 
 def test_tseitin_dpll_checks_tautology_without_premises():
-    from model_council.engine.mathematical_logic import atom, disjunction, negate
     from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import atom, disjunction, negate
 
     p = atom("P")
     result = check_formula_entailment((), disjunction(p, negate(p)))
@@ -145,8 +145,8 @@ def test_tseitin_dpll_checks_tautology_without_premises():
 
 
 def test_tseitin_encoding_handles_biconditional_and_nested_negation():
-    from model_council.engine.mathematical_logic import atom, iff, negate
     from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import atom, iff, negate
 
     p, q = atom("P"), atom("Q")
     result = check_formula_entailment(
@@ -158,8 +158,8 @@ def test_tseitin_encoding_handles_biconditional_and_nested_negation():
 
 
 def test_formula_entailment_propagates_search_budget_as_unknown():
-    from model_council.engine.mathematical_logic import atom, conjunction
     from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import atom, conjunction
 
     p, q = atom("P"), atom("Q")
     result = check_formula_entailment(
