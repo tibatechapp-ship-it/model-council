@@ -1,7 +1,10 @@
 """Tests for provider-backed specialist coordination."""
 from model_council.engine.intelligence import ExpertRole, TaskDomain, TaskSpec
 from model_council.engine.project_memory import ProjectMemoryStore
-from model_council.engine.specialist_runtime import SpecialistRuntime
+from model_council.engine.specialist_runtime import (
+    SpecialistRuntime,
+    SymbolicMathRequest,
+)
 from model_council.providers.base import CompletionRequest, ModelProvider, TaskKind
 
 
@@ -124,3 +127,73 @@ def test_runtime_rejects_malformed_provider_spec_before_task_creation(tmp_path):
     else:
         raise AssertionError("Malformed provider spec was accepted.")
     assert memory.search(project_id="repo-a", query="optimization") == []
+
+
+def test_runtime_executes_explicit_symbolic_request_and_supplies_evidence(tmp_path):
+    FakeProvider.calls = []
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+    task = TaskSpec(
+        objective="Simplify the rational expression and review the result.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    request = SymbolicMathRequest(
+        operation="simplify",
+        expressions=("(x**2 - 1) / (x - 1)",),
+        symbols=("x",),
+    )
+    result = runtime.run(
+        project_id="math-project",
+        task=task,
+        provider_specs=_math_assignments(),
+        math_requests=(request,),
+    )
+    assert result.tool_observations[0].status == "completed"
+    assert result.tool_observations[0].output == "x + 1"
+    assert result.tool_observations[0].assurance == (
+        "symbolic_computation_not_formal_proof"
+    )
+    assert all(
+        "DETERMINISTIC TOOL OBSERVATIONS" in call.user
+        and "x + 1" in call.user
+        for call in FakeProvider.calls
+    )
+    stored = memory.get_task(task_id=result.task_id, project_id="math-project")
+    assert "tool_execution" in {
+        checkpoint["stage"] for checkpoint in stored["checkpoints"]
+    }
+
+
+def test_failed_symbolic_request_forces_review_and_is_not_hidden(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+    task = TaskSpec(
+        objective="Review an unsafe symbolic expression.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    request = SymbolicMathRequest(
+        operation="simplify",
+        expressions=("__import__('os')",),
+    )
+    result = runtime.run(
+        project_id="math-project",
+        task=task,
+        provider_specs=_math_assignments(),
+        math_requests=(request,),
+    )
+    assert result.tool_observations[0].status == "failed"
+    assert result.tool_observations[0].error_type == "SymbolicMathError"
+    assert result.status == "needs_review"
+
+
+def test_symbolic_request_contract_rejects_invalid_operation_shape():
+    try:
+        SymbolicMathRequest(
+            operation="verify_identity",
+            expressions=("x",),
+            symbols=("x",),
+        )
+    except ValueError as exc:
+        assert "exactly 2" in str(exc)
+    else:
+        raise AssertionError("Invalid identity request was accepted.")
