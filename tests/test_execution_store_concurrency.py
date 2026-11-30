@@ -1,5 +1,5 @@
 """Concurrency and crash-atomicity tests for the SQLite execution store."""
-import concurrent.futures
+import concurrent.futures  # noqa: I001
 import datetime
 import sqlite3
 import subprocess
