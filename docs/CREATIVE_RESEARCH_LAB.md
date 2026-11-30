@@ -31,6 +31,22 @@ to silently change production behavior.
 
 `rank_experiment_portfolio` compares candidates on a shared proposal and benchmark suite, then returns a Pareto frontier. It does not collapse latency, accuracy, cost, or other competing objectives into an arbitrary single score. Unreproducible, independently unverified, or failure-marked candidates are excluded. This is a deterministic frontier calculation, not a statistical significance test.
 
+## Research memory graph and task retrieval
+
+The project memory store now supports typed, project-scoped relationships between
+active memory records: supports, contradicts, derived_from, tests, refines,
+applies_to, refutes, and explains. Edges retain direction and optional metadata;
+they do not convert an unverified hypothesis into trusted evidence. Related
+memory retrieval excludes invalidated records and, by default, excludes
+unverified records.
+
+Tasks can explicitly attach memories as context, hypothesis, evidence, strategy,
+failure, or result. Task-aware search gives linked records a small retrieval
+boost and reports matched terms and the task relation. Retrieval scores are
+heuristics for ranking, not probabilities, confidence values, or truth claims.
+Schema version 1 databases are upgraded to version 2 without discarding stored
+memory or task history.
+
 ## Safety boundary
 
 - Secret access and host execution are prohibited at proposal validation.
