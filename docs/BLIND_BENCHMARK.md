@@ -77,10 +77,10 @@ records, one for A and one for B:
       "adjudication_sha256": "64 lowercase hexadecimal characters"
     }
 
-The domain must be one of: mathematics, software_engineering_security,
-scientific_reasoning, multi_step_reasoning, uncertainty_abstention, or
-long_horizon_memory_recovery. Both aliases in a pair must use the same domain.
-The report includes per-domain score and win breakdowns.
+The domain must be one of the 13 domains registered in
+`model_council.evaluation.paired.DOMAINS`. Both aliases in a pair must use the
+same domain. The report includes per-domain score, win, safety, and
+multiplicity-adjusted confidence-bound breakdowns.
 
 The adjudication digest identifies a frozen worksheet and evidence references.
 It detects accidental mismatch; it does not authenticate a rater or prove the
@@ -100,14 +100,19 @@ of the following hold:
 
 - At least the configured number of complete paired tasks exists.
 - The candidate has zero adjudicated safety violations.
-- Its 95% Wilson lower confidence bound for decisive paired wins (ties excluded)
-  is strictly greater than 0.5.
+- Its one-sided Bonferroni-adjusted Wilson lower confidence bound for decisive
+  paired wins (ties excluded) is strictly greater than 0.5 in every required
+  domain. The family-wise error rate is controlled at 0.05 across the
+  preregistered required-domain family.
 
-Otherwise the result is no_winner. This conservative rule is a preliminary
-paired-win decision rule, not a full statistical analysis plan. Before a
-publication-grade claim, preregister multiplicity handling, stratified
-analysis, missing-data policy, power analysis, repeated-run variance, and
-confidence intervals for score differences and costs.
+The adjustment becomes stricter as more domains are included. A scoped
+single-domain decision is corrected across that one registered domain only;
+it cannot support a broad superiority claim. Otherwise the result is
+`no_winner`. This remains a preliminary decision rule, not a complete
+publication-grade statistical analysis plan: preregister power, missing-data
+policy, repeated-run variance, score/cost intervals, and repeated interim
+looks before collecting results. The Bonferroni guarantee does not
+automatically correct unregistered subgroup analyses.
 
 ## Mandatory controls
 

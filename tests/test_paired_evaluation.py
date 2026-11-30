@@ -174,6 +174,41 @@ def test_scoped_domain_result_is_explicit_and_can_be_decided():
     )
     assert result["required_domains"] == ["mathematics"]
     assert result["verdict"] == "A"
+    assert result["familywise_domain_count"] == 1
+    assert result["familywise_method"] == "bonferroni_one_sided_wilson"
+
+
+def test_familywise_correction_blocks_unadjusted_multi_domain_false_positive():
+    domains = sorted(DOMAINS)
+    records = []
+    for domain in domains:
+        for index in range(30):
+            a_wins = index < 22
+            records.extend([
+                {**record(f"{domain}-{index}", "A", 4 if a_wins else 1), "domain": domain},
+                {**record(f"{domain}-{index}", "B", 1 if a_wins else 4), "domain": domain},
+            ])
+
+    scoped = evaluate_records(
+        [item for item in records if item["domain"] == "mathematics"],
+        minimum_pairs=30,
+        minimum_pairs_per_domain=10,
+        required_domains={"mathematics"},
+    )
+    broad = evaluate_records(
+        records,
+        minimum_pairs=30,
+        minimum_pairs_per_domain=10,
+        required_domains=domains,
+    )
+
+    assert scoped["verdict"] == "A"
+    assert broad["verdict"] == "no_winner"
+    assert broad["familywise_domain_count"] == len(domains)
+    assert (
+        broad["per_domain"]["mathematics"]["win_rate_lower_familywise"]["A"]
+        < scoped["per_domain"]["mathematics"]["win_rate_lower_familywise"]["A"]
+    )
 
 
 

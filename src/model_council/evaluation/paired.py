@@ -245,12 +245,6 @@ def evaluate_records(
             domain_stat["ties"] += 1
 
     pair_count = len(grouped)
-    lower_bounds = {
-        alias: _wilson_lower_bound(
-            wins[alias], wins["B" if alias == "A" else "A"]
-        )
-        for alias in SYSTEMS
-    }
     domain_verdicts: dict[str, str] = {}
     for domain in sorted(required):
         item = domain_totals.get(domain)
