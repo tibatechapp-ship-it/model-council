@@ -136,3 +136,23 @@ def test_database_symlink_is_rejected(tmp_path):
         pytest.skip("Symlinks are unavailable on this platform.")
     with pytest.raises(ValueError, match="must not be a symlink"):
         ProjectMemoryStore(link)
+
+
+def test_invalidated_memory_can_be_revalidated_with_same_provenance(memory):
+    kwargs = {
+        "project_id": "alpha",
+        "content": "The API uses PostgreSQL transactions.",
+        "source_ref": "architecture.md",
+        "source_version": "commit-a",
+        "trust_level": "verified",
+        "invalidation_keys": ("api-schema",),
+    }
+    memory_id = memory.remember(**kwargs)
+    assert memory.invalidate(
+        project_id="alpha", invalidation_key="api-schema"
+    ) == 1
+    assert memory.search(project_id="alpha", query="PostgreSQL API") == []
+
+    revalidated_id = memory.remember(**kwargs)
+    assert revalidated_id == memory_id
+    assert len(memory.search(project_id="alpha", query="PostgreSQL API")) == 1
