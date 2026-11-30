@@ -102,8 +102,9 @@ of the following hold:
 - The candidate has zero adjudicated safety violations.
 - Its one-sided Bonferroni-adjusted Wilson lower confidence bound for decisive
   paired wins (ties excluded) is strictly greater than 0.5 in every required
-  domain. The family-wise error rate is controlled at 0.05 across the
-  preregistered required-domain family.
+  domain. The one-sided Bonferroni adjustment controls the family-wise error
+  rate at 0.05 across both possible winners (A and B) in every preregistered
+  required domain.
 
 The adjustment becomes stricter as more domains are included. A scoped
 single-domain decision is corrected across that one registered domain only;

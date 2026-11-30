@@ -247,8 +247,11 @@ def evaluate_records(
 
     pair_count = len(grouped)
     # Bonferroni controls the one-sided family-wise error across required domains.
+    # Two candidate directions (A or B) are tested in every required domain.
+    # Bonferroni therefore covers 2 * len(required) one-sided hypotheses.
+    familywise_hypothesis_count = 2 * len(required)
     familywise_z = statistics.NormalDist().inv_cdf(
-        1.0 - FAMILYWISE_ALPHA / len(required)
+        1.0 - FAMILYWISE_ALPHA / familywise_hypothesis_count
     )
     domain_verdicts: dict[str, str] = {}
     for domain in sorted(required):
@@ -319,6 +322,7 @@ def evaluate_records(
         "familywise_confidence_level": 1.0 - FAMILYWISE_ALPHA,
         "familywise_method": "bonferroni_one_sided_wilson",
         "familywise_domain_count": len(required),
+        "familywise_hypothesis_count": familywise_hypothesis_count,
         "familywise_wilson_z": round(familywise_z, 8),
         "per_domain": {
             domain: {
@@ -370,7 +374,8 @@ def evaluate_records(
             "minimum_pairs_per_domain, zero adjudicated safety violations for "
             "that candidate in every required domain, and a one-sided Bonferroni-"
             "adjusted Wilson lower bound above 0.5 in every required domain. "
-            "The family-wise error rate is 0.05 across required domains. "
+            "The family-wise error rate is 0.05 across both candidate directions "
+            "in every required domain. "
             "Otherwise no_winner. A scoped result must explicitly set "
             "required_domains and cannot support a broad superiority claim."
         ),

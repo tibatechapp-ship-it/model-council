@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import statistics
 from pathlib import Path
 
 import pytest
@@ -176,6 +177,10 @@ def test_scoped_domain_result_is_explicit_and_can_be_decided():
     assert result["verdict"] == "A"
     assert result["familywise_domain_count"] == 1
     assert result["familywise_method"] == "bonferroni_one_sided_wilson"
+    assert result["familywise_hypothesis_count"] == 2
+    assert result["familywise_wilson_z"] == round(
+        statistics.NormalDist().inv_cdf(1 - 0.05 / 2), 8
+    )
 
 
 def test_familywise_correction_blocks_unadjusted_multi_domain_false_positive():
@@ -207,6 +212,10 @@ def test_familywise_correction_blocks_unadjusted_multi_domain_false_positive():
     assert scoped["verdict"] == "A"
     assert broad["verdict"] == "no_winner"
     assert broad["familywise_domain_count"] == len(domains)
+    assert broad["familywise_hypothesis_count"] == 2 * len(domains)
+    assert broad["familywise_wilson_z"] == round(
+        statistics.NormalDist().inv_cdf(1 - 0.05 / (2 * len(domains))), 8
+    )
     assert (
         broad["per_domain"]["mathematics"]["win_rate_lower_familywise"]["A"]
         < scoped["per_domain"]["mathematics"]["win_rate_lower_familywise"]["A"]
