@@ -242,7 +242,7 @@ def verify_task_review_attestations(
     pack_id: str,
     pack_version: str,
     task: Mapping[str, Any],
-    used_nonces: set[str] | None = None,
+    used_nonces: Any | None = None,
 ) -> list[dict[str, str]]:
     """Verify the complete reviewer set required by a task's oracle review status."""
     oracle = task.get("oracle")
@@ -261,7 +261,7 @@ def verify_task_review_attestations(
 
     verified: list[dict[str, str]] = []
     reviewers: set[str] = set()
-    nonce_store = used_nonces if used_nonces is not None else set()
+    nonce_store = used_nonces if isinstance(used_nonces, set) else set()
     for attestation in attestations:
         payload = verify_review_attestation(
             attestation,
@@ -281,6 +281,12 @@ def verify_task_review_attestations(
         raise AttestationError("attestations do not cover the exact declared reviewer set")
     if len(reviewers) < required_count:
         raise AttestationError("insufficient distinct reviewer attestations")
+    nonces = [payload["nonce"] for payload in verified]
+    if used_nonces is not None and not isinstance(used_nonces, set):
+        consume_many = getattr(used_nonces, "consume_many", None)
+        if not callable(consume_many):
+            raise AttestationError("used_nonces must be a set or provide atomic consume_many")
+        consume_many(nonces)
     return verified
 
 
