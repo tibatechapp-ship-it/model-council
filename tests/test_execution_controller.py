@@ -10,6 +10,7 @@ from model_council.engine.orchestration import (
     ManagementPlan,
     PlanPolicy,
     PlanRejectedError,
+    RoleAssignment,
     TaskProfile,
 )
 
@@ -212,7 +213,7 @@ def test_missing_required_governance_report_forces_human_gate(monkeypatch):
     })
     plan = plan.model_copy(update={
         "governance_assignments": [
-            {"role": role, "member_id": f"governance-{index}"}
+            RoleAssignment(role=role, member_id=f"governance-{index}")
             for index, role in enumerate(governance_roles)
         ]
     })
