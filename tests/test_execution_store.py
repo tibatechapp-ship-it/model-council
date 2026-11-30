@@ -170,7 +170,7 @@ def test_unknown_schema_version_is_rejected(tmp_path):
 
     with pytest.raises(ExecutionStoreError, match="Unsupported"):
         SQLiteExecutionStore(path)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         tables = {
             row[0] for row in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
