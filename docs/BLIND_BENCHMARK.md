@@ -60,6 +60,8 @@ records, one for A and one for B:
     {
       "task_id": "math-001",
       "blind_system": "A",
+      "pair_id": "pair-math-001",
+      "run_id": "run-a-math-001",
       "domain": "mathematics",
       "adjudicated": true,
       "scores": {
@@ -76,6 +78,13 @@ records, one for A and one for B:
       "latency_ms": 8200,
       "adjudication_sha256": "64 lowercase hexadecimal characters"
     }
+
+For the oracle-admitted campaign entry point, each score record must
+also include the exact `pair_id` and `run_id` from the admitted execution.
+The B record uses the B run ID for the same pair. The admission layer rejects
+score records that point to another pair or run, even when the task ID matches.
+The statistics-only `evaluate_records` utility does not enforce execution
+binding and must not be described as an oracle-admitted evaluation.
 
 The domain must be one of: mathematics, software_engineering_security,
 scientific_reasoning, multi_step_reasoning, uncertainty_abstention, or
