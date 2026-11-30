@@ -52,6 +52,7 @@ def test_existential_without_universal_scope_uses_skolem_constant():
     result = clausify_first_order_formula(formula)
     assert result.status == "complete"
     assert result.skolem_symbols == ("skolem_0",)
+    assert result.skolem_dependencies == (("skolem_0", ()),)
     assert result.clauses[0][0].arguments == (function("skolem_0"),)
 
 
@@ -66,6 +67,7 @@ def test_existential_inside_universal_scope_uses_skolem_function():
     result = clausify_first_order_formula(formula)
     assert result.status == "complete"
     assert result.skolem_symbols == ("skolem_0",)
+    assert result.skolem_dependencies == (("skolem_0", ("v_0",)),)
     atom = result.clauses[0][0]
     assert atom.arguments == (
         variable("v_0"),
