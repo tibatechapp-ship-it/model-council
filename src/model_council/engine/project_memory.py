@@ -140,14 +140,34 @@ class ProjectMemoryStore:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
-                """SELECT memory_id FROM project_memory
+                """SELECT memory_id, invalidated_at FROM project_memory
                    WHERE project_id=? AND content_hash=? AND source_ref=?
-                     AND source_version=? AND invalidated_at IS NULL""",
+                     AND source_version=?""",
                 (project, digest, source_ref, source_version),
             ).fetchone()
             if existing:
+                memory_id = str(existing["memory_id"])
+                if existing["invalidated_at"] is None:
+                    db.execute("COMMIT")
+                    return memory_id
+                # The schema's provenance uniqueness includes invalidated rows.
+                # Reactivate the matching record rather than failing the unique
+                # constraint or silently losing its audit identity.
+                db.execute(
+                    """UPDATE project_memory
+                       SET trust_level=?, invalidation_keys=?, metadata_json=?,
+                           created_at=?, invalidated_at=NULL
+                       WHERE memory_id=?""",
+                    (
+                        trust_level,
+                        json.dumps(sorted(set(invalidation_keys))),
+                        json.dumps(metadata or {}, ensure_ascii=False, sort_keys=True),
+                        time.time(),
+                        memory_id,
+                    ),
+                )
                 db.execute("COMMIT")
-                return str(existing["memory_id"])
+                return memory_id
             db.execute(
                 """INSERT INTO project_memory
                    (memory_id, project_id, content, content_hash, source_ref,
