@@ -333,7 +333,11 @@ def evaluate_records(
                             item["wins"]["B" if alias == "A" else "A"],
                             z=familywise_z,
                         ), 6)
-                        if (item["wins"][alias] + item["wins"]["B" if alias == "A" else "A"] > 0)
+                        if (
+                            item["wins"][alias]
+                            + item["wins"]["B" if alias == "A" else "A"]
+                            > 0
+                        )
                         else None
                     )
                     for alias in SYSTEMS
