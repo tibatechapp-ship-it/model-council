@@ -5,6 +5,7 @@ It never resumes provider work after a process restart.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -22,6 +23,20 @@ from model_council.engine.execution import (
 )
 
 SCHEMA_VERSION = 1
+
+
+def management_plan_hash(plan: Any) -> str:
+    """Return a stable SHA-256 identity for a validated management plan."""
+    payload = json.dumps(
+        plan.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
