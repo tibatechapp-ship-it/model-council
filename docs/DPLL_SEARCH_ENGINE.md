@@ -40,3 +40,20 @@ Unlike strategy labels or planning records, `solve_cnf` performs actual
 search: propagation, branching, conflict detection, backtracking, bounded
 termination, and model validation. It is the first executable search kernel
 that later mathematical reasoning layers can call.
+
+## Direct formula-tree integration
+
+`check_formula_entailment` accepts the immutable `LogicFormula` trees from
+the mathematical-logic module. It Tseitin-encodes the premises together with
+the negated conclusion into linear-size CNF, then invokes DPLL:
+
+- `entailed`: the encoded premises plus negated conclusion are UNSAT under
+  the bounded DPLL search.
+- `counterexample_found`: DPLL returns a satisfying assignment, projected
+  back onto the original proposition symbols.
+- `unknown`: the search budget is reached.
+
+This removes the need for callers to hand-author CNF for ordinary
+propositional entailment. The encoding is a deterministic syntactic
+transformation; its correctness still requires dedicated equivalence tests
+and, for high assurance, an independently checked encoding/proof certificate.
