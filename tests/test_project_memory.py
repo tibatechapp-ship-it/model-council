@@ -251,3 +251,26 @@ def test_schema_v1_database_migrates_without_losing_memory(tmp_path):
             )
         }
     assert {"memory_relations", "task_memory_links"} <= tables
+
+
+
+def test_invalidated_memory_nodes_are_not_graph_entry_points(memory):
+    first = memory.remember(
+        project_id="alpha", content="An old theorem.", source_ref="old.md",
+        source_version="1", trust_level="verified",
+    )
+    second = memory.remember(
+        project_id="alpha", content="A supporting proof.", source_ref="proof.md",
+        source_version="1", trust_level="verified",
+    )
+    memory.relate(
+        project_id="alpha", source_memory_id=second,
+        target_memory_id=first, relation_type="supports",
+    )
+    assert memory.invalidate(project_id="alpha", source_ref="old.md") == 1
+    assert memory.related_memories(
+        project_id="alpha", memory_id=first,
+    ) == []
+    assert memory.related_memories(
+        project_id="alpha", memory_id=second,
+    ) == []
