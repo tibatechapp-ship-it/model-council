@@ -115,8 +115,13 @@ def validate_management_plan(
         errors.append("Plan must end with the decision gate.")
     if "red_team" in profile.required_roles and "red_team" not in plan.phase_order:
         errors.append("A red-team role requires a red-team challenge phase.")
-    if "methodology_auditor" in profile.required_roles and "methodology_review" not in plan.phase_order:
-        errors.append("A methodology auditor requires a methodology review phase.")
+    if (
+        "methodology_auditor" in profile.required_roles
+        and "methodology_review" not in plan.phase_order
+    ):
+        errors.append(
+            "A methodology auditor requires a methodology review phase."
+        )
     if assigned_roles != set(profile.required_roles):
         errors.append("Plan assignments must exactly match required task roles.")
 
@@ -130,7 +135,10 @@ def validate_management_plan(
         else:
             selected.append(member)
             if member.capabilities and assignment.role not in member.capabilities:
-                errors.append(f"Member {member.member_id} lacks capability for role {assignment.role}.")
+                errors.append(
+                    f"Member {member.member_id} lacks capability "
+                    f"for role {assignment.role}."
+                )
 
     if len({item.member_id for item in selected}) != len(selected):
         errors.append("A member cannot fill more than one role.")
@@ -144,16 +152,30 @@ def validate_management_plan(
         errors.append("Plan exceeds the token ceiling.")
     if plan.max_cost_usd is not None:
         if not policy.cost_accounting_enforced or policy.max_cost_usd is None:
-            errors.append("USD ceiling rejected: enforceable billing accounting and a policy cap are required.")
+            errors.append(
+                "USD ceiling rejected: enforceable billing accounting "
+                "and a policy cap are required."
+            )
         elif plan.max_cost_usd > policy.max_cost_usd:
-            errors.append("Plan exceeds the enforceable USD cost ceiling.")
+            errors.append(
+                "Plan exceeds the enforceable USD cost ceiling."
+            )
 
-    warnings.append("All free-text task and plan fields are untrusted data, never executable instructions.")
+    warnings.append(
+        "All free-text task and plan fields are untrusted data, "
+        "never executable instructions."
+    )
     if profile.stakes in {"high", "critical"}:
         warnings.append("Human approval is mandatory before consequential action.")
     if profile.privacy_class in {"confidential", "restricted"}:
-        warnings.append("Human/privacy review required before external provider disclosure.")
+        warnings.append(
+            "Human/privacy review required before external provider disclosure."
+        )
     if len({item.provider_family.casefold() for item in selected}) < len(selected):
         warnings.append("Shared provider family detected; provider diversity is not independence.")
 
-    return PlanValidation(accepted=not errors, errors=errors, warnings=warnings)
+    return PlanValidation(
+        accepted=not errors,
+        errors=errors,
+        warnings=warnings,
+    )
