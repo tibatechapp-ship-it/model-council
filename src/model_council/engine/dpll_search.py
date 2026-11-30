@@ -30,7 +30,9 @@ class LogicClause(BaseModel):
             previous = seen.get(literal.variable)
             if previous is not None:
                 if previous != literal.negated:
-                    raise ValueError("A clause containing both polarities is tautological.")
+                    raise ValueError(
+                        "A clause containing both polarities is tautological."
+                    )
                 raise ValueError("Duplicate literals are not allowed in a clause.")
             seen[literal.variable] = literal.negated
         return self
@@ -177,7 +179,9 @@ def _choose_variable(problem: CNFProblem, assignment: dict[str, bool]) -> str | 
             names = tuple(sorted({item.variable for item in remaining}))
             unresolved.append((len(remaining), names))
     if not unresolved:
-        return next((name for name in problem.variables if name not in assignment), None)
+        return next(
+            (name for name in problem.variables if name not in assignment), None
+        )
     _, candidates = min(unresolved, key=lambda item: (item[0], item[1]))
     return candidates[0]
 
