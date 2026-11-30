@@ -68,7 +68,7 @@ class TaskSpec(BaseModel):
     risk: TaskRisk = TaskRisk.MEDIUM
     requires_execution: bool = False
     requires_external_evidence: bool = False
-    privacy_class: Literal["public", "internal", "confidential", "restricted"] = "internal"
+    privacy_class: Literal["public", "internal", "confidential", "restricted"] = (\n        "internal"\n    )
     constraints: tuple[str, ...] = Field(default=(), max_length=40)
 
 
@@ -84,16 +84,16 @@ class IntelligencePlan(BaseModel):
     max_revision_cycles: int = Field(ge=0, le=5, default=2)
 
     @model_validator(mode="after")
-    def enforce_safety_invariants(self) -> "IntelligencePlan":
+    def enforce_safety_invariants(self) -> IntelligencePlan:
         if len(set(self.experts)) != len(self.experts):
             raise ValueError("Expert roles must be unique.")
         if ExpertRole.INDEPENDENT_REVIEWER not in self.experts:
             raise ValueError("Every plan requires an independent reviewer.")
-        if self.task.risk in {TaskRisk.HIGH, TaskRisk.CRITICAL} and not self.human_gate_required:
+        if (\n            self.task.risk in {TaskRisk.HIGH, TaskRisk.CRITICAL}\n            and not self.human_gate_required\n        ):
             raise ValueError("High/critical tasks require a human decision gate.")
         if self.task.complexity in {TaskComplexity.EXPERT, TaskComplexity.FRONTIER}:
             if not self.independent_verification:
-                raise ValueError("Expert/frontier tasks require independent verification.")
+                raise ValueError(\n                    "Expert/frontier tasks require independent verification."\n                )
         return self
 
 
@@ -119,7 +119,7 @@ class VerificationAssessment(BaseModel):
     limitations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
-    def enforce_evidence_and_independence(self) -> "VerificationAssessment":
+    def enforce_evidence_and_independence(self) -> VerificationAssessment:
         evidence_statuses = {
             VerificationStatus.VERIFIED,
             VerificationStatus.SUPPORTED,
@@ -129,9 +129,9 @@ class VerificationAssessment(BaseModel):
             raise ValueError("Evidence-backed statuses require evidence references.")
         if self.status == VerificationStatus.VERIFIED:
             if self.producer_id is not None and self.producer_id == self.verifier_id:
-                raise ValueError("A producer cannot independently verify its own claim.")
+                raise ValueError(\n                    "A producer cannot independently verify its own claim."\n                )
         if self.status == VerificationStatus.UNVERIFIABLE and not self.limitations:
-            raise ValueError("Unverifiable claims must state why verification is unavailable.")
+            raise ValueError(\n                "Unverifiable claims must state why verification is unavailable."\n            )
         return self
 
 
