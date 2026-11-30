@@ -11,6 +11,7 @@ from model_council.providers.telemetry import completion_with_usage
 
 
 
+
 DEFAULT_BASE_URL = "https://api.anthropic.com"
 class AnthropicProvider(ModelProvider):
     name = "anthropic"
