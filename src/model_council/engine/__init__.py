@@ -41,6 +41,12 @@ from model_council.engine.orchestration import (
     validate_management_plan,
 )
 from model_council.engine.planning import propose_management_plan
+from model_council.engine.project_memory import ProjectMemoryStore
+from model_council.engine.specialist_runtime import (
+    SpecialistResult,
+    SpecialistRunResult,
+    SpecialistRuntime,
+)
 from model_council.engine.results import (
     CritiqueTurn,
     DeliberationResult,
@@ -86,4 +92,8 @@ __all__ = [
     "VerificationAssessment",
     "VerificationStatus",
     "route_task",
+    "ProjectMemoryStore",
+    "SpecialistResult",
+    "SpecialistRunResult",
+    "SpecialistRuntime",
 ]
