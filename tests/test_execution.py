@@ -3,7 +3,10 @@ import pytest
 
 from model_council.engine.execution import ExecutionLedger, ExecutionStatus
 from model_council.engine.orchestration import (
-    CandidateMember, ManagementPlan, PlanPolicy, TaskProfile,
+    CandidateMember,
+    ManagementPlan,
+    PlanPolicy,
+    TaskProfile,
 )
 
 
