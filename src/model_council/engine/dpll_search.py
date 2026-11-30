@@ -274,3 +274,153 @@ def solve_cnf(
         trace=tuple(counters.trace),
         assurance="model_checked_against_all_clauses",
     )
+
+
+class FormulaEntailmentResult(BaseModel):
+    """End-to-end entailment result for typed propositional formulas."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: TypingLiteral["entailed", "counterexample_found", "unknown"]
+    countermodel: dict[str, bool] | None = None
+    search: SATSearchResult
+    assurance: TypingLiteral[
+        "dpll_unsat_for_negated_conclusion",
+        "countermodel_checked_against_encoded_premises",
+        "search_limit_reached",
+    ]
+
+
+def _encode_formulas_as_cnf(
+    asserted_formulas: tuple[object, ...],
+) -> tuple[CNFProblem, tuple[str, ...]]:
+    """Tseitin-encode typed propositional formulas with linear-size CNF."""
+    from model_council.engine.mathematical_logic import (
+        LogicFormula,
+        formula_symbols,
+    )
+
+    if not asserted_formulas or any(
+        not isinstance(item, LogicFormula) for item in asserted_formulas
+    ):
+        raise ValueError("At least one typed propositional formula is required.")
+
+    original_variables = tuple(sorted({
+        symbol
+        for formula in asserted_formulas
+        for symbol in formula_symbols(formula)
+    }))
+    used_names = set(original_variables)
+    clauses: list[LogicClause] = []
+    next_auxiliary = 0
+
+    def fresh_variable() -> str:
+        nonlocal next_auxiliary
+        while True:
+            name = f"__tseitin_{next_auxiliary}"
+            next_auxiliary += 1
+            if name not in used_names:
+                used_names.add(name)
+                return name
+
+    def add_clause(items: tuple[tuple[str, bool], ...]) -> None:
+        polarities: dict[str, bool] = {}
+        for variable, negated in items:
+            previous = polarities.get(variable)
+            if previous is not None:
+                if previous != negated:
+                    return
+                continue
+            polarities[variable] = negated
+        clauses.append(LogicClause(
+            literals=tuple(
+                LogicLiteral(variable=name, negated=negated)
+                for name, negated in sorted(polarities.items())
+            )
+        ))
+
+    def encode(node: LogicFormula) -> str:
+        if node.operator == "atom":
+            assert node.symbol is not None
+            return node.symbol
+        children = tuple(encode(child) for child in node.operands)
+        output = fresh_variable()
+        if node.operator == "not":
+            child = children[0]
+            add_clause(((output, True), (child, True)))
+            add_clause(((output, False), (child, False)))
+        elif node.operator == "and":
+            for child in children:
+                add_clause(((output, True), (child, False)))
+            add_clause(((output, False),) + tuple(
+                (child, True) for child in children
+            ))
+        elif node.operator == "or":
+            for child in children:
+                add_clause(((output, False), (child, True)))
+            add_clause(((output, True),) + tuple(
+                (child, False) for child in children
+            ))
+        elif node.operator == "implies":
+            left, right = children
+            add_clause(((output, True), (left, True), (right, False)))
+            add_clause(((output, False), (left, False)))
+            add_clause(((output, False), (right, True)))
+        else:  # biconditional
+            left, right = children
+            add_clause(((output, True), (left, True), (right, False)))
+            add_clause(((output, True), (left, False), (right, True)))
+            add_clause(((output, False), (left, False), (right, False)))
+            add_clause(((output, False), (left, True), (right, True)))
+        return output
+
+    for formula in asserted_formulas:
+        root = encode(formula)
+        add_clause(((root, False),))
+
+    variables = tuple(sorted(used_names))
+    return CNFProblem(variables=variables, clauses=tuple(clauses)), original_variables
+
+
+def check_formula_entailment(
+    premises: tuple[object, ...],
+    conclusion: object,
+    *,
+    max_search_nodes: int = 100_000,
+) -> FormulaEntailmentResult:
+    """Check premises |= conclusion by searching premises AND NOT conclusion."""
+    from model_council.engine.mathematical_logic import LogicFormula
+
+    if not isinstance(conclusion, LogicFormula):
+        raise TypeError("conclusion must be a LogicFormula.")
+    if any(not isinstance(item, LogicFormula) for item in premises):
+        raise TypeError("Every premise must be a LogicFormula.")
+    negated_goal = LogicFormula(
+        operator="not", operands=(conclusion,)
+    )
+    problem, original_variables = _encode_formulas_as_cnf(
+        tuple(premises) + (negated_goal,)
+    )
+    search = solve_cnf(problem, max_search_nodes=max_search_nodes)
+    if search.status == "unsat":
+        return FormulaEntailmentResult(
+            status="entailed",
+            search=search,
+            assurance="dpll_unsat_for_negated_conclusion",
+        )
+    if search.status == "unknown":
+        return FormulaEntailmentResult(
+            status="unknown",
+            search=search,
+            assurance="search_limit_reached",
+        )
+    assert search.model is not None
+    countermodel = {
+        name: search.model[name] for name in original_variables
+    }
+    return FormulaEntailmentResult(
+        status="counterexample_found",
+        countermodel=countermodel,
+        search=search,
+        assurance="countermodel_checked_against_encoded_premises",
+    )
