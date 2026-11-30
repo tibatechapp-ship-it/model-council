@@ -39,7 +39,9 @@ class FirstOrderFormula(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    operator: Literal["predicate", "not", "and", "or", "implies", "iff", "forall", "exists"]
+    operator: Literal[
+        "predicate", "not", "and", "or", "implies", "iff", "forall", "exists"
+    ]
     predicate: str | None = Field(default=None, min_length=1, max_length=80)
     terms: tuple[Term, ...] = Field(default=(), max_length=64)
     variable: str | None = Field(default=None, min_length=1, max_length=80)
@@ -50,7 +52,9 @@ class FirstOrderFormula(BaseModel):
         count = len(self.operands)
         if self.operator == "predicate":
             if self.predicate is None or self.variable is not None or count:
-                raise ValueError("A predicate requires a name and no binder or operands.")
+                raise ValueError(
+                    "A predicate requires a name and no binder or operands."
+                )
         else:
             if self.predicate is not None or self.terms:
                 raise ValueError("Only predicate formulas may declare predicate terms.")
@@ -62,7 +66,9 @@ class FirstOrderFormula(BaseModel):
                 raise ValueError(f"{self.operator} requires at least two operands.")
             if self.operator in {"forall", "exists"}:
                 if self.variable is None or count != 1:
-                    raise ValueError("A quantifier requires one bound variable and one body.")
+                    raise ValueError(
+                        "A quantifier requires one bound variable and one body."
+                    )
             elif self.variable is not None:
                 raise ValueError("Only quantifiers may declare a bound variable.")
         stack = [(self, 1)]
@@ -172,7 +178,10 @@ def unify_terms(left: Term, right: Term) -> UnificationResult:
                 )
             substitution[second.symbol] = first
             continue
-        if first.symbol != second.symbol or len(first.arguments) != len(second.arguments):
+        if (
+            first.symbol != second.symbol
+            or len(first.arguments) != len(second.arguments)
+        ):
             return UnificationResult(
                 unified=False, reason="Function symbols or arities do not match."
             )
