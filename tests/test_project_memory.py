@@ -127,7 +127,8 @@ def test_memory_schema_version_is_declared(tmp_path):
 
 def test_semantic_relations_preserve_direction_and_project_isolation(memory):
     theorem = memory.remember(
-        project_id="alpha", content="Every finite subgroup of a field's multiplicative group is cyclic.",
+        project_id="alpha",
+        content="Every finite subgroup of a field's multiplicative group is cyclic.",
         source_ref="theorem.md", source_version="rev-1", trust_level="verified",
         metadata={"kind": "theorem", "domain": "algebra"},
     )
