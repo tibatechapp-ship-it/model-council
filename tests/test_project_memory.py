@@ -105,7 +105,9 @@ def test_arabic_project_memory_is_searchable(memory):
 
 
 def test_recovery_marks_interrupted_tasks_for_review_without_replay(memory):
-    first = memory.start_task(project_id="alpha", objective="Inspect the parser failure.")
+    first = memory.start_task(
+        project_id="alpha", objective="Inspect the parser failure."
+    )
     second = memory.start_task(project_id="beta", objective="Review the API boundary.")
     assert memory.recover_interrupted_tasks(project_id="alpha") == 1
     assert memory.get_task(task_id=first, project_id="alpha")["state"] == "needs_review"
