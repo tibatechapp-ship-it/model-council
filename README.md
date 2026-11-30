@@ -137,7 +137,7 @@ OpenAPI and interactive docs routes are disabled in this minimal authenticated d
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest -q          # 69 tests, fully offline
+python -m pytest -q --cov=model_council --cov-report=term-missing
 ruff check .                 # lint (E, F, I, B, UP)
 ```
 
