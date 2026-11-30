@@ -13,6 +13,7 @@ import hmac
 import os
 import re
 import secrets
+import stat
 from pathlib import Path
 
 _REFERENCE_PREFIX = "review-artifact://"
@@ -103,7 +104,7 @@ class LocalEvidenceRegistry:
         try:
             with os.fdopen(descriptor, "rb") as stream:
                 metadata = os.fstat(stream.fileno())
-                if not os.path.isfile(path) or metadata.st_size > self.max_bytes:
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > self.max_bytes:
                     raise EvidenceRegistryError("evidence artifact is not a permitted regular file")
                 evidence = stream.read(self.max_bytes + 1)
         except OSError as exc:
