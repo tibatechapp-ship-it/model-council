@@ -27,6 +27,14 @@ from model_council.engine.first_order_factoring import (
     factor_first_order_clause,
     verify_first_order_factoring_inference,
 )
+from model_council.engine.first_order_equality import (
+    EqualityResolutionInference,
+    SuperpositionInference,
+    resolve_negative_equalities,
+    superpose_first_order_clauses,
+    verify_equality_resolution,
+    verify_superposition,
+)
 
 
 Clause = tuple[FirstOrderLiteral, ...]
@@ -38,7 +46,12 @@ class FirstOrderResolutionStep(BaseModel):
     step_id: str = Field(pattern=r"^f[0-9]{6}$")
     left_parent: str = Field(min_length=2, max_length=32)
     right_parent: str = Field(min_length=2, max_length=32)
-    inference: ResolutionInference | FactoringInference
+    inference: (
+        ResolutionInference
+        | FactoringInference
+        | EqualityResolutionInference
+        | SuperpositionInference
+    )
 
 
 class FirstOrderResolutionCertificate(BaseModel):
@@ -233,6 +246,46 @@ def build_first_order_resolution_refutation(
                     assurance="certificate_generated_not_yet_verified",
                 )
 
+        for inference in resolve_negative_equalities(right_clause):
+            resolvent = inference.resolvent
+            if not _clause_within_bounds(
+                resolvent,
+                max_term_depth=max_term_depth,
+                max_literals=max_literals_per_clause,
+            ):
+                pruned = True
+                continue
+            key = _clause_key(resolvent)
+            if key in known:
+                continue
+            if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                return FirstOrderResolutionSearchResult(
+                    status="unknown",
+                    generated_steps=len(steps),
+                    assurance="resource_budget_or_term_bound_reached",
+                )
+            step_id = f"f{len(steps):06d}"
+            steps.append(FirstOrderResolutionStep(
+                step_id=step_id,
+                left_parent=right_id,
+                right_parent=right_id,
+                inference=inference,
+            ))
+            known[key] = step_id
+            records.append((resolvent, step_id))
+            if not resolvent:
+                certificate = FirstOrderResolutionCertificate(
+                    input_digest=digest,
+                    steps=tuple(steps),
+                    empty_clause_id=step_id,
+                )
+                return FirstOrderResolutionSearchResult(
+                    status="refutation_found",
+                    certificate=certificate,
+                    generated_steps=len(steps),
+                    assurance="certificate_generated_not_yet_verified",
+                )
+
         for left_index in range(index):
             left_clause, left_id = records[left_index]
             for inference in resolve_first_order_clauses(left_clause, right_clause):
@@ -275,6 +328,51 @@ def build_first_order_resolution_refutation(
                         generated_steps=len(steps),
                         assurance="certificate_generated_not_yet_verified",
                     )
+            for source_clause, source_id, target_clause, target_id in (
+                (left_clause, left_id, right_clause, right_id),
+                (right_clause, right_id, left_clause, left_id),
+            ):
+                for inference in superpose_first_order_clauses(
+                    source_clause, target_clause
+                ):
+                    resolvent = inference.resolvent
+                    if not _clause_within_bounds(
+                        resolvent,
+                        max_term_depth=max_term_depth,
+                        max_literals=max_literals_per_clause,
+                    ):
+                        pruned = True
+                        continue
+                    key = _clause_key(resolvent)
+                    if key in known:
+                        continue
+                    if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                        return FirstOrderResolutionSearchResult(
+                            status="unknown",
+                            generated_steps=len(steps),
+                            assurance="resource_budget_or_term_bound_reached",
+                        )
+                    step_id = f"f{len(steps):06d}"
+                    steps.append(FirstOrderResolutionStep(
+                        step_id=step_id,
+                        left_parent=source_id,
+                        right_parent=target_id,
+                        inference=inference,
+                    ))
+                    known[key] = step_id
+                    records.append((resolvent, step_id))
+                    if not resolvent:
+                        certificate = FirstOrderResolutionCertificate(
+                            input_digest=digest,
+                            steps=tuple(steps),
+                            empty_clause_id=step_id,
+                        )
+                        return FirstOrderResolutionSearchResult(
+                            status="refutation_found",
+                            certificate=certificate,
+                            generated_steps=len(steps),
+                            assurance="certificate_generated_not_yet_verified",
+                        )
         index += 1
 
     if pruned:
@@ -330,6 +428,23 @@ def verify_first_order_resolution_refutation(
                     valid=False,
                     checked_steps=index,
                     reason="Independent checker rejected a factoring inference.",
+                )
+        elif isinstance(step.inference, EqualityResolutionInference):
+            if (
+                step.left_parent != step.right_parent
+                or not verify_equality_resolution(left, step.inference)
+            ):
+                return FirstOrderResolutionVerification(
+                    valid=False,
+                    checked_steps=index,
+                    reason="Independent checker rejected equality resolution.",
+                )
+        elif isinstance(step.inference, SuperpositionInference):
+            if not verify_superposition(left, right, step.inference):
+                return FirstOrderResolutionVerification(
+                    valid=False,
+                    checked_steps=index,
+                    reason="Independent checker rejected superposition.",
                 )
         elif not verify_first_order_resolution_inference(
             left, right, step.inference
