@@ -7,6 +7,8 @@ never estimate them and label the estimate as provider-reported usage.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -19,7 +21,7 @@ class ProviderCompletion(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
     request_id: str | None = None
-    usage_source: str = "unavailable"
+    usage_source: Literal["provider_reported", "unavailable"] = "unavailable"
 
     @property
     def has_reported_usage(self) -> bool:
