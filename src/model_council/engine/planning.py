@@ -28,7 +28,9 @@ def propose_management_plan(
 
     The chair receives task/policy data as untrusted JSON. It has no tools and
     cannot alter policy. Only the designated chair provider is resolved and
-    exactly one bounded completion request is issued. Confidential/restricted
+    exactly one completion request is issued with a provider timeout hint.
+    Custom providers may ignore that hint, so this is not a hard kill switch.
+    Confidential/restricted
     tasks are never disclosed to a provider not explicitly marked offline.
     """
     if not 1.0 <= timeout_seconds <= 60.0:
