@@ -7,9 +7,9 @@ is scientifically correct or that the reviewers are competent.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-import sqlite3
 from typing import Any
 
 from model_council.evaluation.artifact_validation import (
