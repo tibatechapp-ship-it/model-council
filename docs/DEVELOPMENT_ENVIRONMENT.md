@@ -27,14 +27,13 @@ From the repository root:
 
 ~~~bash
 uv python install 3.15
-uv python pin 3.15
-uv lock
-uv sync --extra dev --extra mcp --extra tooling
+uv sync --locked --all-extras
 ~~~
 
-The repository does not yet commit uv.lock. The commands above generate it;
-review and commit that lockfile so subsequent uv sync operations are reproducible.
-Until the lockfile is committed, dependency resolution remains version-range based.
+The committed uv.lock pins the complete dependency graph, including the dev,
+MCP, and tooling extras. Use --locked so the environment fails closed if the
+project metadata and lockfile drift apart. Update the lock deliberately with
+uv lock, review the diff, and commit it with the pyproject change.
 
 ## Quality and security checks
 
@@ -60,7 +59,7 @@ clients. New integrations use MCPServer and Client, not the v1 FastMCP import.
 Install the optional integration:
 
 ~~~bash
-uv sync --extra mcp --extra tooling
+uv sync --locked --extra mcp --extra tooling
 ~~~
 
 Run the local stdio server:
