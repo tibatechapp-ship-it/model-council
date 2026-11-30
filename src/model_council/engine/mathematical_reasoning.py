@@ -274,3 +274,90 @@ def build_reasoning_plan(
             "Record unresolved obligations and abstain when evidence is insufficient.",
         ),
     )
+
+
+class ProofObligation(BaseModel):
+    """One explicit claim that must be discharged to complete a proof."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    obligation_id: str = Field(min_length=1, max_length=120)
+    claim: str = Field(min_length=1, max_length=4000)
+    depends_on: tuple[str, ...] = ()
+    status: Literal["open", "discharged", "rejected"] = "open"
+    evidence_ref: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_evidence(self) -> ProofObligation:
+        if self.status == "discharged" and not self.evidence_ref:
+            raise ValueError("Discharged obligations require an evidence reference.")
+        if self.status != "discharged" and self.evidence_ref is not None:
+            raise ValueError("Only discharged obligations may carry evidence.")
+        if self.obligation_id in self.depends_on:
+            raise ValueError("An obligation cannot depend on itself.")
+        if len(set(self.depends_on)) != len(self.depends_on):
+            raise ValueError("Duplicate obligation dependencies are not allowed.")
+        return self
+
+
+class ProofObligationGraph(BaseModel):
+    """Validated directed acyclic graph of proof obligations."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    obligations: tuple[ProofObligation, ...] = ()
+    topological_order: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_graph(self) -> ProofObligationGraph:
+        by_id = {item.obligation_id: item for item in self.obligations}
+        if len(by_id) != len(self.obligations):
+            raise ValueError("Obligation identifiers must be unique.")
+        for item in self.obligations:
+            missing = set(item.depends_on) - by_id.keys()
+            if missing:
+                raise ValueError(
+                    f"Unknown dependencies for {item.obligation_id}: {sorted(missing)}"
+                )
+            if item.status == "discharged":
+                unresolved = [
+                    dependency
+                    for dependency in item.depends_on
+                    if by_id[dependency].status != "discharged"
+                ]
+                if unresolved:
+                    raise ValueError(
+                        "A discharged obligation cannot depend on unresolved "
+                        f"obligations: {sorted(unresolved)}"
+                    )
+
+        indegree = {key: 0 for key in by_id}
+        dependents = {key: [] for key in by_id}
+        for item in self.obligations:
+            indegree[item.obligation_id] = len(item.depends_on)
+            for dependency in item.depends_on:
+                dependents[dependency].append(item.obligation_id)
+
+        ready = sorted(key for key, degree in indegree.items() if degree == 0)
+        order: list[str] = []
+        while ready:
+            current = ready.pop(0)
+            order.append(current)
+            for dependent in sorted(dependents[current]):
+                indegree[dependent] -= 1
+                if indegree[dependent] == 0:
+                    ready.append(dependent)
+                    ready.sort()
+        if len(order) != len(by_id):
+            raise ValueError("Proof obligation dependencies must be acyclic.")
+        if self.topological_order and self.topological_order != tuple(order):
+            raise ValueError("topological_order does not match the validated graph.")
+        object.__setattr__(self, "topological_order", tuple(order))
+        return self
+
+
+def build_proof_obligation_graph(
+    obligations: tuple[ProofObligation, ...],
+) -> ProofObligationGraph:
+    """Validate proof dependencies and derive a deterministic execution order."""
+    return ProofObligationGraph(obligations=obligations)
