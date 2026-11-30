@@ -25,7 +25,7 @@ to silently change production behavior.
 
 ## Bounded autonomous research loop
 
-`AutonomousResearchEngine` connects a proposal generator to an explicitly injected approved experiment runner. It passes prior evidence into each next proposal, enforces a session identity, bounds iterations to 1–20, records runner failures, rejects mismatched or duplicate run evidence, and computes a Pareto frontier only from candidates that pass the full experiment assessment. The engine never executes model-generated code itself. The runner must enforce its own isolated sandbox and permission policy. Sessions always require human review; no automatic playbook approval or deployment occurs.
+`AutonomousResearchEngine` connects a proposal generator to an explicitly injected approved experiment runner. It passes prior evidence into each next proposal, enforces a session identity, bounds iterations to 1–20, records runner failures, rejects mismatched or duplicate run evidence, and computes a Pareto frontier only from candidates that pass the full experiment assessment. When configured with the existing project-memory store, the engine persists the session, each assessed experiment checkpoint, and the final review-required result. Interrupted tasks are not automatically replayed. The engine never executes model-generated code itself. The runner must enforce its own isolated sandbox and permission policy. Sessions always require human review; no automatic playbook approval or deployment occurs.
 
 ## Multi-objective discovery
 
