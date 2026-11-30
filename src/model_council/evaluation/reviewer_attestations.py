@@ -259,6 +259,7 @@ def verify_task_review_attestations(
 
     verified: list[dict[str, str]] = []
     reviewers: set[str] = set()
+    nonce_store = used_nonces if used_nonces is not None else set()
     for attestation in attestations:
         payload = verify_review_attestation(
             attestation,
@@ -266,7 +267,7 @@ def verify_task_review_attestations(
             pack_id=pack_id,
             pack_version=pack_version,
             task=task,
-            used_nonces=used_nonces,
+            used_nonces=nonce_store,
         )
         reviewer_id = payload["reviewer_id"]
         if reviewer_id in reviewers:
