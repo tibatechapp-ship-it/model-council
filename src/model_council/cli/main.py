@@ -24,6 +24,14 @@ from model_council.cli.render import render_providers, render_summary
 from model_council.domain.models import CouncilStatus
 from model_council.engine import Council, DeliberationConfig
 from model_council.engine.results import DeliberationResult
+from model_council.engine.intelligence import (
+    TaskComplexity,
+    TaskDomain,
+    TaskRisk,
+    TaskSpec,
+)
+from model_council.engine.project_memory import ProjectMemoryStore
+from model_council.engine.specialist_runtime import SpecialistRuntime
 
 _DEMO_QUESTION = (
     "Should a small engineering team adopt a weekly model-council review "
@@ -96,6 +104,23 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--json", action="store_true")
     demo.add_argument("--export", default=None)
 
+    agent = sub.add_parser(
+        "agent", help="run provider-backed specialist agents with project memory"
+    )
+    agent.add_argument("--project-id", required=True)
+    agent.add_argument("--domain", choices=[item.value for item in TaskDomain], required=True)
+    agent.add_argument("--objective", required=True)
+    agent.add_argument(
+        "--providers", required=True,
+        help="JSON object mapping every routed role to provider:model",
+    )
+    agent.add_argument("--memory-db", default="~/.model-council/project-memory.sqlite3")
+    agent.add_argument("--complexity", choices=[item.value for item in TaskComplexity], default="advanced")
+    agent.add_argument("--risk", choices=[item.value for item in TaskRisk], default="medium")
+    agent.add_argument("--requires-execution", action="store_true")
+    agent.add_argument("--requires-external-evidence", action="store_true")
+    agent.add_argument("--json", action="store_true")
+
     serve = sub.add_parser("serve", help="run the REST API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -119,6 +144,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "serve":
         return _serve(args)
+
+    if args.command == "agent":
+        return _run_agent_command(args)
 
     if args.command == "demo":
         args.question = _DEMO_QUESTION
@@ -144,6 +172,40 @@ def main(argv: list[str] | None = None) -> int:
 # --------------------------------------------------------------------------
 # internals
 # --------------------------------------------------------------------------
+def _run_agent_command(args: argparse.Namespace) -> int:
+    try:
+        assignments = json.loads(args.providers)
+        if not isinstance(assignments, dict) or not all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in assignments.items()
+        ):
+            raise ValueError("--providers must be a JSON object of string assignments.")
+        task = TaskSpec(
+            objective=args.objective,
+            domain=TaskDomain(args.domain),
+            complexity=TaskComplexity(args.complexity),
+            risk=TaskRisk(args.risk),
+            requires_execution=args.requires_execution,
+            requires_external_evidence=args.requires_external_evidence,
+        )
+        database = args.memory_db.replace("~", str(__import__("pathlib").Path.home()), 1)
+        memory = ProjectMemoryStore(database)
+        runtime = SpecialistRuntime(memory=memory)
+        result = runtime.run(
+            project_id=args.project_id, task=task, provider_specs=assignments
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    return {
+        "completed": 0,
+        "partial": 3,
+        "failed": 4,
+        "needs_review": 5,
+    }[result.status]
+
+
 def _run_council(
     args: argparse.Namespace,
 ) -> tuple[DeliberationResult | None, str | None]:
