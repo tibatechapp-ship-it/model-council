@@ -18,7 +18,9 @@ The pipeline performs:
 8. duplicate-literal, duplicate-clause, and tautological-clause handling.
 
 The result includes a SHA-256 digest of the exact input AST, standardized
-variable names, generated Skolem symbols, and an explicit status. If either
+variable names, generated Skolem symbols, and an explicit dependency record
+showing which in-scope universal variables parameterize each Skolem function.
+It also includes an explicit status. If either
 the clause or literal budget is exceeded, the result contains no partial CNF.
 
 ## Semantics and limitations
