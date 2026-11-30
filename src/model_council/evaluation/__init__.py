@@ -6,6 +6,15 @@ from model_council.evaluation.evidence_registry import (
     EvidenceRegistryError,
     LocalEvidenceRegistry,
 )
+from model_council.evaluation.reviewer_attestations import (
+    AttestationError,
+    ReviewerKey,
+    ReviewerTrustStore,
+    build_review_payload,
+    public_key_fingerprint,
+    sign_review_attestation,
+    verify_review_attestation,
+)
 from model_council.evaluation.paired import (
     EvaluationError,
     evaluate_jsonl,
@@ -13,11 +22,18 @@ from model_council.evaluation.paired import (
 )
 
 __all__ = [
+    "AttestationError",
     "EvaluationError",
     "EvidenceIntegrityError",
     "EvidenceNotFoundError",
     "EvidenceRegistryError",
     "LocalEvidenceRegistry",
+    "ReviewerKey",
+    "ReviewerTrustStore",
+    "build_review_payload",
+    "public_key_fingerprint",
+    "sign_review_attestation",
+    "verify_review_attestation",
     "evaluate_jsonl",
     "evaluate_records",
 ]
