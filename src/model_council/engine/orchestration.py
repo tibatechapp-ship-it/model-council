@@ -52,7 +52,6 @@ class ManagementPlan(StrictModel):
         "independent_positions", "evidence_review", "red_team",
         "methodology_review", "revision", "decision_gate"
     ]] = Field(min_length=1, max_length=6)
-    permitted_tools: list[Literal["none"]] = Field(default_factory=list, max_length=1)
     max_wall_time_seconds: int = Field(ge=1, le=900)
     max_provider_calls: int = Field(ge=1, le=50)
     max_total_tokens: int = Field(ge=1, le=100000)
@@ -77,7 +76,6 @@ class PlanPolicy(StrictModel):
     max_wall_time_seconds: int = Field(default=180, ge=1, le=900)
     max_provider_calls: int = Field(default=20, ge=1, le=50)
     max_total_tokens: int = Field(default=20000, ge=1, le=100000)
-    allow_external_tools: bool = False
     cost_accounting_enforced: bool = False
 
     @model_validator(mode="after")
@@ -133,8 +131,6 @@ def validate_management_plan(
         errors.append("Plan exceeds the provider-call ceiling.")
     if plan.max_total_tokens > policy.max_total_tokens:
         errors.append("Plan exceeds the token ceiling.")
-    if plan.permitted_tools and not policy.allow_external_tools:
-        errors.append("External tools are disabled by policy.")
     if plan.max_cost_usd is not None and not policy.cost_accounting_enforced:
         errors.append("USD ceiling rejected: enforceable billing accounting is unavailable.")
 
