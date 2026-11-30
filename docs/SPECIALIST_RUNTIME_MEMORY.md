@@ -22,7 +22,9 @@ a proof checker.
 - content hash deduplication;
 - dependency keys and invalidation;
 - bounded lexical retrieval;
-- schema versioning and safe rejection of newer unknown schemas;\n- task records and ordered checkpoints;\n- explicit interrupted-task recovery that marks abandoned work `needs_review` and never replays provider calls.
+- schema versioning and safe rejection of newer unknown schemas;
+- task records and ordered checkpoints;
+- explicit interrupted-task recovery that marks abandoned work `needs_review` and never replays provider calls.
 
 Only `user_confirmed` and `verified` memories enter trusted retrieval by
 default. Model-generated specialist outputs are stored in the task trace, not
