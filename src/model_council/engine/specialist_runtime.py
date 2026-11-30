@@ -321,6 +321,8 @@ class SpecialistRuntime:
             # Parse before persisting a task so malformed specs fail closed.
             parse_member_spec(provider_specs[role])
 
+        if len(math_requests) > 8:
+            raise ValueError("At most 8 explicit symbolic math requests are allowed.")
         if math_requests and task.domain.value not in {
             "mathematics", "formal_reasoning", "scientific_computing"
         }:
