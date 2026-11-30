@@ -38,7 +38,7 @@ result = council.deliberate("Should we deploy this change?")
 print(result.governance["status"])
 ```
 
-Replace placeholders with models configured in your environment. The five governance roles are mandatory when governance is enabled. Reusing the same provider/model identity for multiple roles produces an independence warning and prevents a provisional pass. Different model names are not proof of statistical or training independence; the report only detects identical configured identities.
+Replace placeholders with models configured in your environment. The five governance roles are mandatory when governance is enabled. Reusing the same provider family for multiple roles produces an independence warning and prevents a provisional pass, even when model IDs differ. This is deliberately conservative: provider diversity still does not prove statistical or training independence.
 
 ## Deterministic decision gate
 
