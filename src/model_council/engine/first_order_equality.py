@@ -324,7 +324,7 @@ def _independent_replace(
     if not position:
         return replacement
     index = position[0]
-    if term.kind != "function" or index >= len(term.arguments):
+    if term.kind != "function" or index < 0 or index >= len(term.arguments):
         return None
     children = list(term.arguments)
     child = _independent_replace(children[index], position[1:], replacement)
@@ -392,7 +392,7 @@ def verify_superposition(
         argument = literal.arguments[inference.target_argument_index]
         selected = argument
         for index in inference.position:
-            if index >= len(selected.arguments):
+            if index < 0 or index >= len(selected.arguments):
                 return False
             selected = selected.arguments[index]
         if not _independent_unifies(((lhs, selected),), inference.substitution):
