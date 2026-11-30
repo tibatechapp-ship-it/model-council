@@ -56,6 +56,7 @@ def test_network_provider_extracts_native_usage(
     assert result.text == "answer"
     assert (result.input_tokens, result.output_tokens, result.request_id, result.finish_reason) == expected
     assert result.has_reported_usage is True
+    assert result.usage_status == "complete"
     assert provider.complete(REQUEST) == "answer"
 
 
@@ -74,6 +75,7 @@ def test_missing_usage_stays_unavailable(monkeypatch):
     assert result.output_tokens is None
     assert result.usage_source == "unavailable"
     assert result.has_reported_usage is False
+    assert result.usage_status == "unavailable"
 
 
 def test_partial_usage_is_preserved_but_not_marked_complete(monkeypatch):
@@ -90,6 +92,7 @@ def test_partial_usage_is_preserved_but_not_marked_complete(monkeypatch):
     assert result.input_tokens == 5
     assert result.output_tokens is None
     assert result.has_reported_usage is False
+    assert result.usage_status == "partial"
 
 
 def test_header_request_id_is_used_when_body_has_none(monkeypatch):
@@ -137,8 +140,9 @@ def test_ollama_provider_extracts_native_usage(monkeypatch):
     result = ollama_provider.OllamaProvider().complete_with_metadata(REQUEST)
     assert result.text == "local answer"
     assert (result.input_tokens, result.output_tokens) == (18, 7)
-    assert result.request_id == "2026-11-30T12:00:00Z"
+    assert result.request_id is None
     assert result.has_reported_usage is True
+    assert result.usage_status == "complete"
 
 
 def test_http_helper_preserves_request_id_header(monkeypatch):
