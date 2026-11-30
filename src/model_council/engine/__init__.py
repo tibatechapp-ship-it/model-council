@@ -46,6 +46,8 @@ from model_council.engine.specialist_runtime import (
     SpecialistResult,
     SpecialistRunResult,
     SpecialistRuntime,
+    SymbolicMathRequest,
+    ToolObservation,
 )
 from model_council.engine.results import (
     CritiqueTurn,
@@ -96,4 +98,6 @@ __all__ = [
     "SpecialistResult",
     "SpecialistRunResult",
     "SpecialistRuntime",
+    "SymbolicMathRequest",
+    "ToolObservation",
 ]
