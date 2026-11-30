@@ -197,3 +197,28 @@ def test_symbolic_request_contract_rejects_invalid_operation_shape():
         assert "exactly 2" in str(exc)
     else:
         raise AssertionError("Invalid identity request was accepted.")
+
+
+def test_runtime_bounds_symbolic_tool_request_batch(tmp_path):
+    runtime = SpecialistRuntime(
+        memory=ProjectMemoryStore(tmp_path / "runtime.sqlite3"),
+        registry=FakeRegistry(),
+    )
+    task = TaskSpec(
+        objective="Simplify a collection of expressions.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    request = SymbolicMathRequest(
+        operation="simplify", expressions=("x + 1",), symbols=("x",)
+    )
+    try:
+        runtime.run(
+            project_id="math-project",
+            task=task,
+            provider_specs=_math_assignments(),
+            math_requests=(request,) * 9,
+        )
+    except ValueError as exc:
+        assert "At most 8" in str(exc)
+    else:
+        raise AssertionError("Oversized math request batch was accepted.")
