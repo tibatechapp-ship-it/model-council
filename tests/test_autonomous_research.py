@@ -191,13 +191,9 @@ def test_research_loop_persists_checkpoints_and_requires_review(tmp_path):
         objective="Explore and preserve evidence.",
     )
 
-    with memory._connect() as db:
-        row = db.execute(
-            "SELECT task_id, state FROM task_runs WHERE project_id=?",
-            ("project-a",),
-        ).fetchone()
-    assert row["state"] == "needs_review"
-    stored = memory.get_task(task_id=row["task_id"], project_id="project-a")
+    assert result.task_id
+    stored = memory.get_task(task_id=result.task_id, project_id="project-a")
+    assert stored["state"] == "needs_review"
     assert stored["result"]["session_id"] == "session-1"
     assert {item["stage"] for item in stored["checkpoints"]} == {
         "experiment",
