@@ -1,7 +1,11 @@
 """Ollama provider for local models."""
+
 from __future__ import annotations
+
 import os
+
 import httpx
+
 from model_council.providers.base import CompletionRequest, ModelProvider
 from model_council.providers.errors import ProviderRequestError, ProviderResponseError
 from model_council.providers.telemetry import completion_with_usage
