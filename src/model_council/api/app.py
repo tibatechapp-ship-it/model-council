@@ -101,6 +101,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
             config = DeliberationConfig(
                 rounds=payload.rounds,
                 timeout=payload.timeout,
+                max_duration_seconds=payload.max_duration_seconds,
                 temperature=payload.temperature,
                 max_tokens=payload.max_tokens,
             )
