@@ -79,13 +79,21 @@ def run(task, pack, *, label: str, run_id: str) -> dict:
     }
 
 
-def score_records(task_id: str) -> list[dict]:
+def score_records(
+    task_id: str,
+    *,
+    pair_id: str | None = None,
+    run_ids: tuple[str, str] = ("run-A-0001", "run-B-0002"),
+) -> list[dict]:
     result = []
-    for alias, score in (("A", 4), ("B", 3)):
+    resolved_pair_id = pair_id or "pair-" + task_id
+    for alias, score, run_id in (("A", 4, run_ids[0]), ("B", 3, run_ids[1])):
         result.append(
             {
                 "task_id": task_id,
                 "blind_system": alias,
+                "pair_id": resolved_pair_id,
+                "run_id": run_id,
                 "domain": "mathematics",
                 "adjudicated": True,
                 "scores": {
@@ -259,7 +267,10 @@ def test_late_campaign_failure_does_not_consume_any_pair_nonce(tmp_path):
 
     with pytest.raises(ArtifactValidationError, match="run-bound protocol evidence rejected"):
         evaluate_admitted_benchmark(
-            score_records(first_task["task_id"]) + score_records(second_task["task_id"]),
+            score_records(first_task["task_id"]) + score_records(
+                second_task["task_id"],
+                run_ids=("run-A-0003", "run-B-0004"),
+            ),
             [first_pair, second_pair],
             evidence_registry=registry,
             trust_store=trust,
@@ -271,3 +282,32 @@ def test_late_campaign_failure_does_not_consume_any_pair_nonce(tmp_path):
 
     assert replay.contains("oracle-review-nonce-00000001") is False
     assert replay.contains("oracle-review-nonce-00000002") is False
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("pair_id", "pair-unrelated-0001", "pair_id does not match"),
+        ("run_id", "run-unrelated-0001", "run_id does not match"),
+    ],
+)
+def test_score_records_must_bind_to_the_admitted_run_pair(
+    tmp_path, field, value, message
+):
+    registry, trust, replay, pair, task = setup_case(tmp_path)
+    records = score_records(task["task_id"])
+    records[0][field] = value
+
+    with pytest.raises(BenchmarkAdmissionError, match=message):
+        evaluate_admitted_benchmark(
+            records,
+            [pair],
+            evidence_registry=registry,
+            trust_store=trust,
+            replay_store=replay,
+            minimum_pairs=1,
+            minimum_pairs_per_domain=1,
+            required_domains={"mathematics"},
+        )
+
+    assert replay.contains("oracle-review-nonce-00000001") is False

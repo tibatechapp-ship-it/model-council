@@ -92,6 +92,38 @@ def evaluate_admitted_benchmark(
             details.append("unscored admissions: " + ", ".join(extra[:10]))
         raise BenchmarkAdmissionError("; ".join(details))
 
+    # Bind each adjudicated A/B score record to the exact admitted execution.
+    # Task-level coverage alone is insufficient: it could pair valid run
+    # evidence with unrelated score records for the same task.
+    candidate_by_task = {task_id: (pair_id, candidate) for task_id, pair_id, candidate in candidates}
+    for index, record in enumerate(materialized_records, start=1):
+        if not isinstance(record, Mapping):
+            raise BenchmarkAdmissionError(f"scoring record {index} must be an object")
+        task_id = record.get("task_id")
+        alias = record.get("blind_system")
+        pair_id = record.get("pair_id")
+        run_id = record.get("run_id")
+        if not all(isinstance(value, str) and value.strip() for value in (task_id, alias, pair_id, run_id)):
+            raise BenchmarkAdmissionError(
+                f"scoring record {index} must include non-empty task_id, blind_system, pair_id, and run_id"
+            )
+        admitted_pair_id, candidate = candidate_by_task.get(task_id.strip(), (None, None))
+        if candidate is None:
+            raise BenchmarkAdmissionError(f"scoring record {index} has no admitted run pair")
+        if pair_id != admitted_pair_id:
+            raise BenchmarkAdmissionError(
+                f"scoring record {index} pair_id does not match admitted run pair"
+            )
+        runs_by_label = {
+            candidate["left"].get("system", {}).get("blind_label"): candidate["left"],
+            candidate["right"].get("system", {}).get("blind_label"): candidate["right"],
+        }
+        expected_run = runs_by_label.get(alias)
+        if expected_run is None or expected_run.get("run_id") != run_id:
+            raise BenchmarkAdmissionError(
+                f"scoring record {index} run_id does not match its blinded execution"
+            )
+
     admission_decisions: list[dict[str, Any]] = []
     campaign_nonces: set[str] = set()
     for task_id, pair_id, candidate in candidates:
