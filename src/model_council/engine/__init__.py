@@ -5,13 +5,13 @@ from model_council.engine.config import DeliberationConfig
 from model_council.engine.council import Council, CouncilMember
 from model_council.engine.orchestration import (
     CandidateMember,
-    PlanRejectedError,
-    build_council_from_plan,
     ManagementPlan,
     PlanPolicy,
+    PlanRejectedError,
     PlanValidation,
     RoleAssignment,
     TaskProfile,
+    build_council_from_plan,
     validate_management_plan,
 )
 from model_council.engine.results import (
