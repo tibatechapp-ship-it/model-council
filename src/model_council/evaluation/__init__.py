@@ -1,6 +1,7 @@
 """Independent, blinded evaluation utilities for MODEL-COUNCIL."""
 
 from model_council.evaluation.admitted_pair import (
+    BudgetVerificationError,
     EvaluationAdmissionError,
     validate_admitted_run_pair,
 )
@@ -36,6 +37,7 @@ from model_council.evaluation.reviewer_attestations import (
 __all__ = [
     "AttestationError",
     "BenchmarkAdmissionError",
+    "BudgetVerificationError",
     "EvaluationError",
     "EvaluationAdmissionError",
     "EvidenceIntegrityError",
