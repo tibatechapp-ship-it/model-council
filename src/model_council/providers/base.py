@@ -29,7 +29,7 @@ class TaskKind(str, Enum):
     CRITIQUE = "CRITIQUE"
     REVISE = "REVISE"
     VOTE = "VOTE"
-    GOVERNANCE = "GOVERNANCE"
+    GOVERNANCE = "GOVERNANCE"\n    INTELLIGENCE = "INTELLIGENCE"
 
 
 class CompletionRequest(BaseModel):
