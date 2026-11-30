@@ -2,13 +2,13 @@
 
 import pytest
 
-from model_council.engine.mathematical_logic import evaluate_formula
 from model_council.engine.dpll_search import (
     CNFProblem,
     LogicClause,
     LogicLiteral,
     solve_cnf,
 )
+from model_council.engine.mathematical_logic import evaluate_formula
 
 
 def lit(name: str, negated: bool = False) -> LogicLiteral:
