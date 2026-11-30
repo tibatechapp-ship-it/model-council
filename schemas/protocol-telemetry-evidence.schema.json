@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tibatechapp-ship-it.github.io/model-council/schemas/protocol-telemetry-evidence.schema.json",
+  "title": "MODEL-COUNCIL protocol telemetry evidence envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["payload", "payload_sha256"],
+  "properties": {
+    "payload_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "kind", "council_id", "created_at", "status", "duration_ms", "members", "events"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "kind": {"const": "protocol-telemetry-evidence"},
+        "council_id": {"type": "string", "minLength": 1},
+        "created_at": {"type": "string", "format": "date-time"},
+        "status": {"enum": ["pending", "running", "completed", "partial", "failed"]},
+        "duration_ms": {"type": "integer", "minimum": 0},
+        "members": {"type": "array", "items": {"type": "string"}},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sequence", "phase", "round_number", "actor", "pseudonym", "content", "content_sha256", "meta"],
+            "properties": {
+              "sequence": {"type": "integer", "minimum": 1},
+              "phase": {"enum": ["position", "critique", "revise", "vote"]},
+              "round_number": {"type": "integer", "minimum": 0},
+              "actor": {"type": "string"},
+              "pseudonym": {"type": ["string", "null"]},
+              "content": {"type": "string"},
+              "content_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+              "meta": {"type": "object", "additionalProperties": {"type": "string"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,6 @@
 """Independent, blinded evaluation utilities for MODEL-COUNCIL."""
 
 from model_council.evaluation.admitted_pair import (
-    BudgetVerificationError,
     EvaluationAdmissionError,
     validate_admitted_run_pair,
 )
@@ -21,6 +20,12 @@ from model_council.evaluation.paired import (
     evaluate_jsonl,
     evaluate_records,
 )
+from model_council.evaluation.protocol_evidence import (
+    ProtocolEvidenceError,
+    build_protocol_evidence,
+    serialize_protocol_evidence,
+    verify_protocol_evidence,
+)
 from model_council.evaluation.reviewer_attestations import (
     AttestationError,
     ReviewerKey,
@@ -33,11 +38,16 @@ from model_council.evaluation.reviewer_attestations import (
     verify_review_attestation,
     verify_task_review_attestations,
 )
+from model_council.evaluation.run_evidence_binding import (
+    ProtocolRunBindingError,
+    attach_protocol_evidence_to_run,
+    create_run_bound_protocol_evidence,
+    verify_run_bound_protocol_evidence,
+)
 
 __all__ = [
     "AttestationError",
     "BenchmarkAdmissionError",
-    "BudgetVerificationError",
     "EvaluationError",
     "EvaluationAdmissionError",
     "EvidenceIntegrityError",
@@ -45,10 +55,18 @@ __all__ = [
     "EvidenceRegistryError",
     "LocalEvidenceRegistry",
     "OracleGateDecision",
+    "ProtocolEvidenceError",
+    "ProtocolRunBindingError",
     "ReviewerKey",
     "ReviewerTrustStore",
     "SQLiteReplayStore",
     "SQLiteReviewerTrustStore",
+    "attach_protocol_evidence_to_run",
+    "create_run_bound_protocol_evidence",
+    "verify_run_bound_protocol_evidence",
+    "build_protocol_evidence",
+    "serialize_protocol_evidence",
+    "verify_protocol_evidence",
     "build_review_payload",
     "public_key_fingerprint",
     "sign_review_attestation",
