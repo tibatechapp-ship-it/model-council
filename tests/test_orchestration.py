@@ -7,6 +7,8 @@ from model_council.engine.orchestration import (
     ManagementPlan,
     PlanPolicy,
     TaskProfile,
+    PlanRejectedError,
+    build_council_from_plan,
     validate_management_plan,
 )
 
@@ -206,3 +208,58 @@ def test_policy_cost_ceiling_is_enforced(profile, policy, plan):
     result = validate_management_plan(profile, expensive, bounded)
     assert not result.accepted
     assert any("USD cost ceiling" in item for item in result.errors)
+
+
+
+def test_invalid_plan_is_rejected_before_registry_resolution(profile, policy, plan):
+    class CountingRegistry:
+        resolutions = 0
+
+        def get(self, *args, **kwargs):
+            self.resolutions += 1
+            raise AssertionError("provider resolution must not happen")
+
+    bad = _replace_plan(plan, assignments=[
+        {"role": "chair", "member_id": "not-allowlisted"},
+        {"role": "red_team", "member_id": "m2"},
+    ])
+    registry = CountingRegistry()
+    with pytest.raises(PlanRejectedError):
+        build_council_from_plan(profile, bad, policy, registry=registry)
+    assert registry.resolutions == 0
+
+
+def test_valid_plan_resolves_only_selected_allowlisted_providers(profile, plan):
+    from model_council.providers import ProviderRegistry
+
+    class CountingRegistry(ProviderRegistry):
+        def __init__(self):
+            self.resolved = []
+
+        def get(self, name, **kwargs):
+            self.resolved.append((name, kwargs.get("model")))
+            return super().get(name, **kwargs)
+
+    policy = PlanPolicy(
+        allowed_members=[
+            CandidateMember(
+                member_id="m1", provider_family="echo", model_id="optimist"
+            ),
+            CandidateMember(
+                member_id="m2", provider_family="echo", model_id="skeptic"
+            ),
+            CandidateMember(
+                member_id="unused", provider_family="echo", model_id="pragmatist"
+            ),
+        ],
+        allowed_roles=["chair", "red_team"],
+        max_wall_time_seconds=120,
+        max_provider_calls=10,
+        max_total_tokens=8000,
+    )
+    registry = CountingRegistry()
+    council = build_council_from_plan(
+        profile, plan, policy, registry=registry
+    )
+    assert [member.name for member in council.members] == ["m1", "m2"]
+    assert registry.resolved == [("echo", "optimist"), ("echo", "skeptic")]
