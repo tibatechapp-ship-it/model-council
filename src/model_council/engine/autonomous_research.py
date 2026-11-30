@@ -157,7 +157,6 @@ class AutonomousResearchEngine:
                                 "task_link+search" if current else "search"
                             ),
                         }
-                    graph_relations: dict[str, list[dict[str, Any]]] = {}
                     for anchor_id in tuple(merged):
                         neighbors = self.memory.related_memories(
                             project_id=project_id, memory_id=anchor_id,
@@ -171,9 +170,6 @@ class AutonomousResearchEngine:
                                 "direction": neighbor["direction"],
                                 "relation_metadata": neighbor["relation_metadata"],
                             }
-                            graph_relations.setdefault(neighbor_id, []).append(
-                                relation
-                            )
                             current = merged.get(neighbor_id)
                             if current is None:
                                 merged[neighbor_id] = {
