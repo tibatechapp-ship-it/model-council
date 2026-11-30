@@ -12,6 +12,7 @@ from model_council.engine.creative_research import (
     SandboxProfile,
     approve_playbook,
     assess_experiment,
+    rank_experiment_portfolio,
 )
 
 
@@ -196,3 +197,87 @@ def test_playbook_must_reference_the_assessed_run():
             source_run_ids=("other-run",),
             assessment=assessment,
         )
+
+
+def test_portfolio_ranking_preserves_pareto_tradeoffs():
+    fast = evidence(
+        run_id="fast",
+        metrics=(
+            MetricComparison(
+                name="latency_ms",
+                baseline=100,
+                candidate=50,
+                direction=MetricDirection.MINIMIZE,
+            ),
+            MetricComparison(
+                name="accuracy",
+                baseline=0.8,
+                candidate=0.85,
+                direction=MetricDirection.MAXIMIZE,
+            ),
+        ),
+    )
+    accurate = evidence(
+        run_id="accurate",
+        metrics=(
+            MetricComparison(
+                name="latency_ms",
+                baseline=100,
+                candidate=80,
+                direction=MetricDirection.MINIMIZE,
+            ),
+            MetricComparison(
+                name="accuracy",
+                baseline=0.8,
+                candidate=0.95,
+                direction=MetricDirection.MAXIMIZE,
+            ),
+        ),
+    )
+    dominated = evidence(
+        run_id="dominated",
+        metrics=(
+            MetricComparison(
+                name="latency_ms",
+                baseline=100,
+                candidate=90,
+                direction=MetricDirection.MINIMIZE,
+            ),
+            MetricComparison(
+                name="accuracy",
+                baseline=0.8,
+                candidate=0.82,
+                direction=MetricDirection.MAXIMIZE,
+            ),
+        ),
+    )
+    result = rank_experiment_portfolio((fast, accurate, dominated))
+    assert set(result.frontier_run_ids) == {"fast", "accurate"}
+    assert result.dominated_run_ids == ("dominated",)
+    assert result.excluded_run_ids == ()
+
+
+def test_portfolio_excludes_unverified_candidates():
+    valid = evidence(run_id="valid")
+    unverified = evidence(
+        run_id="unverified",
+        independent_verification_passed=False,
+        verifier_revision=None,
+    )
+    result = rank_experiment_portfolio((valid, unverified))
+    assert result.frontier_run_ids == ("valid",)
+    assert result.excluded_run_ids == ("unverified",)
+
+
+def test_portfolio_requires_same_benchmark_suite():
+    first = evidence(run_id="first")
+    second = evidence(run_id="second", benchmark_suite="different-suite")
+    with pytest.raises(ValueError, match="same benchmark suite"):
+        rank_experiment_portfolio((first, second))
+
+
+def test_portfolio_rejects_duplicate_run_ids():
+    first = evidence(run_id="duplicate")
+    second = evidence(run_id="duplicate")
+    with pytest.raises(ValueError, match="unique"):
+        rank_experiment_portfolio((first, second))
