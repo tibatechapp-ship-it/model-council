@@ -136,12 +136,22 @@ Install the runtime and MCP extras without the optional desktop tooling group:
 
 ~~~bash
 pkg update && pkg upgrade
-pkg install python python-pip git
+pkg install python git
 python --version
-python -m pip install -e ".[mcp]"
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install --only-binary=:all: -e ".[mcp]"
 python scripts/check_development_environment.py --require-mcp
 python scripts/check_termux_environment.py
 ~~~
+
+The Termux commands use an isolated virtual environment and binary-only
+third-party installs by default, avoiding surprise native compilation on the
+phone. If pip cannot find a compatible binary wheel (especially for
+pydantic-core), stop there and retain the error; do not remove the binary-only
+guard or launch an unbounded source build. That result means this Termux
+interpreter/platform combination is not yet certified for the MCP runtime.
 
 The Termux diagnostic checks the active Android interpreter, required package
 versions, pip consistency, and launches the MCP server as a real STDIO child
