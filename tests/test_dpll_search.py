@@ -159,11 +159,11 @@ def test_tseitin_encoding_handles_biconditional_and_nested_negation():
 
 def test_formula_entailment_propagates_search_budget_as_unknown():
     from model_council.engine.dpll_search import check_formula_entailment
-    from model_council.engine.mathematical_logic import atom, conjunction
+    from model_council.engine.mathematical_logic import atom, iff
 
     p, q = atom("P"), atom("Q")
     result = check_formula_entailment(
-        (), conjunction(p, q), max_search_nodes=1
+        (), iff(p, q), max_search_nodes=1
     )
     assert result.status == "unknown"
     assert result.assurance == "search_limit_reached"
