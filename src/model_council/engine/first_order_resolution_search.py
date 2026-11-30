@@ -1,0 +1,418 @@
+"""Bounded first-order resolution search with replayable proof certificates.
+
+The search is a proof finder, not a truth oracle. Only a certificate accepted by
+the independent replay verifier may produce an entailed_verified result.
+Exhaustion without a refutation is not reported as satisfiability.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Literal as TypingLiteral
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
+    FirstOrderLiteral,
+    ResolutionInference,
+    Term,
+    resolve_first_order_clauses,
+)
+from model_council.engine.first_order_resolution_verifier import (
+    verify_first_order_resolution_inference,
+)
+
+
+Clause = tuple[FirstOrderLiteral, ...]
+
+
+class FirstOrderResolutionStep(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    step_id: str = Field(pattern=r"^f[0-9]{6}$")
+    left_parent: str = Field(min_length=2, max_length=32)
+    right_parent: str = Field(min_length=2, max_length=32)
+    inference: ResolutionInference
+
+
+class FirstOrderResolutionCertificate(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    input_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    steps: tuple[FirstOrderResolutionStep, ...] = Field(max_length=50_000)
+    empty_clause_id: str = Field(min_length=2, max_length=32)
+
+
+class FirstOrderResolutionVerification(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    valid: bool
+    checked_steps: int = Field(ge=0)
+    reason: str
+
+
+class FirstOrderResolutionSearchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: TypingLiteral["refutation_found", "no_refutation_found", "unknown"]
+    certificate: FirstOrderResolutionCertificate | None = None
+    generated_steps: int = Field(ge=0)
+    assurance: TypingLiteral[
+        "certificate_generated_not_yet_verified",
+        "search_exhausted_without_refutation_not_a_model",
+        "resource_budget_or_term_bound_reached",
+    ]
+
+
+class FirstOrderEntailmentResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: TypingLiteral[
+        "entailed_verified",
+        "no_refutation_found",
+        "unknown",
+        "certificate_rejected",
+        "clausification_budget_exceeded",
+    ]
+    certificate: FirstOrderResolutionCertificate | None = None
+    verification: FirstOrderResolutionVerification | None = None
+    search_steps: int = Field(ge=0)
+    assurance: str
+    input_formula_digest: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$"
+    )
+    clauses: tuple[Clause, ...] | None = None
+    standardized_variables: tuple[str, ...] = ()
+    skolem_symbols: tuple[str, ...] = ()
+    skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+
+def _term_key(term: Term) -> tuple:
+    return (term.kind, term.symbol, tuple(_term_key(item) for item in term.arguments))
+
+
+def _literal_key(literal: FirstOrderLiteral) -> tuple:
+    return (
+        literal.predicate,
+        literal.negated,
+        tuple(_term_key(item) for item in literal.arguments),
+    )
+
+
+def _clause_key(clause: Clause) -> tuple:
+    return tuple(sorted(_literal_key(item) for item in clause))
+
+
+def _clauses_digest(clauses: tuple[Clause, ...]) -> str:
+    payload = [
+        [literal.model_dump(mode="json") for literal in clause]
+        for clause in clauses
+    ]
+    encoded = json.dumps(
+        payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _term_depth(term: Term) -> int:
+    if not term.arguments:
+        return 0
+    return 1 + max(_term_depth(item) for item in term.arguments)
+
+
+def _clause_within_bounds(
+    clause: Clause, *, max_term_depth: int, max_literals: int
+) -> bool:
+    return len(clause) <= max_literals and all(
+        _term_depth(term) <= max_term_depth
+        for literal in clause
+        for term in literal.arguments
+    )
+
+
+def build_first_order_resolution_refutation(
+    clauses: tuple[Clause, ...],
+    *,
+    max_resolution_steps: int = 10_000,
+    max_clauses: int = 5_000,
+    max_term_depth: int = 12,
+    max_literals_per_clause: int = 64,
+) -> FirstOrderResolutionSearchResult:
+    """Search for a first-order resolution refutation under explicit hard bounds."""
+    if not 1 <= max_resolution_steps <= 50_000:
+        raise ValueError("max_resolution_steps must be between 1 and 50,000.")
+    if not 1 <= max_clauses <= 20_000:
+        raise ValueError("max_clauses must be between 1 and 20,000.")
+    if not 0 <= max_term_depth <= 64:
+        raise ValueError("max_term_depth must be between 0 and 64.")
+    if not 1 <= max_literals_per_clause <= 256:
+        raise ValueError("max_literals_per_clause must be between 1 and 256.")
+
+    digest = _clauses_digest(clauses)
+    if len(clauses) > max_clauses or any(
+        not _clause_within_bounds(
+            clause,
+            max_term_depth=max_term_depth,
+            max_literals=max_literals_per_clause,
+        )
+        for clause in clauses
+    ):
+        return FirstOrderResolutionSearchResult(
+            status="unknown",
+            generated_steps=0,
+            assurance="resource_budget_or_term_bound_reached",
+        )
+    known: dict[tuple, str] = {}
+    records: list[tuple[Clause, str]] = []
+    for index, clause in enumerate(clauses):
+        key = _clause_key(clause)
+        if key in known:
+            continue
+        clause_id = f"p{index:06d}"
+        known[key] = clause_id
+        records.append((clause, clause_id))
+        if not clause:
+            certificate = FirstOrderResolutionCertificate(
+                input_digest=digest, steps=(), empty_clause_id=clause_id
+            )
+            return FirstOrderResolutionSearchResult(
+                status="refutation_found",
+                certificate=certificate,
+                generated_steps=0,
+                assurance="certificate_generated_not_yet_verified",
+            )
+
+    steps: list[FirstOrderResolutionStep] = []
+    index = 0
+    pruned = False
+    while index < len(records):
+        right_clause, right_id = records[index]
+        for left_index in range(index):
+            left_clause, left_id = records[left_index]
+            for inference in resolve_first_order_clauses(left_clause, right_clause):
+                resolvent = inference.resolvent
+                if not _clause_within_bounds(
+                    resolvent,
+                    max_term_depth=max_term_depth,
+                    max_literals=max_literals_per_clause,
+                ):
+                    pruned = True
+                    continue
+                key = _clause_key(resolvent)
+                if key in known:
+                    continue
+                if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                    return FirstOrderResolutionSearchResult(
+                        status="unknown",
+                        generated_steps=len(steps),
+                        assurance="resource_budget_or_term_bound_reached",
+                    )
+                step_id = f"f{len(steps):06d}"
+                step = FirstOrderResolutionStep(
+                    step_id=step_id,
+                    left_parent=left_id,
+                    right_parent=right_id,
+                    inference=inference,
+                )
+                steps.append(step)
+                known[key] = step_id
+                records.append((resolvent, step_id))
+                if not resolvent:
+                    certificate = FirstOrderResolutionCertificate(
+                        input_digest=digest,
+                        steps=tuple(steps),
+                        empty_clause_id=step_id,
+                    )
+                    return FirstOrderResolutionSearchResult(
+                        status="refutation_found",
+                        certificate=certificate,
+                        generated_steps=len(steps),
+                        assurance="certificate_generated_not_yet_verified",
+                    )
+        index += 1
+
+    if pruned:
+        return FirstOrderResolutionSearchResult(
+            status="unknown",
+            generated_steps=len(steps),
+            assurance="resource_budget_or_term_bound_reached",
+        )
+    return FirstOrderResolutionSearchResult(
+        status="no_refutation_found",
+        generated_steps=len(steps),
+        assurance="search_exhausted_without_refutation_not_a_model",
+    )
+
+
+def verify_first_order_resolution_refutation(
+    clauses: tuple[Clause, ...],
+    certificate: FirstOrderResolutionCertificate,
+) -> FirstOrderResolutionVerification:
+    """Replay every recorded step using the independent single-step checker."""
+    if certificate.input_digest != _clauses_digest(clauses):
+        return FirstOrderResolutionVerification(
+            valid=False,
+            checked_steps=0,
+            reason="Input clause digest does not match the certificate.",
+        )
+
+    known: dict[str, Clause] = {
+        f"p{index:06d}": clause for index, clause in enumerate(clauses)
+    }
+    seen: set[str] = set()
+    for index, step in enumerate(certificate.steps):
+        if step.step_id in known or step.step_id in seen:
+            return FirstOrderResolutionVerification(
+                valid=False,
+                checked_steps=index,
+                reason="Duplicate proof step identifier.",
+            )
+        left = known.get(step.left_parent)
+        right = known.get(step.right_parent)
+        if left is None or right is None:
+            return FirstOrderResolutionVerification(
+                valid=False,
+                checked_steps=index,
+                reason="A parent is missing or appears after its child.",
+            )
+        if not verify_first_order_resolution_inference(
+            left, right, step.inference
+        ):
+            return FirstOrderResolutionVerification(
+                valid=False,
+                checked_steps=index,
+                reason="Independent checker rejected a resolution inference.",
+            )
+        known[step.step_id] = step.inference.resolvent
+        seen.add(step.step_id)
+
+    final_clause = known.get(certificate.empty_clause_id)
+    if final_clause is None:
+        return FirstOrderResolutionVerification(
+            valid=False,
+            checked_steps=len(certificate.steps),
+            reason="The declared empty-clause step does not exist.",
+        )
+    if final_clause:
+        return FirstOrderResolutionVerification(
+            valid=False,
+            checked_steps=len(certificate.steps),
+            reason="The declared final clause is not empty.",
+        )
+    if (
+        certificate.steps
+        and certificate.steps[-1].step_id != certificate.empty_clause_id
+    ):
+        return FirstOrderResolutionVerification(
+            valid=False,
+            checked_steps=len(certificate.steps),
+            reason="The empty clause must be the final proof step.",
+        )
+    return FirstOrderResolutionVerification(
+        valid=True,
+        checked_steps=len(certificate.steps),
+        reason="All steps replayed successfully and the empty clause was derived.",
+    )
+
+
+def prove_first_order_entailment(
+    premises: tuple[FirstOrderFormula, ...],
+    conclusion: FirstOrderFormula,
+    *,
+    max_resolution_steps: int = 10_000,
+    max_clauses: int = 5_000,
+    max_term_depth: int = 12,
+    max_literals_per_clause: int = 64,
+    max_cnf_clauses: int = 10_000,
+    max_cnf_literals: int = 100_000,
+) -> FirstOrderEntailmentResult:
+    """Attempt entailment by refuting premises together with negated conclusion.
+
+    Only an independently verified empty-clause certificate yields
+    entailed_verified. Failure to find a refutation is not treated as a
+    countermodel or proof of non-entailment.
+    """
+    from model_council.engine.first_order_clausification import (
+        clausify_first_order_formula,
+    )
+
+    if not isinstance(conclusion, FirstOrderFormula):
+        raise TypeError("conclusion must be a FirstOrderFormula.")
+    if any(not isinstance(item, FirstOrderFormula) for item in premises):
+        raise TypeError("Every premise must be a FirstOrderFormula.")
+
+    negated_conclusion = FirstOrderFormula(
+        operator="not", operands=(conclusion,)
+    )
+    components = tuple(premises) + (negated_conclusion,)
+    target = (
+        components[0]
+        if len(components) == 1
+        else FirstOrderFormula(operator="and", operands=components)
+    )
+    cnf = clausify_first_order_formula(
+        target,
+        max_clauses=max_cnf_clauses,
+        max_literals=max_cnf_literals,
+    )
+    if cnf.status != "complete":
+        return FirstOrderEntailmentResult(
+            status="clausification_budget_exceeded",
+            search_steps=0,
+            assurance=cnf.reason,
+            input_formula_digest=cnf.input_digest,
+            standardized_variables=cnf.standardized_variables,
+            skolem_symbols=cnf.skolem_symbols,
+            skolem_dependencies=cnf.skolem_dependencies,
+        )
+
+    provenance = {
+        "input_formula_digest": cnf.input_digest,
+        "clauses": cnf.clauses,
+        "standardized_variables": cnf.standardized_variables,
+        "skolem_symbols": cnf.skolem_symbols,
+        "skolem_dependencies": cnf.skolem_dependencies,
+    }
+    search = build_first_order_resolution_refutation(
+        cnf.clauses,
+        max_resolution_steps=max_resolution_steps,
+        max_clauses=max_clauses,
+        max_term_depth=max_term_depth,
+        max_literals_per_clause=max_literals_per_clause,
+    )
+    if search.status == "no_refutation_found":
+        return FirstOrderEntailmentResult(
+            status="no_refutation_found",
+            search_steps=search.generated_steps,
+            assurance=search.assurance,
+            **provenance,
+        )
+    if search.status == "unknown" or search.certificate is None:
+        return FirstOrderEntailmentResult(
+            status="unknown",
+            search_steps=search.generated_steps,
+            assurance=search.assurance,
+            **provenance,
+        )
+
+    verification = verify_first_order_resolution_refutation(
+        cnf.clauses, search.certificate
+    )
+    if not verification.valid:
+        return FirstOrderEntailmentResult(
+            status="certificate_rejected",
+            certificate=search.certificate,
+            verification=verification,
+            search_steps=search.generated_steps,
+            assurance="Independent proof replay rejected the generated certificate.",
+            **provenance,
+        )
+    return FirstOrderEntailmentResult(
+        status="entailed_verified",
+        certificate=search.certificate,
+        verification=verification,
+        search_steps=search.generated_steps,
+        assurance="A first-order resolution refutation was independently replayed.",
+        **provenance,
+    )
