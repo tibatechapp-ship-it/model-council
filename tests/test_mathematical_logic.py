@@ -9,8 +9,8 @@ from model_council.engine.mathematical_logic import (
     disjunction,
     evaluate_formula,
     iff,
-    LogicFormula,
     implies,
+    LogicFormula,
     negate,
     truth_table,
 )
@@ -54,9 +54,7 @@ def test_invalid_argument_returns_a_concrete_countermodel():
     p, q = atom("P"), atom("Q")
     result = check_entailment((implies(p, q),), p)
     assert not result.valid
-    assert result.countermodel == {"P": False, "Q": False} or (
-        result.countermodel == {"P": True, "Q": True}
-    )
+    assert result.countermodel == {"P": False, "Q": False}
     assert result.checked_valuations <= 4
 
 
