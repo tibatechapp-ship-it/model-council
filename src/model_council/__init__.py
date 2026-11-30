@@ -19,6 +19,8 @@ With real providers (keys via environment variables)::
 
 from model_council.engine import (
     CandidateMember,
+    PlanRejectedError,
+    build_council_from_plan,
     Council,
     CouncilMember,
     DeliberationConfig,
@@ -39,6 +41,8 @@ __version__ = "20.0.0"
 
 __all__ = [
     "CandidateMember",
+    "PlanRejectedError",
+    "build_council_from_plan",
     "ManagementPlan",
     "PlanPolicy",
     "PlanValidation",
