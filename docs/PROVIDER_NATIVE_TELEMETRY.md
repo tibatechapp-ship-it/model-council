@@ -11,17 +11,19 @@ Built-in network adapters now expose `complete_with_metadata()` while retaining
 | OpenRouter | `usage.prompt_tokens` | `usage.completion_tokens` | response `id`, then HTTP request-ID header |
 | Anthropic Messages | `usage.input_tokens` | `usage.output_tokens` | response `id`, then HTTP request-ID header |
 | Google Gemini | `usageMetadata.promptTokenCount` | `usageMetadata.candidatesTokenCount` | response `responseId`, then HTTP request-ID header |
-| Ollama | `prompt_eval_count` | `eval_count` | `created_at` (not a dedicated request ID) |
+| Ollama | `prompt_eval_count` | `eval_count` | not exposed by this adapter |
 
-Missing usage stays `None`; partial usage is preserved but is not considered
-complete. Invalid token counts fail closed. No tokenizer estimate or zero
-substitution is performed.
+Missing usage stays `None`. The normalized status is `complete` when both
+counts exist, `partial` when exactly one exists, and `unavailable` when neither
+exists. Partial values are preserved but are not considered complete. Invalid
+token counts fail closed. No tokenizer estimate or zero substitution is performed.
 
 ## Important limitations
 
 - Tests use controlled HTTP response fixtures; they are not live provider calls.
 - Request IDs are retained from known response-body fields or selected HTTP
-  headers. Ollama's `created_at` is a timestamp, not a globally unique request ID.
+  headers. The Ollama `created_at` timestamp is deliberately not mislabeled as
+  a request ID.
 - Provider token counts are usage reports, not proof of billing amounts.
 - Pricing, retry-attempt accounting, end-to-end timing, budget enforcement,
   cancellation, full evidence persistence, and sandboxing are not implemented
