@@ -19,6 +19,7 @@ from model_council.evaluation.reviewer_attestations import (
     public_key_fingerprint,
     sign_review_attestation,
     verify_review_attestation,
+    verify_task_review_attestations,
 )
 
 __all__ = [
@@ -34,6 +35,7 @@ __all__ = [
     "public_key_fingerprint",
     "sign_review_attestation",
     "verify_review_attestation",
+    "verify_task_review_attestations",
     "evaluate_jsonl",
     "evaluate_records",
 ]
