@@ -12,7 +12,10 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from model_council.engine.intelligence import (
-    ExpertRole, IntelligencePlan, TaskSpec, route_task,
+    ExpertRole,
+    IntelligencePlan,
+    TaskSpec,
+    route_task,
 )
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.providers import ProviderRegistry, parse_member_spec
@@ -212,7 +215,9 @@ class SpecialistRuntime:
         role_names = {role.value for role in plan.experts}
         missing = role_names - set(provider_specs)
         if missing:
-            raise ValueError(f"Missing provider assignments for roles: {sorted(missing)}")
+            raise ValueError(
+                f"Missing provider assignments for roles: {sorted(missing)}"
+            )
         for role in role_names:
             if not provider_specs[role].strip():
                 raise ValueError(f"Empty provider assignment for role: {role}")
@@ -237,7 +242,9 @@ class SpecialistRuntime:
 
         reviewer = ExpertRole.INDEPENDENT_REVIEWER
         producers = tuple(role for role in plan.experts if role != reviewer)
-        pool = ThreadPoolExecutor(max_workers=min(self.max_workers, len(producers) or 1))
+        pool = ThreadPoolExecutor(
+            max_workers=min(self.max_workers, len(producers) or 1)
+        )
         futures = {
             pool.submit(
                 self._invoke, role, provider_specs[role.value], task, memories
