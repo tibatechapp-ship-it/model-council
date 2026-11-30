@@ -1,0 +1,94 @@
+# Development environment and MCP tools
+
+This policy uses maintained Python releases, current development tools, and
+the official MCP SDK. It distinguishes the newest stable interpreter from
+prerelease builds and keeps MCP optional for API-only installations.
+
+## Python baseline
+
+Checked against the official Python release page on 2026-11-30:
+
+- Python 3.15.2 is the latest stable patch release.
+- Python 3.15 is in bug-fix support.
+- Python 3.10 reached end of life on 2026-10-01.
+- Python 3.11 is the minimum supported version because the official MCP Python
+  SDK requires Python 3.11 or newer.
+
+CI tests Python 3.11, 3.12, 3.13, 3.14, and 3.15. The 3.15 entry resolves to
+the latest available patch. Prerelease interpreters are not production baselines.
+
+## Developer setup
+
+Install uv from its official distribution channel and verify the artifact
+according to upstream instructions. Do not pipe an unverified remote installer
+directly into a privileged shell.
+
+From the repository root:
+
+~~~bash
+uv python install 3.15
+uv python pin 3.15
+uv venv
+uv pip install -e ".[dev,mcp]"
+~~~
+
+No uv.lock is committed yet. Until a lockfile is generated and reviewed,
+dependency resolution is version-range based, not fully reproducible. Generate
+and commit a reviewed lockfile before calling the environment hermetic.
+
+## Quality and security checks
+
+~~~bash
+python -m compileall -q src scripts
+python -m pytest -q
+ruff check .
+ruff format --check .
+pip-audit
+~~~
+
+CI runs tests across the maintained Python matrix, Ruff lint/format checks,
+and a dependency audit. Audit findings must be triaged rather than silently
+suppressed.
+
+## MCP SDK and protocol
+
+The integration uses the official Python SDK v2 line (mcp >=2.3,<3), which
+implements the 2026-07-28 MCP specification and supports earlier protocol
+clients. New integrations use MCPServer and Client, not the v1 FastMCP import.
+
+Install the optional integration:
+
+~~~bash
+uv pip install -e ".[mcp]"
+~~~
+
+Run the local stdio server:
+
+~~~bash
+uv run --extra mcp python -m model_council.mcp_server
+~~~
+
+The server exposes two read-only tools:
+
+- validate_task_pack: validate a task-pack JSON document supplied in the call.
+- validate_run_pair: validate two blinded run records and optional task-pack linkage.
+
+The server accepts JSON payloads, not filesystem paths. It does not read
+arbitrary files, invoke shell commands, access credentials, make network
+requests, execute model outputs, or run benchmark tasks. This is a narrow
+first integration, not an unrestricted MCP bridge or an external MCP Hub
+connection.
+
+Use MCP Inspector only against a local development instance and inspect tool
+schemas before connecting it to a host. Remote HTTP deployment, OAuth, tenant
+isolation, rate limiting, and server-side authorization are not implemented.
+
+## Security boundaries and remaining gates
+
+- JSON Schema validation does not encrypt sealed packs or enforce storage access.
+  Private and sealed prompts, answers, and graders stay outside this public repo.
+- The validator checks recorded budgets and policy equality; it does not enforce
+  CPU, memory, network, filesystem, or wall-clock isolation.
+- Different system fingerprints do not prove system independence.
+- A valid artifact is not a benchmark pass or a superiority claim.
+- The human coordinator retains control of unblinding and final decisions.
