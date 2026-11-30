@@ -37,7 +37,9 @@ class ProjectMemoryStore:
         # Refuse a path swapped to a symlink during initialization before
         # changing permissions or allowing subsequent reads and writes.
         if database_path.is_symlink():
-            raise ValueError("Project-memory database became a symlink during initialization.")
+            raise ValueError(
+                "Project-memory database became a symlink during initialization."
+            )
         if os.name == "posix":
             os.chmod(database_path, 0o600)
 
