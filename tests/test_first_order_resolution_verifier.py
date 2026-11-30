@@ -1,5 +1,4 @@
 """Adversarial tests for the independent first-order inference checker."""
-from dataclasses import replace
 
 from model_council.engine.first_order_logic import (
     FirstOrderLiteral,
@@ -35,19 +34,19 @@ def test_accepts_valid_single_step_resolution_record():
 
 def test_rejects_wrong_left_parent_index():
     left, right, inference = example()
-    forged = replace(inference, left_index=1)
+    forged = inference.model_copy(update={"left_index": 1})
     assert not verify_first_order_resolution_inference(left, right, forged)
 
 
 def test_rejects_forged_resolvent():
     left, right, inference = example()
-    forged = replace(inference, resolvent=())
+    forged = inference.model_copy(update={"resolvent": ()})
     assert not verify_first_order_resolution_inference(left, right, forged)
 
 
 def test_rejects_forged_predicate_label():
     left, right, inference = example()
-    forged = replace(inference, predicate="Knows")
+    forged = inference.model_copy(update={"predicate": "Knows"})
     assert not verify_first_order_resolution_inference(left, right, forged)
 
 
@@ -67,5 +66,5 @@ def test_checker_handles_standardization_name_collisions():
 
 def test_rejects_a_forged_substitution_that_does_not_unify_the_pivot():
     left, right, inference = example()
-    forged = replace(inference, substitution={})
+    forged = inference.model_copy(update={"substitution": {}})
     assert not verify_first_order_resolution_inference(left, right, forged)
