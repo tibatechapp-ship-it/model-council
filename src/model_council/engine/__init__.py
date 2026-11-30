@@ -1,4 +1,4 @@
-"""MODEL-COUNCIL deliberation engine."""
+"""MODEL-COUNCIL deliberation and agent-intelligence engine."""
 
 from model_council.engine.agents import AgentManager, GovernanceReport
 from model_council.engine.config import DeliberationConfig
@@ -16,6 +16,18 @@ from model_council.engine.execution_controller import (
 from model_council.engine.execution_store import (
     ExecutionStoreError,
     SQLiteExecutionStore,
+)
+from model_council.engine.intelligence import (
+    ExpertRole,
+    IntelligencePlan,
+    TaskComplexity,
+    TaskDomain,
+    TaskRisk,
+    TaskSpec,
+    ToolCapability,
+    VerificationAssessment,
+    VerificationStatus,
+    route_task,
 )
 from model_council.engine.orchestration import (
     CandidateMember,
@@ -64,4 +76,14 @@ __all__ = [
     "DeliberationResult",
     "MemberError",
     "MemberTurn",
+    "ExpertRole",
+    "IntelligencePlan",
+    "TaskComplexity",
+    "TaskDomain",
+    "TaskRisk",
+    "TaskSpec",
+    "ToolCapability",
+    "VerificationAssessment",
+    "VerificationStatus",
+    "route_task",
 ]
