@@ -6,8 +6,8 @@ have exactly one successfully admitted A/B execution pair.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
 import sqlite3
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from model_council.evaluation.admitted_pair import validate_admitted_run_pair
@@ -36,9 +36,10 @@ def evaluate_admitted_benchmark(
 ) -> dict[str, Any]:
     """Score blinded records only after admitting every corresponding run pair.
 
-    Each run-pair mapping must contain left, right, task_pack, and attestations.
-    Input shape, score records, and exact task coverage are preflighted before
-    any one-time reviewer nonce is consumed.
+    Each run-pair mapping must contain both run records, their respective
+    run-bound protocol sidecars, the task pack, and reviewer attestations.
+    Nonces are collected in memory and persisted once, atomically, only after
+    every scored task has passed admission.
     """
     materialized_records = list(records)
     report = evaluate_records(

@@ -101,6 +101,8 @@ def test_admitted_pair_requires_valid_oracle_and_consumes_replay_nonce(tmp_path)
             evidence_registry=registry,
             trust_store=trust,
             replay_store=replay,
+            left_protocol_evidence=left_evidence,
+            right_protocol_evidence=right_evidence,
         )
     assert error.value.decision.reason_code == "review_attestation_invalid"
 
