@@ -31,6 +31,11 @@ verification = verify_protocol_evidence(document)
 assert verification["valid"]
 ```
 
+The evaluation-run schema v2 and fail-closed handling for unavailable token,
+cost, and retry measurements are defined separately in the prerequisite
+measurement-contract change. This transcript sidecar does not replace that run
+record or its budget-verification gate.
+
 ## Boundaries
 
 This is an integrity-checked transcript sidecar, not a run record accepted by
