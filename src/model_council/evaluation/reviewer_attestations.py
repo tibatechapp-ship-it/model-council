@@ -7,10 +7,12 @@ import binascii
 import hashlib
 import json
 import re
+import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from pathlib import Path
 
 try:
     from cryptography.exceptions import InvalidSignature
@@ -280,3 +282,157 @@ def verify_task_review_attestations(
     if len(reviewers) < required_count:
         raise AttestationError("insufficient distinct reviewer attestations")
     return verified
+
+
+
+class _PrivateSQLiteStore:
+    """Small private SQLite base for reviewer trust and replay state."""
+
+    def __init__(self, database: str | Path) -> None:
+        self.database = Path(database).expanduser()
+        self.database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.database.parent.is_symlink():
+            raise AttestationError("SQLite state directory must not be a symlink")
+        try:
+            self.database.parent.chmod(0o700)
+        except OSError as exc:
+            raise AttestationError("cannot restrict SQLite state directory permissions") from exc
+        if self.database.is_symlink():
+            raise AttestationError("SQLite database must not be a symlink")
+        with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode=DELETE")
+            connection.execute("PRAGMA synchronous=FULL")
+        try:
+            self.database.chmod(0o600)
+        except OSError as exc:
+            raise AttestationError("cannot restrict SQLite database permissions") from exc
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database, timeout=10, isolation_level=None)
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=10000")
+        return connection
+
+
+class SQLiteReviewerTrustStore(_PrivateSQLiteStore):
+    """Persistent operator-managed Ed25519 public-key allow-list and revocation ledger."""
+
+    def __init__(self, database: str | Path) -> None:
+        super().__init__(database)
+        with self._connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS reviewer_keys (
+                    key_id TEXT PRIMARY KEY,
+                    reviewer_id TEXT NOT NULL,
+                    public_key BLOB NOT NULL CHECK(length(public_key) = 32),
+                    created_at TEXT NOT NULL,
+                    revoked_at TEXT
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS key_audit (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    key_id TEXT NOT NULL,
+                    event TEXT NOT NULL CHECK(event IN ('registered', 'revoked')),
+                    occurred_at TEXT NOT NULL
+                )
+                """
+            )
+
+    def register(self, key_id: str, reviewer_id: str, public_key: Ed25519PublicKey) -> None:
+        if not _KEY_ID.fullmatch(key_id):
+            raise AttestationError("invalid reviewer key ID")
+        reviewer_id = _required_text(reviewer_id, "reviewer_id")
+        from cryptography.hazmat.primitives import serialization
+
+        raw = public_key.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        now = datetime.now().astimezone().isoformat()
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    "INSERT INTO reviewer_keys(key_id, reviewer_id, public_key, created_at) VALUES (?, ?, ?, ?)",
+                    (key_id, reviewer_id, raw, now),
+                )
+                connection.execute(
+                    "INSERT INTO key_audit(key_id, event, occurred_at) VALUES (?, 'registered', ?)",
+                    (key_id, now),
+                )
+                connection.commit()
+        except sqlite3.IntegrityError as exc:
+            raise AttestationError("reviewer key ID already exists; use a new ID for key rotation") from exc
+        self.database.chmod(0o600)
+
+    def revoke(self, key_id: str) -> None:
+        now = datetime.now().astimezone().isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE reviewer_keys SET revoked_at = ? WHERE key_id = ? AND revoked_at IS NULL",
+                (now, key_id),
+            )
+            if cursor.rowcount != 1:
+                connection.rollback()
+                raise AttestationError("reviewer key is unknown or already revoked")
+            connection.execute(
+                "INSERT INTO key_audit(key_id, event, occurred_at) VALUES (?, 'revoked', ?)",
+                (key_id, now),
+            )
+            connection.commit()
+
+    def resolve(self, key_id: str) -> ReviewerKey:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT reviewer_id, public_key, revoked_at FROM reviewer_keys WHERE key_id = ?",
+                (key_id,),
+            ).fetchone()
+        if row is None:
+            raise AttestationError("reviewer key is not trusted")
+        reviewer_id, raw_key, revoked_at = row
+        if revoked_at is not None:
+            raise AttestationError("reviewer key has been revoked")
+        return ReviewerKey(key_id, reviewer_id, Ed25519PublicKey.from_public_bytes(raw_key))
+
+
+class SQLiteReplayStore(_PrivateSQLiteStore):
+    """Persistent atomic nonce-consumption ledger for attestation replay protection."""
+
+    def __init__(self, database: str | Path) -> None:
+        super().__init__(database)
+        with self._connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS consumed_nonces (
+                    nonce TEXT PRIMARY KEY,
+                    consumed_at TEXT NOT NULL
+                )
+                """
+            )
+
+    def consume_many(self, nonces: Sequence[str]) -> None:
+        if not nonces or len(nonces) != len(set(nonces)):
+            raise AttestationError("nonce batch must be non-empty and unique")
+        now = datetime.now().astimezone().isoformat()
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.executemany(
+                    "INSERT INTO consumed_nonces(nonce, consumed_at) VALUES (?, ?)",
+                    [(nonce, now) for nonce in nonces],
+                )
+                connection.commit()
+        except sqlite3.IntegrityError as exc:
+            raise AttestationError("attestation nonce has already been used") from exc
+
+    def contains(self, nonce: str) -> bool:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT 1 FROM consumed_nonces WHERE nonce = ?", (nonce,)
+            ).fetchone()
+        return row is not None
