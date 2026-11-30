@@ -105,7 +105,9 @@ class AgentManager:
                 provider_name, model=model, timeout=timeout
             )
             self.providers[role] = provider
-            identity = f"{provider_name}:{provider.configured_model}"
+            # Provider families are not independent merely because model IDs differ.
+            # Use the provider namespace as a conservative correlation boundary.
+            identity = provider_name.casefold()
             identities.setdefault(identity, []).append(role)
         self.independence_warnings = [
             f"Shared reviewer identity {identity} used by {', '.join(roles)}."
@@ -208,8 +210,8 @@ class AgentManager:
             finding.severity == "critical"
             for item in assessments for finding in item.findings
         ) or any(item.status == "blocked" for item in assessments)
-        high = any(
-            finding.severity == "high"
+        elevated = any(
+            finding.severity in {"high", "medium"}
             for item in assessments for finding in item.findings
         )
         gaps = any(item.evidence_gaps for item in assessments)
@@ -217,7 +219,7 @@ class AgentManager:
         duplicate_reviewers = bool(self.independence_warnings)
         if critical:
             status = "blocked"
-        elif high or gaps or incomplete or duplicate_reviewers or any(
+        elif elevated or gaps or incomplete or duplicate_reviewers or any(
             item.status == "needs_review" for item in assessments
         ):
             status = "review_required"
