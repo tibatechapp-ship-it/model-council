@@ -162,3 +162,37 @@ def test_playbook_requires_explicit_auditable_human_approval():
     assert approved.human_approved
     assert approved.approved_by == "reviewer-42"
     assert not candidate.human_approved
+
+
+def test_non_finite_metric_values_are_rejected():
+    with pytest.raises(ValueError):
+        MetricComparison(
+            name="unstable",
+            baseline=float("nan"),
+            candidate=1.0,
+            direction=MetricDirection.MAXIMIZE,
+        )
+
+
+def test_duplicate_metric_names_are_rejected():
+    metric = MetricComparison(
+        name="accuracy",
+        baseline=0.8,
+        candidate=0.9,
+        direction=MetricDirection.MAXIMIZE,
+    )
+    with pytest.raises(ValueError, match="unique"):
+        evidence(metrics=(metric, metric))
+
+
+def test_playbook_must_reference_the_assessed_run():
+    assessment = assess_experiment(evidence())
+    with pytest.raises(ValueError, match="assessed evidence run"):
+        PlaybookVersion(
+            playbook_id="math-default",
+            version=1,
+            task_profile="proofs",
+            strategy="Use a new search ordering.",
+            source_run_ids=("other-run",),
+            assessment=assessment,
+        )
