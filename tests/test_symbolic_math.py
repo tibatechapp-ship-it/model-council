@@ -78,3 +78,13 @@ def test_non_identity_is_reported_as_not_proven(math_adapter):
 def test_symbol_names_cannot_shadow_functions(math_adapter):
     with pytest.raises(SymbolicMathError, match="reserved symbol"):
         math_adapter.simplify("sin + 1", symbols=("sin",))
+
+
+def test_exact_constants_and_finite_numeric_inputs(math_adapter):
+    assert math_adapter.simplify("sin(pi / 2)").output == "1"
+    with pytest.raises(SymbolicMathError, match="finite"):
+        math_adapter.simplify("1e309")
+    with pytest.raises(SymbolicMathError, match="finite"):
+        math_adapter.evaluate(
+            "x + 1", symbols=("x",), substitutions={"x": float("inf")}
+        )
