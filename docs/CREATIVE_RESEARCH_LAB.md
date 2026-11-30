@@ -23,6 +23,10 @@ to silently change production behavior.
 6. **Evolve playbooks** — create a new immutable `PlaybookVersion` linked to
    source run IDs; record explicit reviewer identity when approved.
 
+## Multi-objective discovery
+
+`rank_experiment_portfolio` compares candidates on a shared proposal and benchmark suite, then returns a Pareto frontier. It does not collapse latency, accuracy, cost, or other competing objectives into an arbitrary single score. Unreproducible, independently unverified, or failure-marked candidates are excluded. This is a deterministic frontier calculation, not a statistical significance test.
+
 ## Safety boundary
 
 - Secret access and host execution are prohibited at proposal validation.
