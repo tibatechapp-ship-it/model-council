@@ -157,6 +157,43 @@ class AutonomousResearchEngine:
                                 "task_link+search" if current else "search"
                             ),
                         }
+                    graph_relations: dict[str, list[dict[str, Any]]] = {}
+                    for anchor_id in tuple(merged):
+                        neighbors = self.memory.related_memories(
+                            project_id=project_id, memory_id=anchor_id,
+                            trusted_only=True, limit=4,
+                        )
+                        for neighbor in neighbors:
+                            neighbor_id = neighbor["memory_id"]
+                            relation = {
+                                "anchor_memory_id": anchor_id,
+                                "relation_type": neighbor["relation_type"],
+                                "direction": neighbor["direction"],
+                                "relation_metadata": neighbor["relation_metadata"],
+                            }
+                            graph_relations.setdefault(neighbor_id, []).append(
+                                relation
+                            )
+                            current = merged.get(neighbor_id)
+                            if current is None:
+                                merged[neighbor_id] = {
+                                    **neighbor,
+                                    "retrieval_origin": "graph",
+                                    "graph_relations": [],
+                                }
+                            else:
+                                current["retrieval_origin"] = (
+                                    current.get("retrieval_origin", "task_link")
+                                    + "+graph"
+                                )
+                                current.setdefault("graph_relations", [])
+                            merged[neighbor_id]["graph_relations"].append(
+                                relation
+                            )
+                            self.memory.attach_memory_to_task(
+                                project_id=project_id, task_id=task_id,
+                                memory_id=neighbor_id, relation_type="context",
+                            )
                     memory_context = tuple(merged.values())
                 except Exception as exc:  # noqa: BLE001 - durable context boundary
                     close_failed_task("memory_retrieval", type(exc).__name__)
