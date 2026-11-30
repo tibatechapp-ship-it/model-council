@@ -40,13 +40,18 @@ def test_specialist_runtime_calls_roles_and_persists_trace(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
     memory.remember(
         project_id="repo-a",
-        content="Matrix conditioning numerical algorithms require Python 3.10 compatibility.",
+        content=(
+            "Matrix conditioning numerical algorithms require Python 3.10 "
+            "compatibility."
+        ),
         source_ref="pyproject.toml",
         source_version="commit-123",
         trust_level="verified",
     )
     task = TaskSpec(
-        objective="Design and verify a robust numerical algorithm for matrix conditioning.",
+        objective=(
+            "Design and verify a robust numerical algorithm for matrix conditioning."
+        ),
         domain=TaskDomain.MATHEMATICS,
     )
     runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
