@@ -167,17 +167,33 @@ def verify_protocol_evidence(document: str | Mapping[str, Any]) -> dict[str, Any
         raise ProtocolEvidenceError("payload_sha256 must be a lowercase SHA-256 digest")
     if _sha256(_canonical_json(payload)) != digest:
         raise ProtocolEvidenceError("protocol evidence payload digest mismatch")
-    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1 or payload["kind"] != "protocol-telemetry-evidence":
+    if (
+        type(payload["schema_version"]) is not int
+        or payload["schema_version"] != 1
+        or payload["kind"] != "protocol-telemetry-evidence"
+    ):
         raise ProtocolEvidenceError("unsupported protocol evidence schema or kind")
     if not isinstance(payload["council_id"], str) or not payload["council_id"]:
         raise ProtocolEvidenceError("council_id must be a non-empty string")
     if not isinstance(payload["created_at"], str) or not payload["created_at"]:
         raise ProtocolEvidenceError("created_at must be a non-empty ISO timestamp")
-    if payload["status"] not in {"pending", "running", "completed", "partial", "failed"}:
+    if payload["status"] not in {
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+    }:
         raise ProtocolEvidenceError("invalid deliberation status")
-    if isinstance(payload["duration_ms"], bool) or not isinstance(payload["duration_ms"], int) or payload["duration_ms"] < 0:
+    if (
+        isinstance(payload["duration_ms"], bool)
+        or not isinstance(payload["duration_ms"], int)
+        or payload["duration_ms"] < 0
+    ):
         raise ProtocolEvidenceError("duration_ms must be a non-negative integer")
-    if not isinstance(payload["members"], list) or not all(isinstance(x, str) for x in payload["members"]):
+    if not isinstance(payload["members"], list) or not all(
+        isinstance(member, str) for member in payload["members"]
+    ):
         raise ProtocolEvidenceError("members must be an array of strings")
     if not isinstance(payload["events"], list):
         raise ProtocolEvidenceError("events must be an array")
