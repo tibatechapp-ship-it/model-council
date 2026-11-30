@@ -31,6 +31,7 @@ def valid_task(split: str = "public_dev") -> dict:
             "reviewed_at": "2026-11-30T00:10:00Z",
             "review_method": "exact_recomputation",
             "review_evidence_digest": "sha256:" + "c" * 64,
+            "review_evidence_ref": "review-artifact://rev-00000001",
         },
         "grading_method": {"type": "exact_match", "grader_ref": None, "parameters": {}},
         "difficulty": "introductory",
