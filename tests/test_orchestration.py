@@ -148,6 +148,8 @@ def test_extra_fields_and_wrong_types_are_rejected():
 
 
 def test_duplicate_roles_in_task_profile_are_rejected():
+    from pydantic import ValidationError
+
     with pytest.raises(ValidationError):
         TaskProfile(
             objective="Review this.",
