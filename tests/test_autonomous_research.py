@@ -223,3 +223,102 @@ def test_generator_failure_closes_durable_task_without_replay(tmp_path):
         ).fetchone()
     assert row["state"] == "failed"
     assert '"automatic_replay": false' in row["result_json"]
+
+
+
+def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+    trusted_id = memory.remember(
+        project_id="project-a",
+        content="Verified proof strategy uses invariant decomposition.",
+        source_ref="paper:invariant-method",
+        source_version="rev-3",
+        trust_level="verified",
+        metadata={"kind": "strategy"},
+    )
+    memory.remember(
+        project_id="project-a",
+        content="Unverified proof strategy uses random guessing.",
+        source_ref="note:unverified",
+        source_version="rev-1",
+        trust_level="unverified",
+    )
+    memory.remember(
+        project_id="project-b",
+        content="Verified proof strategy uses invariant decomposition.",
+        source_ref="other-project:method",
+        source_version="rev-1",
+        trust_level="verified",
+    )
+    memory.remember(
+        project_id="project-a",
+        content="Verified proof strategy uses obsolete induction.",
+        source_ref="paper:obsolete",
+        source_version="rev-1",
+        trust_level="verified",
+    )
+    memory.invalidate(project_id="project-a", source_ref="paper:obsolete")
+
+    received = []
+
+    def generator(
+        *, objective, proposal_id, iteration, prior_evidence, memory_context
+    ):
+        received.append(memory_context)
+        return make_proposal() if iteration == 1 else None
+
+    result = AutonomousResearchEngine(
+        proposal_generator=generator,
+        experiment_runner=lambda proposal: make_evidence("memory-run"),
+        memory=memory,
+    ).run(
+        session_id="session-1",
+        project_id="project-a",
+        objective="Find a proof strategy using invariant decomposition.",
+    )
+
+    assert len(received) == 1
+    assert [item["memory_id"] for item in received[0]] == [trusted_id]
+    item = received[0][0]
+    assert item["trust_level"] == "verified"
+    assert item["source_ref"] == "paper:invariant-method"
+    assert item["source_version"] == "rev-3"
+    assert item["retrieval_origin"] == "search"
+    assert result.cycles[0].memory_context == received[0]
+
+
+def test_research_loop_keeps_memory_retrieval_task_scoped(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+    memory_id = memory.remember(
+        project_id="project-a",
+        content="Verified algebraic invariant method for proof search.",
+        source_ref="book:algebra",
+        source_version="edition-2",
+        trust_level="user_confirmed",
+    )
+    contexts = []
+
+    def generator(
+        *, objective, proposal_id, iteration, prior_evidence, memory_context
+    ):
+        contexts.append(memory_context)
+        return make_proposal() if iteration == 1 else None
+
+    AutonomousResearchEngine(
+        proposal_generator=generator,
+        experiment_runner=lambda proposal: make_evidence("task-context-run"),
+        memory=memory,
+    ).run(
+        session_id="session-1",
+        project_id="project-a",
+        objective="Explore algebraic invariant methods.",
+    )
+
+    assert contexts[0][0]["memory_id"] == memory_id
+    assert contexts[0][0]["trust_level"] == "user_confirmed"
+    with memory._connect() as db:
+        link = db.execute(
+            "SELECT relation_type FROM task_memory_links WHERE memory_id=?",
+            (memory_id,),
+        ).fetchone()
+    assert link["relation_type"] == "context"
