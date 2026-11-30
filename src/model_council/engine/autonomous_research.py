@@ -8,7 +8,8 @@ injected runner whose isolation and authorization remain external obligations.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from inspect import Parameter, signature
+from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,6 +49,7 @@ class ResearchCycle(BaseModel):
     evidence: ExperimentEvidence | None = None
     assessment: ExperimentAssessment | None = None
     runner_error: str | None = None
+    memory_context: tuple[dict[str, Any], ...] = ()
 
 
 class ResearchSessionResult(BaseModel):
@@ -120,13 +122,67 @@ class AutonomousResearchEngine:
         stop_reason = "iteration_budget_exhausted"
 
         for iteration in range(1, self.max_iterations + 1):
+            memory_context: tuple[dict[str, Any], ...] = ()
+            if self.memory is not None and project_id is not None and task_id:
+                try:
+                    query_parts = [objective]
+                    for prior in evidence_records:
+                        query_parts.append(prior.benchmark_suite)
+                        query_parts.extend(metric.name for metric in prior.metrics)
+                        query_parts.extend(prior.failure_notes)
+                    query = " ".join(query_parts)
+                    task_context = self.memory.get_task_context(
+                        project_id=project_id, task_id=task_id, trusted_only=True,
+                        limit=8,
+                    )
+                    search_results = self.memory.search(
+                        project_id=project_id, query=query, limit=8,
+                        trusted_only=True, task_id=task_id,
+                    )
+                    for item in search_results:
+                        self.memory.attach_memory_to_task(
+                            project_id=project_id, task_id=task_id,
+                            memory_id=item["memory_id"], relation_type="context",
+                        )
+                    merged: dict[str, dict[str, Any]] = {}
+                    for item in task_context:
+                        merged[item["memory_id"]] = {
+                            **item, "retrieval_origin": "task_link",
+                        }
+                    for item in search_results:
+                        current = merged.get(item["memory_id"], {})
+                        merged[item["memory_id"]] = {
+                            **current, **item,
+                            "retrieval_origin": (
+                                "task_link+search" if current else "search"
+                            ),
+                        }
+                    memory_context = tuple(merged.values())
+                except Exception as exc:  # noqa: BLE001 - durable context boundary
+                    close_failed_task("memory_retrieval", type(exc).__name__)
+                    raise
+
             try:
-                proposal = self.proposal_generator(
-                    objective=objective,
-                    proposal_id=session_id,
-                    iteration=iteration,
-                    prior_evidence=tuple(evidence_records),
-                )
+                generator_kwargs = {
+                    "objective": objective,
+                    "proposal_id": session_id,
+                    "iteration": iteration,
+                    "prior_evidence": tuple(evidence_records),
+                }
+                try:
+                    parameters = signature(self.proposal_generator).parameters
+                    accepts_context = (
+                        "memory_context" in parameters
+                        or any(
+                            item.kind == Parameter.VAR_KEYWORD
+                            for item in parameters.values()
+                        )
+                    )
+                except (TypeError, ValueError):
+                    accepts_context = False
+                if accepts_context:
+                    generator_kwargs["memory_context"] = memory_context
+                proposal = self.proposal_generator(**generator_kwargs)
             except Exception as exc:  # noqa: BLE001 - proposal adapter boundary
                 if self.memory is not None and project_id is not None and task_id:
                     self.memory.finish_task(
@@ -158,6 +214,7 @@ class AutonomousResearchEngine:
                         iteration=iteration,
                         proposal=proposal,
                         runner_error=type(exc).__name__,
+                        memory_context=memory_context,
                     )
                 )
                 stop_reason = "experiment_runner_failed"
@@ -176,6 +233,7 @@ class AutonomousResearchEngine:
                 proposal=proposal,
                 evidence=evidence,
                 assessment=assess_experiment(evidence),
+                memory_context=memory_context,
             )
             cycles.append(cycle)
             if self.memory is not None and project_id is not None and task_id:
