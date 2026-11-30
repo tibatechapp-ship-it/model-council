@@ -5,7 +5,6 @@ from model_council.engine.first_order_logic import (
     predicate,
 )
 from model_council.engine.first_order_model_finder import (
-    FiniteModelCertificate,
     find_finite_first_order_model,
     verify_finite_model,
 )
@@ -47,7 +46,9 @@ def test_finite_model_checker_rejects_forged_predicate_table():
 
 
 def test_finite_model_search_never_calls_bounded_failure_unsatisfiable():
-    result = find_finite_first_order_model(((),), max_domain_size=2)
+    result = find_finite_first_order_model(
+        ((),), max_domain_size=2, max_interpretations=1
+    )
     assert result.status == "budget_exhausted"
     assert result.certificate is None
 
