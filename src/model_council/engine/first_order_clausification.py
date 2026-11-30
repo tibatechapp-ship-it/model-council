@@ -58,6 +58,7 @@ class ClausificationResult(BaseModel):
     clauses: tuple[tuple[FirstOrderLiteral, ...], ...] = ()
     standardized_variables: tuple[str, ...] = ()
     skolem_symbols: tuple[str, ...] = ()
+    skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
     input_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str
 
@@ -226,12 +227,16 @@ def _skolemize(
     universals: tuple[str, ...],
     used_symbols: set[str],
     skolem_symbols: list[str],
+    skolem_dependencies: list[tuple[str, tuple[str, ...]]],
 ) -> _Expr:
     if isinstance(expr, FirstOrderLiteral):
         return expr
     if isinstance(expr, _And):
         return _And(tuple(
-            _skolemize(item, universals, used_symbols, skolem_symbols)
+            _skolemize(
+                item, universals, used_symbols, skolem_symbols,
+                skolem_dependencies
+            )
             for item in expr.items
         ))
     if isinstance(expr, _Or):
@@ -241,7 +246,8 @@ def _skolemize(
         ))
     if isinstance(expr, _Forall):
         return _skolemize(
-            expr.body, universals + (expr.name,), used_symbols, skolem_symbols
+            expr.body, universals + (expr.name,), used_symbols, skolem_symbols,
+            skolem_dependencies
         )
     if isinstance(expr, _Exists):
         index = len(skolem_symbols)
@@ -251,6 +257,7 @@ def _skolemize(
             name = f"skolem_{index}"
         used_symbols.add(name)
         skolem_symbols.append(name)
+        skolem_dependencies.append((name, universals))
         replacement = function(
             name, *(variable(item) for item in universals)
         )
@@ -259,6 +266,7 @@ def _skolemize(
             universals,
             used_symbols,
             skolem_symbols,
+            skolem_dependencies,
         )
     raise TypeError("Unknown clausification expression node.")
 
@@ -361,8 +369,9 @@ def clausify_first_order_formula(
         formula, False, {}, fresh_names, standardized
     )
     skolem_symbols: list[str] = []
+    skolem_dependencies: list[tuple[str, tuple[str, ...]]] = []
     skolemized = _skolemize(
-        expression, (), set(fresh_names), skolem_symbols
+        expression, (), set(fresh_names), skolem_symbols, skolem_dependencies
     )
     try:
         clauses = _to_cnf(
@@ -375,6 +384,7 @@ def clausify_first_order_formula(
             status="budget_exceeded",
             standardized_variables=tuple(standardized),
             skolem_symbols=tuple(skolem_symbols),
+            skolem_dependencies=tuple(skolem_dependencies),
             input_digest=digest,
             reason=str(exc),
         )
@@ -389,6 +399,7 @@ def clausify_first_order_formula(
         clauses=tuple(normalized),
         standardized_variables=tuple(standardized),
         skolem_symbols=tuple(skolem_symbols),
+        skolem_dependencies=tuple(skolem_dependencies),
         input_digest=digest,
         reason="Formula transformed to bounded Skolem CNF.",
     )
