@@ -94,9 +94,9 @@ class _Counters:
         self.trace: list[SearchEvent] = []
 
     def visit(self) -> None:
-        self.nodes += 1
-        if self.nodes > self.max_nodes:
+        if self.nodes >= self.max_nodes:
             raise _SearchLimit
+        self.nodes += 1
 
 
 def _literal_value(literal: LogicLiteral, assignment: dict[str, bool]) -> bool | None:
