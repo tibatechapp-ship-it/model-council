@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = ("fastapi", "uvicorn", "pydantic", "httpx", "pytest", "ruff", "jsonschema", "pip-audit", "uv")
+REQUIRED = ("fastapi", "uvicorn", "pydantic", "httpx", "jsonschema")
+DEV_TOOLS = ("pytest", "ruff", "pip-audit", "uv")
 
 
 def python_version_issues(version: tuple[int, int, int], *, strict_latest: bool = False) -> list[str]:
@@ -25,24 +26,29 @@ def python_version_issues(version: tuple[int, int, int], *, strict_latest: bool 
     return issues
 
 
-def inspect_environment(*, require_mcp: bool = False, strict_latest: bool = False) -> dict[str, Any]:
+def inspect_environment(*, require_mcp: bool = False, strict_latest: bool = False, full_toolchain: bool = False) -> dict[str, Any]:
     errors = python_version_issues(sys.version_info[:3], strict_latest=strict_latest)
     warnings: list[str] = []
     packages: dict[str, str | None] = {}
-    for name in REQUIRED + ("mcp",):
+    for name in REQUIRED + DEV_TOOLS + ("mcp",):
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             packages[name] = None
             if name == "mcp" and not require_mcp:
                 warnings.append("Optional package is not installed: mcp")
+            elif name in DEV_TOOLS and not full_toolchain:
+                warnings.append(f"Optional development tool is not installed: {name}")
             else:
                 errors.append(f"Required package is missing: {name}")
 
     commands = {name: shutil.which(name) for name in ("uv", "ruff", "pip-audit")}
     for name in ("uv", "ruff", "pip-audit"):
         if commands[name] is None:
-            errors.append(f"Required command is not on PATH: {name}")
+            if full_toolchain:
+                errors.append(f"Required command is not on PATH: {name}")
+            else:
+                warnings.append(f"Optional development command is not on PATH: {name}")
 
     try:
         from jsonschema import Draft202012Validator
@@ -81,10 +87,15 @@ def inspect_environment(*, require_mcp: bool = False, strict_latest: bool = Fals
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the local development toolchain.")
     parser.add_argument("--require-mcp", action="store_true")
+    parser.add_argument("--full-toolchain", action="store_true")
     parser.add_argument("--strict-latest", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    report = inspect_environment(require_mcp=args.require_mcp, strict_latest=args.strict_latest)
+    report = inspect_environment(
+        require_mcp=args.require_mcp,
+        strict_latest=args.strict_latest,
+        full_toolchain=args.full_toolchain,
+    )
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
