@@ -54,6 +54,7 @@ class ResearchSessionResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     session_id: str = Field(min_length=1, max_length=100)
+    task_id: str | None = None
     objective: str = Field(min_length=1, max_length=4000)
     cycles: tuple[ResearchCycle, ...]
     portfolio: ExperimentPortfolioAssessment | None = None
@@ -163,6 +164,7 @@ class AutonomousResearchEngine:
         )
         result = ResearchSessionResult(
             session_id=session_id,
+            task_id=task_id,
             objective=objective,
             cycles=tuple(cycles),
             portfolio=portfolio,
