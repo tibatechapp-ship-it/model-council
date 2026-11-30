@@ -4,6 +4,8 @@ import pytest
 
 from model_council.engine.mathematical_reasoning import (
     MathematicalFrame,
+    ProofObligation,
+    build_proof_obligation_graph,
     Strategy,
     TheoremRecord,
     build_reasoning_plan,
@@ -99,3 +101,67 @@ def test_unknown_or_empty_features_do_not_create_specialized_theorem_claims():
     assert all(item.triggered_by for item in plan.strategies)
     with pytest.raises(ValueError):
         MathematicalFrame(objective="", domain="logic", goal_kind="prove")
+
+
+
+def test_proof_obligation_graph_builds_dependency_order():
+    graph = build_proof_obligation_graph(
+        (
+            ProofObligation(obligation_id="conclusion", claim="Derive the target.", depends_on=("lemma",)),
+            ProofObligation(obligation_id="lemma", claim="Establish the lemma."),
+            ProofObligation(obligation_id="definition", claim="Unpack the definition."),
+        )
+    )
+    assert graph.topological_order == ("definition", "lemma", "conclusion")
+
+
+def test_proof_obligation_graph_rejects_cycles():
+    with pytest.raises(ValueError, match="acyclic"):
+        build_proof_obligation_graph(
+            (
+                ProofObligation(obligation_id="a", claim="A", depends_on=("b",)),
+                ProofObligation(obligation_id="b", claim="B", depends_on=("a",)),
+            )
+        )
+
+
+def test_proof_obligation_graph_rejects_unknown_dependencies():
+    with pytest.raises(ValueError, match="Unknown dependencies"):
+        build_proof_obligation_graph(
+            (ProofObligation(obligation_id="a", claim="A", depends_on=("missing",)),)
+        )
+
+
+def test_discharged_obligation_requires_evidence_reference():
+    with pytest.raises(ValueError, match="evidence reference"):
+        ProofObligation(
+            obligation_id="a", claim="A", status="discharged"
+        )
+
+
+def test_discharged_obligation_cannot_skip_unresolved_dependency():
+    with pytest.raises(ValueError, match="unresolved obligations"):
+        build_proof_obligation_graph(
+            (
+                ProofObligation(
+                    obligation_id="a", claim="A", status="open"
+                ),
+                ProofObligation(
+                    obligation_id="b",
+                    claim="B",
+                    depends_on=("a",),
+                    status="discharged",
+                    evidence_ref="proof-check:case-17",
+                ),
+            )
+        )
+
+
+def test_duplicate_obligation_ids_are_rejected():
+    with pytest.raises(ValueError, match="unique"):
+        build_proof_obligation_graph(
+            (
+                ProofObligation(obligation_id="a", claim="first"),
+                ProofObligation(obligation_id="a", claim="second"),
+            )
+        )
