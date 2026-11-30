@@ -221,6 +221,8 @@ class SpecialistRuntime:
         for role in role_names:
             if not provider_specs[role].strip():
                 raise ValueError(f"Empty provider assignment for role: {role}")
+            # Parse before persisting a task so malformed specs fail closed.
+            parse_member_spec(provider_specs[role])
 
         task_id = self.memory.start_task(
             project_id=project_id, objective=task.objective
