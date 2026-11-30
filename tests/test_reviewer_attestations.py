@@ -85,7 +85,6 @@ def test_signature_cannot_be_replayed_for_changed_context(review_context, change
         pack_id = change.get("pack_id", "sealed-math")
         pack_version = change.get("pack_version", "1.0.0")
     else:
-        altered["task"].update({}) if False else None
         altered.update({key: value for key, value in change.items() if key in {"task_id", "task_version"}})
         for key in ("review_evidence_digest", "review_evidence_ref"):
             if key in change:
