@@ -29,17 +29,17 @@ jobs:
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,mcp]"
+          python -m pip install -e ".[dev,mcp,tooling]"
 
       - name: Compile source
         run: python -m compileall -q src scripts
 
       - name: Audit development environment
-        run: python scripts/check_development_environment.py --require-mcp
+        run: python scripts/check_development_environment.py --require-mcp --full-toolchain
 
       - name: Verify latest stable Python baseline
         if: matrix.python-version == '3.15'
-        run: python scripts/check_development_environment.py --require-mcp --strict-latest
+        run: python scripts/check_development_environment.py --require-mcp --full-toolchain --strict-latest
 
       - name: Run tests
         run: python -m pytest -q
@@ -66,7 +66,7 @@ jobs:
       - name: Install project and audit tool
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,mcp]"
+          python -m pip install -e ".[dev,mcp,tooling]"
 
       - name: Audit installed dependencies
         run: pip-audit
