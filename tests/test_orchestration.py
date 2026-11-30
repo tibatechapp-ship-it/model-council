@@ -59,11 +59,15 @@ def test_valid_plan_is_accepted_with_human_gate(profile, policy, plan):
     assert any("Human approval" in warning for warning in result.warnings)
 
 
+def _replace_plan(plan, **changes):
+    return ManagementPlan.model_validate({**plan.model_dump(), **changes})
+
+
 def test_unknown_member_fails_closed(profile, policy, plan):
-    bad = plan.model_copy(update={"assignments": [
+    bad = _replace_plan(plan, assignments=[
         {"role": "chair", "member_id": "m1"},
         {"role": "red_team", "member_id": "not-allowlisted"},
-    ]})
+    ])
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
     assert any("Unknown or unavailable" in item for item in result.errors)
@@ -91,31 +95,36 @@ def test_unknown_role_and_missing_role_fail_closed(policy, plan):
     ],
 )
 def test_hard_resource_limits_fail_closed(profile, policy, plan, field, value, message):
-    bad = plan.model_copy(update={field: value})
+    bad = _replace_plan(plan, **{field: value})
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
     assert any(message in item for item in result.errors)
 
 
 def test_duplicate_member_cannot_fill_multiple_roles(profile, policy, plan):
-    bad = plan.model_copy(update={"assignments": [
+    bad = _replace_plan(plan, assignments=[
         {"role": "chair", "member_id": "m1"},
         {"role": "red_team", "member_id": "m1"},
-    ]})
+    ])
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
     assert any("more than one role" in item for item in result.errors)
 
 
-def test_external_tools_are_denied_by_default(profile, policy, plan):
-    bad = plan.model_copy(update={"permitted_tools": ["none"]})
-    # "none" is the only representable tool in this milestone; policy remains closed.
-    result = validate_management_plan(profile, bad, policy)
+def test_no_tools_is_the_only_supported_plan(profile, policy, plan):
+    result = validate_management_plan(profile, plan, policy)
     assert result.accepted
 
 
+def test_external_tool_names_are_rejected_by_schema(plan):
+    payload = plan.model_dump()
+    payload["permitted_tools"] = ["browser"]
+    with pytest.raises(ValidationError):
+        ManagementPlan.model_validate(payload)
+
+
 def test_usd_ceiling_requires_enforceable_accounting(profile, policy, plan):
-    bad = plan.model_copy(update={"max_cost_usd": 5.0})
+    bad = _replace_plan(plan, max_cost_usd=5.0)
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
     assert any("billing accounting" in item for item in result.errors)
@@ -147,7 +156,7 @@ def test_duplicate_roles_in_task_profile_are_rejected():
 
 
 def test_same_provider_family_warns_but_does_not_claim_independence(profile, policy, plan):
-    same_family = policy.model_copy(update={"allowed_members": [
+    same_family = PlanPolicy.model_validate({**policy.model_dump(), "allowed_members": [
         policy.allowed_members[0],
         policy.allowed_members[1].model_copy(update={"provider_family": "alpha"}),
     ]})
