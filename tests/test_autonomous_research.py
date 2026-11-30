@@ -243,6 +243,20 @@ def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path)
         source_version="rev-1",
         trust_level="unverified",
     )
+    refutation_id = memory.remember(
+        project_id="project-a",
+        content="Verified counterexample refutes invariant decomposition in this case.",
+        source_ref="paper:counterexample",
+        source_version="rev-2",
+        trust_level="verified",
+    )
+    memory.relate(
+        project_id="project-a",
+        source_memory_id=trusted_id,
+        target_memory_id=refutation_id,
+        relation_type="refutes",
+        metadata={"scope": "counterexample-family"},
+    )
     memory.remember(
         project_id="project-b",
         content="Verified proof strategy uses invariant decomposition.",
@@ -279,12 +293,19 @@ def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path)
     )
 
     assert len(received) == 1
-    assert [item["memory_id"] for item in received[0]] == [trusted_id]
-    item = received[0][0]
+    by_id = {item["memory_id"]: item for item in received[0]}
+    assert set(by_id) == {trusted_id, refutation_id}
+    item = by_id[trusted_id]
     assert item["trust_level"] == "verified"
     assert item["source_ref"] == "paper:invariant-method"
     assert item["source_version"] == "rev-3"
     assert item["retrieval_origin"] == "search"
+    counterevidence = by_id[refutation_id]
+    assert counterevidence["trust_level"] == "verified"
+    assert counterevidence["source_ref"] == "paper:counterexample"
+    assert counterevidence["retrieval_origin"] == "graph"
+    assert counterevidence["graph_relations"][0]["relation_type"] == "refutes"
+    assert counterevidence["graph_relations"][0]["direction"] == "incoming"
     assert result.cycles[0].memory_context == received[0]
 
 
