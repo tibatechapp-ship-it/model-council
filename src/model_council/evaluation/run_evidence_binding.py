@@ -46,8 +46,17 @@ def _digest(value: bytes) -> str:
     return "sha256:" + hashlib.sha256(value).hexdigest()
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ProtocolRunBindingError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def _run_identity(run_record: Mapping[str, Any]) -> dict[str, str]:
-    if run_record.get("schema_version") != 2:
+    if type(run_record.get("schema_version")) is not int or run_record.get("schema_version") != 2:
         raise ProtocolRunBindingError("protocol evidence binding requires run schema_version 2")
     system = run_record.get("system")
     if not isinstance(system, Mapping):
@@ -60,7 +69,7 @@ def _run_identity(run_record: Mapping[str, Any]) -> dict[str, str]:
         identity[field] = value
     label = system.get("blind_label")
     fingerprint = system.get("system_fingerprint")
-    if label not in {"A", "B"}:
+    if not isinstance(label, str) or label not in {"A", "B"}:
         raise ProtocolRunBindingError("run blind_label must be A or B")
     if not isinstance(fingerprint, str) or not _DIGEST_RE.fullmatch(fingerprint):
         raise ProtocolRunBindingError("run system_fingerprint must be a SHA-256 digest")
@@ -75,12 +84,14 @@ def create_run_bound_protocol_evidence(
 ) -> dict[str, Any]:
     """Create a deterministic evidence binding carrying the run's immutable identity."""
     try:
-        evidence = (
-            json.loads(protocol_document)
-            if isinstance(protocol_document, str)
-            else dict(protocol_document)
-        )
-        verified = verify_protocol_evidence(evidence)
+        if isinstance(protocol_document, str):
+            verified = verify_protocol_evidence(protocol_document)
+            evidence = json.loads(
+                protocol_document, object_pairs_hook=_reject_duplicate_keys
+            )
+        else:
+            evidence = dict(protocol_document)
+            verified = verify_protocol_evidence(evidence)
     except (json.JSONDecodeError, TypeError, ProtocolEvidenceError) as exc:
         raise ProtocolRunBindingError(f"protocol evidence is invalid: {exc}") from exc
     identity = _run_identity(run_record)
