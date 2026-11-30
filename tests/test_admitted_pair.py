@@ -2,6 +2,7 @@ from __future__ import annotations
 
 
 import pytest
+from test_oracle_gate import make_pack, setup_review
 
 from model_council.evaluation.admitted_pair import (
     EvaluationAdmissionError,
@@ -9,7 +10,6 @@ from model_council.evaluation.admitted_pair import (
 )
 from model_council.evaluation.artifact_validation import ArtifactValidationError
 from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
-from test_oracle_gate import make_pack, setup_review
 
 
 def make_run(task, pack, *, label: str, run_id: str) -> dict:
