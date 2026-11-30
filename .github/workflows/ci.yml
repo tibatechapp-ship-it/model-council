@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine]
+    branches: [main, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier]
   pull_request:
-    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math, intelligence/math-tool-runtime-integration, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel]
+    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math, intelligence/math-tool-runtime-integration, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier]
 
 permissions:
   contents: read
