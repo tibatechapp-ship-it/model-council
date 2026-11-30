@@ -22,7 +22,11 @@ def proposal(**overrides):
         "question": "Can strategy B reduce proof search steps?",
         "hypothesis": "A heuristic ordering reduces median steps.",
         "success_criteria": ("Improve median steps by at least 5%.",),
-        "allowed_capabilities": ("read_project_snapshot", "run_tests", "run_benchmarks"),
+        "allowed_capabilities": (
+            "read_project_snapshot",
+            "run_tests",
+            "run_benchmarks",
+        ),
     }
     values.update(overrides)
     return ExperimentProposal(**values)
