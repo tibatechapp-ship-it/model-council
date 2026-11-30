@@ -172,7 +172,10 @@ def validate_management_plan(
             "Human/privacy review required before external provider disclosure."
         )
     if len({item.provider_family.casefold() for item in selected}) < len(selected):
-        warnings.append("Shared provider family detected; provider diversity is not independence.")
+        warnings.append(
+            "Shared provider family detected; provider diversity "
+            "is not independence."
+        )
 
     return PlanValidation(
         accepted=not errors,
