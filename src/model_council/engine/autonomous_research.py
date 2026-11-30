@@ -157,10 +157,10 @@ class AutonomousResearchEngine:
                                 "task_link+search" if current else "search"
                             ),
                         }
-                    for anchor_id in tuple(merged):
+                    for anchor_id in tuple(merged)[:4]:
                         neighbors = self.memory.related_memories(
                             project_id=project_id, memory_id=anchor_id,
-                            trusted_only=True, limit=4,
+                            trusted_only=True, limit=2,
                         )
                         for neighbor in neighbors:
                             neighbor_id = neighbor["memory_id"]
