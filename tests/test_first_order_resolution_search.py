@@ -150,6 +150,11 @@ def test_formula_entailment_returns_only_independently_verified_proofs():
     assert result.status == "entailed_verified"
     assert result.verification is not None
     assert result.verification.valid
+    assert result.input_formula_digest is not None
+    assert len(result.input_formula_digest) == 64
+    assert result.clauses is not None
+    assert result.standardized_variables
+    assert result.skolem_dependencies
 
 
 def test_formula_entailment_does_not_claim_non_entailment_without_model():
