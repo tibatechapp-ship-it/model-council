@@ -15,6 +15,7 @@ from model_council.providers import (
 from model_council.providers.base import CompletionRequest, TaskKind
 from model_council.providers.echo import EchoProvider
 from model_council.providers.errors import ProviderResponseError
+from model_council.providers.http import ProviderHTTPResponse
 
 
 def test_registry_contains_all_builtin_providers():
@@ -110,9 +111,9 @@ def test_openai_provider_parses_response(monkeypatch):
     def fake_post(url, *, headers, payload, timeout, max_retries=2):
         captured["url"] = url
         captured["payload"] = payload
-        return {"choices": [{"message": {"content": " council says yes "}}]}
+        return ProviderHTTPResponse(data={"choices": [{"message": {"content": " council says yes "}}]})
 
-    monkeypatch.setattr(openai_provider, "post_json", fake_post)
+    monkeypatch.setattr(openai_provider, "post_json_response", fake_post)
     provider = openai_provider.OpenAIProvider(api_key="test-key")
     text = provider.complete(
         CompletionRequest(task=TaskKind.POSITION, user="hello")
@@ -127,8 +128,8 @@ def test_openai_provider_raises_on_bad_payload(monkeypatch):
 
     monkeypatch.setattr(
         openai_provider,
-        "post_json",
-        lambda *a, **kw: {"unexpected": True},
+        "post_json_response",
+        lambda *a, **kw: ProviderHTTPResponse(data={"unexpected": True}),
     )
     provider = openai_provider.OpenAIProvider(api_key="test-key")
     with pytest.raises(ProviderResponseError):
@@ -143,7 +144,7 @@ def test_anthropic_provider_parses_blocks(monkeypatch):
     monkeypatch.setattr(
         anthropic_provider,
         "post_json",
-        lambda *a, **kw: {"content": [{"text": "part1"}, {"text": "part2"}]},
+        lambda *a, **kw: ProviderHTTPResponse(data={"content": [{"text": "part1"}, {"text": "part2"}]}),
     )
     provider = anthropic_provider.AnthropicProvider(api_key="test-key")
     text = provider.complete(
@@ -163,7 +164,7 @@ def test_google_provider_builds_request(monkeypatch):
             "candidates": [{"content": {"parts": [{"text": "gemini says"}]}}]
         }
 
-    monkeypatch.setattr(google_provider, "post_json", fake_post)
+    monkeypatch.setattr(google_provider, "post_json_response", fake_post)
     provider = google_provider.GoogleProvider(api_key="key", model="gemini-2.0-flash")
     text = provider.complete(
         CompletionRequest(task=TaskKind.REVISE, user="revise")
