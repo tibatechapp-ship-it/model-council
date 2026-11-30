@@ -241,7 +241,10 @@ def _skolemize(
         ))
     if isinstance(expr, _Or):
         return _Or(tuple(
-            _skolemize(item, universals, used_symbols, skolem_symbols)
+            _skolemize(
+                item, universals, used_symbols, skolem_symbols,
+                skolem_dependencies
+            )
             for item in expr.items
         ))
     if isinstance(expr, _Forall):
