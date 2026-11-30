@@ -15,16 +15,16 @@ from model_council.evaluation.evidence_registry import (
     LocalEvidenceRegistry,
 )
 from model_council.evaluation.oracle_gate import OracleGateDecision, evaluate_oracle_gate
+from model_council.evaluation.paired import (
+    EvaluationError,
+    evaluate_jsonl,
+    evaluate_records,
+)
 from model_council.evaluation.protocol_evidence import (
     ProtocolEvidenceError,
     build_protocol_evidence,
     serialize_protocol_evidence,
     verify_protocol_evidence,
-)
-from model_council.evaluation.paired import (
-    EvaluationError,
-    evaluate_jsonl,
-    evaluate_records,
 )
 from model_council.evaluation.reviewer_attestations import (
     AttestationError,
