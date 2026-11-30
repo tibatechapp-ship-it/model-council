@@ -393,7 +393,10 @@ def check_formula_entailment(
     max_search_nodes: int = 100_000,
 ) -> FormulaEntailmentResult:
     """Check premises |= conclusion by searching premises AND NOT conclusion."""
-    from model_council.engine.mathematical_logic import LogicFormula
+    from model_council.engine.mathematical_logic import (
+        LogicFormula,
+        evaluate_formula,
+    )
 
     if not isinstance(conclusion, LogicFormula):
         raise TypeError("conclusion must be a LogicFormula.")
@@ -422,6 +425,10 @@ def check_formula_entailment(
     countermodel = {
         name: search.model[name] for name in original_variables
     }
+    if not all(evaluate_formula(item, countermodel) for item in premises):
+        raise RuntimeError("SAT countermodel does not satisfy every original premise.")
+    if evaluate_formula(conclusion, countermodel):
+        raise RuntimeError("SAT countermodel does not falsify the original conclusion.")
     return FormulaEntailmentResult(
         status="counterexample_found",
         countermodel=countermodel,
