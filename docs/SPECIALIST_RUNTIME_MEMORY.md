@@ -87,6 +87,8 @@ the local plumbing offline but is only a deterministic test double.
 
 ## Current implementation status
 
-The initial provider-backed runtime and durable project memory are implemented
-on this branch. Passing CI is still required before this milestone is treated
-as accepted; the deterministic Echo adapter is only a local wiring test.
+The provider-backed runtime and durable project memory are implemented on
+this branch. The current branch head has passed its GitHub CI matrix; this is
+code validation, not independent acceptance of the stacked PR chain or proof
+of superior reasoning. The deterministic Echo adapter is only a local wiring
+test.
