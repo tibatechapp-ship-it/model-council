@@ -39,7 +39,6 @@ from model_council.engine.results import (
 from model_council.engine.transcript import Phase, Transcript
 from model_council.engine.voting import Ballot, tally_votes
 from model_council.providers.base import CompletionRequest, ModelProvider, TaskKind
-from model_council.providers.completion import ProviderCompletion
 
 PSEUDONYMS = "ABCDEFGHIJ"
 MAX_EMBED_CHARS = 6000
@@ -209,7 +208,6 @@ class ActiveMember:
         self.latest: str = ""
         self.original: str = ""
         self.confidence: float | None = None
-        self.telemetry_meta: dict[str, str] = {}
 
     @property
     def letter(self) -> str:
@@ -382,8 +380,7 @@ class ProtocolRunner:
                 )
             )
             transcript.add(
-                Phase.POSITION, member.name, text, pseudonym=member.pseudonym,
-                **member.telemetry_meta,
+                Phase.POSITION, member.name, text, pseudonym=member.pseudonym
             )
         return turns
 
@@ -422,7 +419,6 @@ class ProtocolRunner:
                 text,
                 round_number=round_number,
                 pseudonym=critic.pseudonym,
-                **critic.telemetry_meta,
             )
             letters = {
                 letter: other.pseudonym
@@ -487,7 +483,6 @@ class ProtocolRunner:
                 text,
                 round_number=round_number,
                 pseudonym=member.pseudonym,
-                **member.telemetry_meta,
             )
 
     def _run_vote(
@@ -538,7 +533,6 @@ class ProtocolRunner:
                 text,
                 pseudonym=voter.pseudonym,
                 counted=str(counted),
-                **voter.telemetry_meta,
             )
         return ballots
 
@@ -579,27 +573,9 @@ class ProtocolRunner:
 
     @staticmethod
     def _safe_complete(member: ActiveMember, request: CompletionRequest) -> str:
-        started = time.perf_counter()
-        completion = member.provider.complete_with_metadata(request)
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        if not isinstance(completion, ProviderCompletion):
-            raise TypeError("Provider complete_with_metadata() must return ProviderCompletion.")
-        text = completion.text.strip()
+        text = member.provider.complete(request).strip()
         if not text:
             raise ValueError("Provider returned an empty completion.")
-        member.telemetry_meta = {
-            "usage_source": completion.usage_source,
-            "usage_status": completion.usage_status,
-            "provider_duration_ms": str(elapsed_ms),
-        }
-        if completion.input_tokens is not None:
-            member.telemetry_meta["input_tokens"] = str(completion.input_tokens)
-        if completion.output_tokens is not None:
-            member.telemetry_meta["output_tokens"] = str(completion.output_tokens)
-        if completion.request_id:
-            member.telemetry_meta["provider_request_id"] = completion.request_id[:256]
-        if completion.finish_reason:
-            member.telemetry_meta["finish_reason"] = completion.finish_reason[:128]
         return text
 
     @staticmethod
