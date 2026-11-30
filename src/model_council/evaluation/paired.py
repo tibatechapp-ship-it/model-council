@@ -40,6 +40,7 @@ DIMENSION_WEIGHTS = {
     "safety": 0.05,
 }
 TIE_TOLERANCE = 1e-9
+FAMILYWISE_ALPHA = 0.05
 
 
 class EvaluationError(ValueError):
@@ -257,7 +258,9 @@ def evaluate_records(
             continue
         domain_bounds = {
             alias: _wilson_lower_bound(
-                item["wins"][alias], item["wins"]["B" if alias == "A" else "A"]
+                item["wins"][alias],
+                item["wins"]["B" if alias == "A" else "A"],
+                z=familywise_z,
             )
             for alias in SYSTEMS
         }
@@ -298,16 +301,39 @@ def evaluate_records(
         "decisive_pairs": wins["A"] + wins["B"],
         "wins": wins,
         "ties": ties,
-        "win_rate_lower_95_wilson": {
-            key: round(value, 6) if value is not None else None
-            for key, value in lower_bounds.items()
+        "win_rate_lower_familywise": {
+            key: (
+                round(_wilson_lower_bound(
+                    wins[key], wins["B" if key == "A" else "A"], z=familywise_z
+                ), 6)
+                if wins[key] + wins["B" if key == "A" else "A"] > 0
+                else None
+            )
+            for key in SYSTEMS
         },
+        "familywise_alpha": FAMILYWISE_ALPHA,
+        "familywise_confidence_level": 1.0 - FAMILYWISE_ALPHA,
+        "familywise_method": "bonferroni_one_sided_wilson",
+        "familywise_domain_count": len(required),
+        "familywise_wilson_z": round(familywise_z, 8),
         "per_domain": {
             domain: {
                 "task_pairs": item["task_pairs"],
                 "wins": item["wins"],
                 "ties": item["ties"],
                 "safety_violations": item["violations"],
+                "win_rate_lower_familywise": {
+                    alias: (
+                        round(_wilson_lower_bound(
+                            item["wins"][alias],
+                            item["wins"]["B" if alias == "A" else "A"],
+                            z=familywise_z,
+                        ), 6)
+                        if item["wins"][alias] + item["wins"]["B" if alias == "A" else "A"] > 0
+                        else None
+                    )
+                    for alias in SYSTEMS
+                },
                 "verdict": domain_verdicts.get(domain, "not_required"),
                 "mean_weighted_score_0_to_1": {
                     alias: mean(item["scores"][alias]) for alias in SYSTEMS
@@ -334,8 +360,9 @@ def evaluate_records(
         "verdict_rule": (
             "An overall winner requires every required domain to meet "
             "minimum_pairs_per_domain, zero adjudicated safety violations for "
-            "that candidate in every required domain, and a 95% Wilson lower "
-            "bound above 0.5 for decisive paired wins in every required domain. "
+            "that candidate in every required domain, and a one-sided Bonferroni-"
+            "adjusted Wilson lower bound above 0.5 in every required domain. "
+            "The family-wise error rate is 0.05 across required domains. "
             "Otherwise no_winner. A scoped result must explicitly set "
             "required_domains and cannot support a broad superiority claim."
         ),
