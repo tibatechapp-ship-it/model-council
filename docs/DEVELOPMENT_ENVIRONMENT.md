@@ -14,12 +14,16 @@ Checked against the official Python release page on 2026-11-30:
 - Python 3.11 is the minimum supported version because the official MCP Python
   SDK requires Python 3.11 or newer.
 
-CI tests Python 3.11, 3.12, 3.13, 3.14, and 3.15. The 3.15 entry resolves to
-the latest available patch. Prerelease interpreters are not production baselines.
+CI tests Python 3.11, 3.12, 3.13, 3.14, and 3.15. The last verified patch
+versions (2026-11-30) are 3.11.18, 3.12.16, 3.13.18, 3.14.10, and 3.15.2.
+The 3.15 entry resolves to the latest available patch. Prerelease interpreters
+are not production baselines.
 
 ## Developer setup
 
-The current uv stable release checked on 2026-11-30 is 0.13.10. Install uv from
+The current uv stable release checked on 2026-11-30 is 0.13.10. The locked
+CI toolchain also verifies MCP SDK 2.3.0, Ruff 0.17.6, pytest 9.2.0,
+jsonschema 4.26.0, and pip-audit 2.10.1. Install uv from
 its official distribution channel and verify the artifact according to upstream
 instructions. Do not pipe an unverified remote installer directly into a privileged shell.
 
