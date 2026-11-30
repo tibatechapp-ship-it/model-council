@@ -1,6 +1,9 @@
 """Anthropic provider (Messages API)."""
+
 from __future__ import annotations
+
 import os
+
 from model_council.providers.base import CompletionRequest, ModelProvider
 from model_council.providers.errors import ProviderResponseError
 from model_council.providers.http import post_json_response
@@ -23,7 +26,13 @@ class AnthropicProvider(ModelProvider):
         self.require_available()
         response = post_json_response(f"{self.base_url}/v1/messages",
             headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
-            payload={"model": self.model, "max_tokens": request.max_tokens, "temperature": request.temperature, "system": request.system, "messages": [{"role": "user", "content": request.user}]},
+            payload={
+                "model": self.model,
+                "max_tokens": request.max_tokens,
+                "temperature": request.temperature,
+                "system": request.system,
+                "messages": [{"role": "user", "content": request.user}],
+            },
             timeout=self.timeout or 60.0)
         data = response.data
         try:
