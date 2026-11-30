@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-
 import jsonschema
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,9 +71,9 @@ def test_run_schema_is_valid_json_schema_2020_12():
 
 def test_valid_blinded_run_record():
     errors = list(
-        jsonschema.Draft202012Validator(SCHEMA, format_checker=jsonschema.FormatChecker()).iter_errors(
-            valid_run()
-        )
+        jsonschema.Draft202012Validator(
+            SCHEMA, format_checker=jsonschema.FormatChecker()
+        ).iter_errors(valid_run())
     )
     assert errors == []
 
