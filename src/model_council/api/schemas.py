@@ -22,6 +22,7 @@ class DeliberationCreateRequest(BaseModel):
     members: list[str] | None = Field(default=None, max_length=10)
     rounds: int = Field(default=1, ge=0, le=2)
     timeout: float = Field(default=30.0, gt=0, le=60)
+    max_duration_seconds: float = Field(default=180.0, gt=0, le=180)
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     max_tokens: int = Field(default=2048, gt=0, le=4096)
     metadata: dict[str, str] = Field(default_factory=dict)
