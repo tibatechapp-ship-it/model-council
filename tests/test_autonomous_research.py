@@ -284,10 +284,12 @@ def test_invalid_proposal_closes_durable_task(tmp_path):
             objective="Reject invalid proposal identity.",
         )
 
-    stored = memory.get_task(
-        task_id=memory.list_tasks(project_id="project-a")[0]["task_id"],
-        project_id="project-a",
-    )
+    with memory._connect() as db:
+        task_id = db.execute(
+            "SELECT task_id FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()["task_id"]
+    stored = memory.get_task(task_id=task_id, project_id="project-a")
     assert stored["state"] == "failed"
     assert stored["result"]["failure_stage"] == "proposal_validation"
     assert stored["result"]["automatic_replay"] is False
@@ -310,9 +312,11 @@ def test_mismatched_runner_evidence_closes_durable_task(tmp_path):
             objective="Reject evidence bound to another proposal.",
         )
 
-    stored = memory.get_task(
-        task_id=memory.list_tasks(project_id="project-a")[0]["task_id"],
-        project_id="project-a",
-    )
+    with memory._connect() as db:
+        task_id = db.execute(
+            "SELECT task_id FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()["task_id"]
+    stored = memory.get_task(task_id=task_id, project_id="project-a")
     assert stored["state"] == "failed"
     assert stored["result"]["failure_stage"] == "evidence_validation"
