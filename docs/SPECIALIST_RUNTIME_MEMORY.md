@@ -32,8 +32,9 @@ automatically promoted to trusted memory. Callers must explicitly add
 approved memories through `remember`.
 
 SQLite provides local persistence, not encryption, distributed coordination,
-tamper resistance, or multi-host guarantees. Protect the database file using
-the host application's storage and access controls.
+tamper resistance, or multi-host guarantees. The store rejects a symlink at the
+database path and restricts the database file to owner-only permissions on
+POSIX systems; the host must still protect its parent directory and backups.
 
 ## Provider independence and failure
 
@@ -46,7 +47,9 @@ work.
 ## Human authority and execution boundary
 
 High/critical risk tasks retain the human decision gate in the task plan.
-The runtime does not interpret that gate as approval. No tool execution is
+In addition, every `needs_review` or `failed` runtime result now sets
+`human_gate_required=true`, even when the original routing plan did not require
+a gate. The runtime does not interpret a gate as approval. No tool execution is
 authorized by a specialist response. A future execution adapter must have
 explicit allowlists, isolation, resource limits, captured outputs, and a
 separate human approval path.
