@@ -111,3 +111,59 @@ def test_search_node_limit_is_validated():
     problem = CNFProblem(variables=("P",), clauses=())
     with pytest.raises(ValueError, match="between 1 and 1,000,000"):
         solve_cnf(problem, max_search_nodes=0)
+
+
+def test_tseitin_dpll_proves_modus_ponens_from_formula_trees():
+    from model_council.engine.mathematical_logic import atom, implies
+    from model_council.engine.dpll_search import check_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = check_formula_entailment((p, implies(p, q)), q)
+    assert result.status == "entailed"
+    assert result.countermodel is None
+    assert result.search.status == "unsat"
+
+
+def test_tseitin_dpll_returns_countermodel_for_invalid_argument():
+    from model_council.engine.mathematical_logic import atom, implies
+    from model_council.engine.dpll_search import check_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = check_formula_entailment((implies(p, q),), p)
+    assert result.status == "counterexample_found"
+    assert result.countermodel == {"P": False, "Q": False}
+    assert result.search.status == "sat"
+
+
+def test_tseitin_dpll_checks_tautology_without_premises():
+    from model_council.engine.mathematical_logic import atom, disjunction, negate
+    from model_council.engine.dpll_search import check_formula_entailment
+
+    p = atom("P")
+    result = check_formula_entailment((), disjunction(p, negate(p)))
+    assert result.status == "entailed"
+
+
+def test_tseitin_encoding_handles_biconditional_and_nested_negation():
+    from model_council.engine.mathematical_logic import atom, iff, negate
+    from model_council.engine.dpll_search import check_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = check_formula_entailment(
+        (iff(p, q),), negate(iff(p, q))
+    )
+    assert result.status == "counterexample_found"
+    assert result.countermodel is not None
+    assert result.countermodel["P"] == result.countermodel["Q"]
+
+
+def test_formula_entailment_propagates_search_budget_as_unknown():
+    from model_council.engine.mathematical_logic import atom, conjunction
+    from model_council.engine.dpll_search import check_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = check_formula_entailment(
+        (), conjunction(p, q), max_search_nodes=1
+    )
+    assert result.status == "unknown"
+    assert result.assurance == "search_limit_reached"
