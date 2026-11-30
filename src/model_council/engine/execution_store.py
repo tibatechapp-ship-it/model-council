@@ -181,9 +181,7 @@ class SQLiteExecutionStore:
                         raise ExecutionStoreError(
                             "Idempotency key was already used for a different plan."
                         )
-                    return ExecutionSnapshot.model_validate(
-                        json.loads(existing["snapshot_json"])
-                    )
+                    return ExecutionSnapshot.model_validate_json(existing["snapshot_json"])
             try:
                 connection.execute(
                     """
@@ -304,7 +302,7 @@ class SQLiteExecutionStore:
             ).fetchone()
         if row is None:
             return None
-        return ExecutionSnapshot.model_validate(json.loads(row["snapshot_json"]))
+        return ExecutionSnapshot.model_validate_json(row["snapshot_json"])
 
     def recover_interrupted(self) -> list[ExecutionSnapshot]:
         """Fail closed for RUNNING work; never replay provider calls automatically.
@@ -321,9 +319,7 @@ class SQLiteExecutionStore:
                 (ExecutionStatus.RUNNING.value,),
             ).fetchall()
             for row in rows:
-                snapshot = ExecutionSnapshot.model_validate(
-                    json.loads(row["snapshot_json"])
-                )
+                snapshot = ExecutionSnapshot.model_validate_json(row["snapshot_json"])
                 event = ExecutionEvent(
                     sequence=len(snapshot.events) + 1,
                     event_type="failed",
