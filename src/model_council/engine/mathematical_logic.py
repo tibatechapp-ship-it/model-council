@@ -183,12 +183,10 @@ def check_entailment(
     """Check semantic entailment and return a countermodel when it fails."""
     if not 0 <= max_variables <= 12:
         raise ValueError("max_variables must be between 0 and 12.")
-    variables = tuple(sorted(
-        set(conclusion_symbols := formula_symbols(conclusion)).union(
-            *(set(formula_symbols(item)) for item in premises)
-        )
-    ))
-    del conclusion_symbols
+    variable_set = set(formula_symbols(conclusion))
+    for premise in premises:
+        variable_set.update(formula_symbols(premise))
+    variables = tuple(sorted(variable_set))
     if len(variables) > max_variables:
         raise ValueError(
             f"Argument has {len(variables)} variables; limit is {max_variables}."
