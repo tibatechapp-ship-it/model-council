@@ -111,8 +111,8 @@ def test_pair_version_mismatch_is_rejected_before_nonce_consumption(tmp_path):
     registry = LocalEvidenceRegistry(tmp_path / "evidence")
     pack, task = make_pack(registry)
     trust, replay, attestations = setup_review(pack, task, tmp_path)
-    left = make_run(task, pack, label="A", run_id="run-math-0001")
-    right = make_run(task, pack, label="B", run_id="run-math-0002")
+    left, left_evidence = bind_run(make_run(task, pack, label="A", run_id="run-math-0001"))
+    right, right_evidence = bind_run(make_run(task, pack, label="B", run_id="run-math-0002"))
     right["task_version"] = "9.9.9"
 
     with pytest.raises(ArtifactValidationError, match="task_version"):
@@ -124,5 +124,7 @@ def test_pair_version_mismatch_is_rejected_before_nonce_consumption(tmp_path):
             evidence_registry=registry,
             trust_store=trust,
             replay_store=replay,
+            left_protocol_evidence=left_evidence,
+            right_protocol_evidence=right_evidence,
         )
     assert replay.contains("oracle-review-nonce-00000001") is False

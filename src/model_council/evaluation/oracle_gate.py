@@ -114,6 +114,10 @@ def evaluate_oracle_gate(
             task=task,
             used_nonces=used_nonces if used_nonces is not None else replay_store,
         )
+        if used_nonces is not None:
+            contains = getattr(replay_store, "contains", None)
+            if callable(contains) and any(contains(item["nonce"]) for item in verified):
+                raise AttestationError("attestation nonce has already been used")
     except AttestationError:
         return OracleGateDecision(
             False, "rejected", "review_attestation_invalid", **base,

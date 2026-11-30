@@ -3,8 +3,9 @@ from __future__ import annotations
 import copy
 import hashlib
 
-import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+import pytest
 from admission_evidence_helpers import bind_run
 from test_oracle_gate import make_pack, setup_review
 
@@ -240,7 +241,7 @@ def test_late_campaign_failure_does_not_consume_any_pair_nonce(tmp_path):
         reviewer_id="reviewer-a",
         nonce="oracle-review-nonce-00000002",
     )
-    second_left, _ = bind_run(
+    second_left, second_left_evidence = bind_run(
         run(second_task, pack, label="A", run_id="run-A-0003")
     )
     second_right, second_right_evidence = bind_run(
