@@ -114,3 +114,29 @@ def test_invalid_plan_rejected_before_ledger_creation(inputs):
     bad = plan.model_copy(update={"max_total_tokens": 900})
     with pytest.raises(ValueError, match="rejected"):
         ExecutionLedger(profile, bad, bounded_policy)
+
+
+
+def test_unobserved_usage_is_unknown_not_zero(inputs):
+    ledger = ExecutionLedger(*inputs)
+    usage = ledger.snapshot().usage
+    assert usage.provider_calls is None
+    assert usage.total_tokens is None
+    assert usage.cost_usd is None
+    assert usage.elapsed_seconds is None
+
+
+def test_usd_budget_blocks_at_decision_gate_without_cost_telemetry(inputs):
+    profile, plan, policy = inputs
+    bounded_policy = policy.model_copy(update={
+        "cost_accounting_enforced": True,
+        "max_cost_usd": 3.0,
+    })
+    bounded_plan = plan.model_copy(update={"max_cost_usd": 2.0})
+    ledger = ExecutionLedger(profile, bounded_plan, bounded_policy)
+    ledger.start()
+    ledger.record_phase_completed("independent_positions")
+    ledger.record_phase_completed("red_team")
+    result = ledger.record_phase_completed("decision_gate")
+    assert result.status is ExecutionStatus.BLOCKED
+    assert "authoritative cost telemetry is unknown" in result.events[-1].detail

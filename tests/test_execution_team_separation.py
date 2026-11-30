@@ -17,12 +17,24 @@ def test_governance_team_is_not_inserted_into_deliberation_council():
         "security_cost_auditor",
     ]
     candidates = [
-        CandidateMember(member_id="delib", provider_family="echo", model_id="optimist"),
-        CandidateMember(member_id="g-chair", provider_family="echo", model_id="skeptic"),
-        CandidateMember(member_id="g-red", provider_family="echo", model_id="pragmatist"),
-        CandidateMember(member_id="g-evidence", provider_family="echo", model_id="optimist"),
-        CandidateMember(member_id="g-method", provider_family="echo", model_id="skeptic"),
-        CandidateMember(member_id="g-security", provider_family="echo", model_id="pragmatist"),
+        CandidateMember(
+            member_id="delib", provider_family="echo", model_id="optimist"
+        ),
+        CandidateMember(
+            member_id="g-chair", provider_family="echo", model_id="skeptic"
+        ),
+        CandidateMember(
+            member_id="g-red", provider_family="echo", model_id="pragmatist"
+        ),
+        CandidateMember(
+            member_id="g-evidence", provider_family="echo", model_id="optimist"
+        ),
+        CandidateMember(
+            member_id="g-method", provider_family="echo", model_id="skeptic"
+        ),
+        CandidateMember(
+            member_id="g-security", provider_family="echo", model_id="pragmatist"
+        ),
     ]
     profile = TaskProfile(
         objective="Audit a proposed engineering change.",

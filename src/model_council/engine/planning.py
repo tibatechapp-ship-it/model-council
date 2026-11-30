@@ -40,7 +40,10 @@ def propose_management_plan(
     candidate = candidates.get(chair_member_id)
     if candidate is None:
         raise PlanRejectedError(["Chair member is not allowlisted."])
-    if "chair" not in policy.allowed_roles and "chair" not in policy.allowed_governance_roles:
+    if (
+        "chair" not in policy.allowed_roles
+        and "chair" not in policy.allowed_governance_roles
+    ):
         raise PlanRejectedError(["Chair role is disabled by policy."])
     if candidate.capabilities and "chair" not in candidate.capabilities:
         raise PlanRejectedError(["Selected member lacks chair capability."])

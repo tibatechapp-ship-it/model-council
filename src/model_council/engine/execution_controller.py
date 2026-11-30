@@ -105,6 +105,25 @@ class ExecutionController:
                 ledger=ledger,
                 error="protocol_not_completed",
             )
+        governance = getattr(result, "governance", None)
+        if governance is not None:
+            governance_status = (
+                governance.get("status") if isinstance(governance, dict) else None
+            )
+            if governance_status == "blocked":
+                snapshot = ledger.block(
+                    "Independent governance gate returned blocked."
+                )
+                return ExecutionOutcome(
+                    snapshot=snapshot,
+                    result=result,
+                    ledger=ledger,
+                    error="governance_blocked",
+                )
+            if governance_status != "provisional_pass":
+                # Missing, malformed, or review_required governance output
+                # must never be silently treated as a pass.
+                ledger.human_approval_required = True
         ledger.record_phase_completed("council_protocol")
         snapshot = ledger.record_phase_completed("decision_gate")
         return ExecutionOutcome(

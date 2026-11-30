@@ -126,13 +126,19 @@ class ExecutionLedger:
         self._append("phase_completed", phase=phase)
         if phase == "decision_gate":
             if (
-                (self.plan.max_cost_usd is not None or self.policy.max_cost_usd is not None)
+                (
+                    self.plan.max_cost_usd is not None
+                    or self.policy.max_cost_usd is not None
+                )
                 and self.usage.cost_usd is None
             ):
                 self.status = ExecutionStatus.BLOCKED
                 self._append(
                     "blocked",
-                    detail="USD budget cannot be verified: authoritative cost telemetry is unknown.",
+                    detail=(
+                        "USD budget cannot be verified: authoritative cost "
+                        "telemetry is unknown."
+                    ),
                 )
                 return self.snapshot()
             self.status = (
@@ -212,6 +218,14 @@ class ExecutionLedger:
             f"tokens={updated.total_tokens}; cost_usd={updated.cost_usd}; "
             f"elapsed_seconds={updated.elapsed_seconds}"
         ))
+        return self.snapshot()
+
+    def block(self, reason: str) -> ExecutionSnapshot:
+        """Stop an active execution after a deterministic policy gate blocks."""
+        if self.status not in {ExecutionStatus.RUNNING, ExecutionStatus.CREATED}:
+            raise ValueError("Only active executions can be blocked.")
+        self.status = ExecutionStatus.BLOCKED
+        self._append("blocked", detail=reason[:1000])
         return self.snapshot()
 
     def record_human_approval(self, approved: bool) -> ExecutionSnapshot:

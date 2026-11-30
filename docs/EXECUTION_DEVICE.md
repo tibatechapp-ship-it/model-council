@@ -32,11 +32,15 @@ revision as separate management phases.
 - Provider-call counts and token usage remain `None` (unknown), not zero:
   the provider boundary does not yet expose authoritative usage telemetry.
   The ledger represents unobserved usage as `None`, never as zero.
+  Consequently, provider-call and total-token plan limits are policy-validated
+  but are not hard runtime-enforced until provider instrumentation exists.
 - The controller rejects USD budget plans until authoritative billing telemetry
   is available; a configured cost ceiling is not treated as enforceable merely
   because a policy field exists.
 - A non-completed protocol result or raised runtime exception is not recorded
   as successful completion.
+- A governance `blocked` outcome blocks execution; `review_required`, missing,
+  or malformed governance status forces the human decision gate.
 - High/critical stakes stop at the human decision gate. The returned
   `ExecutionOutcome` carries the in-memory ledger handle needed to record an
   explicit approval or denial.

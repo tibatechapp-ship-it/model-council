@@ -43,11 +43,13 @@ def make_inputs(stakes="low"):
     return profile, plan, policy
 
 
-def fake_completed_council(monkeypatch, status="completed"):
+def fake_completed_council(monkeypatch, status="completed", governance=None):
     class FakeCouncil:
         def deliberate(self, question):
             return SimpleNamespace(
-                status=SimpleNamespace(value=status), question=question
+                status=SimpleNamespace(value=status),
+                question=question,
+                governance=governance,
             )
     monkeypatch.setattr(
         "model_council.engine.execution_controller.build_council_from_plan",
@@ -151,3 +153,37 @@ def test_usd_cap_is_rejected_until_authoritative_billing_is_available():
         ExecutionController().execute(
             "Review this change.", profile, plan, policy
         )
+
+
+
+def test_governance_blocked_prevents_execution_completion(monkeypatch):
+    profile, plan, policy = make_inputs()
+    fake_completed_council(
+        monkeypatch, governance={"status": "blocked"}
+    )
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.BLOCKED
+    assert outcome.error == "governance_blocked"
+
+
+def test_governance_review_required_forces_human_gate(monkeypatch):
+    profile, plan, policy = make_inputs("low")
+    fake_completed_council(
+        monkeypatch, governance={"status": "review_required"}
+    )
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN
+    assert ExecutionController.decide(outcome, True).status is ExecutionStatus.COMPLETED
+
+
+def test_missing_governance_status_fails_closed_to_human_gate(monkeypatch):
+    profile, plan, policy = make_inputs("low")
+    fake_completed_council(monkeypatch, governance={})
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN
