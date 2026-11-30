@@ -126,7 +126,7 @@ connection.execute("BEGIN IMMEDIATE")
 connection.execute(
     "UPDATE executions SET status = ?, snapshot_json = ? "
     "WHERE execution_id = ?",
-    ("running", "{\\"uncommitted\\": true}", "crash-test-execution"),
+    ("running", "uncommitted", "crash-test-execution"),
 )
 os._exit(23)
 """
