@@ -17,6 +17,7 @@ def valid_task(split: str = "public_dev") -> dict:
     private = split == "private_validation"
     return {
         "task_id": "mc-math-0001",
+        "author_id": "author-opaque-1",
         "domain": "mathematics",
         "task_version": "1.0.0",
         "prompt": "Compute the exact value of 2 + 2.",
@@ -26,6 +27,10 @@ def valid_task(split: str = "public_dev") -> dict:
             "review_status": "human_verified",
             "description": "Independently checked exact arithmetic reference.",
             "evidence_ref": None,
+            "reviewer_ids": ["reviewer-opaque-2"],
+            "reviewed_at": "2026-11-30T00:10:00Z",
+            "review_method": "exact_recomputation",
+            "review_evidence_digest": "sha256:" + "c" * 64,
         },
         "grading_method": {"type": "exact_match", "grader_ref": None, "parameters": {}},
         "difficulty": "introductory",
