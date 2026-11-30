@@ -83,12 +83,15 @@ needed for this read-only validator. The exact configuration-file shape varies
 between MCP hosts, so map these command, arguments, working-directory, and
 transport fields into that host's schema.
 
-Important: the user's existing MCP Hub v0.1.0 is a read-only registry/catalog
-with discovery and diagnostic tools; it is not currently a generic subprocess
-runner for arbitrary indexed MCP servers. This PR therefore provides a
-standards-based stdio server and host configuration, but does not claim a live
-connection or execution through that MCP Hub. A catalog registration can be
-added after reviewing the Hub repository and its actual registration API.
+NEXUS Core's current `main` branch contains a generic
+`ExternalMCPClient` plus a dedicated adapter for the `mcp-hub` catalog
+service. That dedicated adapter has an explicit allowlist for the catalog's
+read-only tools; it is not a generic manager for arbitrary indexed MCP servers.
+This PR provides a standards-based MODEL-COUNCIL stdio server. A direct
+NEXUS Core connection would require an explicitly configured
+`ExternalServerConfig`, a reviewed tool allowlist, and a cross-repository
+integration test. None of those steps is claimed as complete here; this PR
+does not modify NEXUS Core or claim a live Hub connection.
 
 The server exposes two read-only tools:
 
