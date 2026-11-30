@@ -79,5 +79,6 @@ def validate_admitted_run_pair(
         "kind": "admitted-run-pair",
         "pair": pair,
         "oracle_admission": decision.to_dict(),
+        "budget_verification": pair["budget_verification"],
         "grading_authorized": True,
     }
