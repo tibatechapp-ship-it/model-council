@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED_PACKAGES = ("model-council", "mcp", "jsonschema", "pydantic", "pydantic-core", "httpx", "uvicorn")
+REQUIRED_PACKAGES = ("model-council", "fastapi", "mcp", "jsonschema", "pydantic", "pydantic-core", "httpx", "uvicorn")
 
 
 def package_versions() -> dict[str, str | None]:
