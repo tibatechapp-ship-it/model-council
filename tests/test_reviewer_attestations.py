@@ -105,7 +105,8 @@ def test_signature_cannot_be_replayed_for_changed_context(review_context, change
 def test_signature_tampering_is_rejected(review_context):
     private, _, task, trust = review_context
     attestation = make_attestation(private, task)
-    attestation["signature"] = attestation["signature"][:-2] + "AA"
+    signature = attestation["signature"]
+    attestation["signature"] = ("A" if signature[0] != "A" else "B") + signature[1:]
 
     with pytest.raises(AttestationError, match="signature"):
         verify_review_attestation(
