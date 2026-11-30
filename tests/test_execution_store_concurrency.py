@@ -8,8 +8,6 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-import pytest
-
 from model_council.engine.execution import (
     ExecutionEvent,
     ExecutionSnapshot,
