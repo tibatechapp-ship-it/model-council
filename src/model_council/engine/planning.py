@@ -47,7 +47,10 @@ def propose_management_plan(
     provider_class = registry.classes().get(candidate.provider_family)
     if provider_class is None:
         raise PlanRejectedError(["Configured chair provider is unavailable."])
-    if profile.privacy_class in {"confidential", "restricted"} and not provider_class.offline:
+    if (
+        profile.privacy_class in {"confidential", "restricted"}
+        and not provider_class.offline
+    ):
         raise PlanRejectedError([
             "Confidential/restricted task cannot be disclosed to an external provider."
         ])
@@ -59,7 +62,9 @@ def propose_management_plan(
             timeout=timeout_seconds,
         )
     except (KeyError, ValueError):
-        raise PlanRejectedError(["Configured chair provider could not be initialized."]) from None
+        raise PlanRejectedError(
+            ["Configured chair provider could not be initialized."]
+        ) from None
     if not provider.is_available():
         raise PlanRejectedError(["Chair provider credentials/configuration unavailable."])
 
@@ -102,6 +107,8 @@ def propose_management_plan(
     provider.timeout = timeout_seconds
     try:
         raw = provider.complete(request)
+        if not isinstance(raw, str) or len(raw) > 20000:
+            raise ValueError("Chair response exceeds the bounded output size.")
         decoded = json.loads(raw)
         plan = ManagementPlan.model_validate(decoded)
     except (json.JSONDecodeError, TypeError, ValidationError):
