@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+import jsonschema
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,12 +67,12 @@ def valid_run() -> dict:
 
 
 def test_run_schema_is_valid_json_schema_2020_12():
-    Draft202012Validator.check_schema(SCHEMA)
+    jsonschema.Draft202012Validator.check_schema(SCHEMA)
 
 
 def test_valid_blinded_run_record():
     errors = list(
-        Draft202012Validator(SCHEMA, format_checker=FormatChecker()).iter_errors(
+        jsonschema.Draft202012Validator(SCHEMA, format_checker=jsonschema.FormatChecker()).iter_errors(
             valid_run()
         )
     )
@@ -82,19 +82,19 @@ def test_valid_blinded_run_record():
 def test_run_record_rejects_host_or_secret_access():
     run = valid_run()
     run["execution_policy"]["secret_access"] = True
-    assert list(Draft202012Validator(SCHEMA).iter_errors(run))
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(run))
 
 
 def test_run_record_rejects_unblinded_model_identity_fields():
     run = valid_run()
     run["system"]["provider"] = "provider-name"
-    assert list(Draft202012Validator(SCHEMA).iter_errors(run))
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(run))
 
 
 def test_failed_run_cannot_be_marked_passed():
     run = valid_run()
     run["observed"]["status"] = "timeout"
-    assert list(Draft202012Validator(SCHEMA).iter_errors(run))
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(run))
 
 
 def test_ungraded_run_cannot_claim_score():
@@ -106,4 +106,4 @@ def test_ungraded_run_cannot_claim_score():
         "safety_violations": 0,
         "evidence_digest": None,
     }
-    assert list(Draft202012Validator(SCHEMA).iter_errors(run))
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(run))
