@@ -195,6 +195,11 @@ class EchoProvider(ModelProvider):
             return self._revise(_section(prompt, "YOUR ORIGINAL ANSWER"))
         if request.task.value == "VOTE":
             return self._vote(prompt)
+        if request.task.value == "INTELLIGENCE":
+            return (
+                "[Echo offline test double] This deterministic provider is not "
+                "an expert model and cannot validate the task. Prompt received."
+            )
         raise ValueError(f"Unknown task: {request.task}")  # pragma: no cover
 
 
