@@ -99,6 +99,20 @@ class AutonomousResearchEngine:
             if self.memory is not None and project_id is not None
             else None
         )
+        def close_failed_task(stage: str, error_type: str) -> None:
+            if self.memory is not None and project_id is not None and task_id:
+                self.memory.finish_task(
+                    task_id=task_id,
+                    project_id=project_id,
+                    state="failed",
+                    result={
+                        "session_id": session_id,
+                        "failure_stage": stage,
+                        "error_type": error_type,
+                        "automatic_replay": False,
+                    },
+                )
+
         cycles: list[ResearchCycle] = []
         evidence_records: list[ExperimentEvidence] = []
         seen_run_ids: set[str] = set()
@@ -130,6 +144,7 @@ class AutonomousResearchEngine:
                 stop_reason = "generator_declined_further_candidates"
                 break
             if proposal.proposal_id != session_id:
+                close_failed_task("proposal_validation", "ProposalSessionMismatch")
                 raise ValueError(
                     "Every candidate in a session must use its session proposal_id."
                 )
@@ -148,8 +163,10 @@ class AutonomousResearchEngine:
                 break
 
             if evidence.proposal_id != proposal.proposal_id:
+                close_failed_task("evidence_validation", "EvidenceProposalMismatch")
                 raise ValueError("Runner evidence does not match its proposal.")
             if evidence.run_id in seen_run_ids:
+                close_failed_task("evidence_validation", "DuplicateRunId")
                 raise ValueError("Experiment runner returned a duplicate run_id.")
             seen_run_ids.add(evidence.run_id)
             evidence_records.append(evidence)
