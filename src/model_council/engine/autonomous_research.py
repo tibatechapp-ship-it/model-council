@@ -80,6 +80,29 @@ class AutonomousResearchEngine:
         self.max_iterations = max_iterations
         self.memory = memory
 
+    def _fail_task(
+        self,
+        *,
+        task_id: str | None,
+        project_id: str | None,
+        session_id: str,
+        stage: str,
+        error: Exception,
+    ) -> None:
+        if self.memory is None or project_id is None or task_id is None:
+            return
+        self.memory.finish_task(
+            task_id=task_id,
+            project_id=project_id,
+            state="failed",
+            result={
+                "session_id": session_id,
+                "failure_stage": stage,
+                "error_type": type(error).__name__,
+                "automatic_replay": False,
+            },
+        )
+
     def run(
         self,
         *,
@@ -130,9 +153,17 @@ class AutonomousResearchEngine:
                 stop_reason = "generator_declined_further_candidates"
                 break
             if proposal.proposal_id != session_id:
-                raise ValueError(
+                error = ValueError(
                     "Every candidate in a session must use its session proposal_id."
                 )
+                self._fail_task(
+                    task_id=task_id,
+                    project_id=project_id,
+                    session_id=session_id,
+                    stage="proposal_validation",
+                    error=error,
+                )
+                raise error
 
             try:
                 evidence = self.experiment_runner(proposal)
@@ -144,13 +175,42 @@ class AutonomousResearchEngine:
                         runner_error=type(exc).__name__,
                     )
                 )
+                if self.memory is not None and project_id is not None and task_id:
+                    self.memory.checkpoint(
+                        task_id=task_id,
+                        project_id=project_id,
+                        stage="experiment_runner_failure",
+                        state="failed",
+                        notes={
+                            "iteration": iteration,
+                            "proposal_id": proposal.proposal_id,
+                            "error_type": type(exc).__name__,
+                            "automatic_replay": False,
+                        },
+                    )
                 stop_reason = "experiment_runner_failed"
                 break
 
             if evidence.proposal_id != proposal.proposal_id:
-                raise ValueError("Runner evidence does not match its proposal.")
+                error = ValueError("Runner evidence does not match its proposal.")
+                self._fail_task(
+                    task_id=task_id,
+                    project_id=project_id,
+                    session_id=session_id,
+                    stage="evidence_validation",
+                    error=error,
+                )
+                raise error
             if evidence.run_id in seen_run_ids:
-                raise ValueError("Experiment runner returned a duplicate run_id.")
+                error = ValueError("Experiment runner returned a duplicate run_id.")
+                self._fail_task(
+                    task_id=task_id,
+                    project_id=project_id,
+                    session_id=session_id,
+                    stage="evidence_validation",
+                    error=error,
+                )
+                raise error
             seen_run_ids.add(evidence.run_id)
             evidence_records.append(evidence)
             cycle = ResearchCycle(
