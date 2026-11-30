@@ -189,6 +189,13 @@ def verify_finite_model(
     max_assignment_checks: int = 100_000,
 ) -> FiniteModelVerification:
     """Independently check a complete finite interpretation against every clause."""
+    if not 1 <= max_assignment_checks <= 10_000_000:
+        return FiniteModelVerification(
+            valid=False,
+            checked_clauses=0,
+            checked_assignments=0,
+            reason="The independent checker assignment budget is invalid.",
+        )
     try:
         if certificate.input_digest != _digest(clauses):
             return FiniteModelVerification(
@@ -224,8 +231,14 @@ def verify_finite_model(
         for signature, values in function_items.items():
             if len(values) != expected_functions[signature]:
                 raise ValueError("Function table has the wrong size.")
-            if any(value < 0 or value >= domain_size for value in values):
-                raise ValueError("Function table contains an out-of-domain value.")
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value < 0
+                or value >= domain_size
+                for value in values
+            ):
+                raise ValueError("Function table contains an invalid domain value.")
         for signature, values in predicate_items.items():
             if len(values) != expected_predicates[signature]:
                 raise ValueError("Predicate table has the wrong size.")
