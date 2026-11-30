@@ -19,6 +19,8 @@ class DeliberationConfig(BaseModel):
     max_workers: int = Field(default=4, ge=1, le=16)
     #: Per-call provider timeout in seconds.
     timeout: float = Field(default=60.0, gt=0, le=600)
+    #: Whole-session wall-clock deadline in seconds (soft for custom providers).
+    max_duration_seconds: float = Field(default=180.0, gt=0, le=900)
     #: Sampling temperature handed to providers.
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     #: Per-call token budget handed to providers.
