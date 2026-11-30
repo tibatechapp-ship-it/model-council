@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, intelligence/specialist-runtime-memory-v2]
   pull_request:
     branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2]
 
