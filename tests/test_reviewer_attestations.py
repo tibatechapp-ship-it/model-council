@@ -317,5 +317,5 @@ def test_task_verification_uses_persistent_nonce_store(review_context, tmp_path)
 def test_attestation_domain_separator_uses_nul_terminator():
     from model_council.evaluation.reviewer_attestations import _DOMAIN
 
-    assert _DOMAIN.endswith(b"\\x00")
-    assert not _DOMAIN.endswith(b"\\\\0")
+    assert _DOMAIN.endswith(bytes([0]))
+    assert not _DOMAIN.endswith(bytes([92, 48]))
