@@ -167,3 +167,41 @@ def test_resolution_certificate_rejects_extra_fields():
             empty_clause_id="r000000",
             trusted=True,
         )
+
+
+def test_formula_entailment_returns_independently_verified_resolution_proof():
+    from model_council.engine.mathematical_logic import atom, implies
+    from model_council.engine.resolution_proofs import prove_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = prove_formula_entailment((p, implies(p, q)), q)
+    assert result.status == "entailed_verified"
+    assert result.search_status == "unsat"
+    assert result.certificate is not None
+    assert result.verification is not None
+    assert result.verification.valid
+    assert result.assurance == "independent_resolution_certificate_verified"
+
+
+def test_formula_entailment_returns_original_formula_countermodel():
+    from model_council.engine.mathematical_logic import atom, implies
+    from model_council.engine.resolution_proofs import prove_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = prove_formula_entailment((implies(p, q),), p)
+    assert result.status == "counterexample_found"
+    assert result.countermodel == {"P": False, "Q": False}
+    assert result.certificate is None
+
+
+def test_formula_proof_budget_exhaustion_is_unknown():
+    from model_council.engine.mathematical_logic import atom, implies
+    from model_council.engine.resolution_proofs import prove_formula_entailment
+
+    p, q = atom("P"), atom("Q")
+    result = prove_formula_entailment(
+        (p, implies(p, q)), q, max_resolution_steps=1
+    )
+    assert result.status == "unknown"
+    assert result.search_status == "unsat"
+    assert result.certificate is None
