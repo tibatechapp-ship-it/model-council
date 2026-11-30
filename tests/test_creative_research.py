@@ -281,3 +281,13 @@ def test_portfolio_rejects_duplicate_run_ids():
     second = evidence(run_id="duplicate")
     with pytest.raises(ValueError, match="unique"):
         rank_experiment_portfolio((first, second))
+
+
+def test_proposal_rejects_unknown_capability():
+    with pytest.raises(ValueError, match="unknown capability"):
+        proposal(allowed_capabilities=("run_shell",))
+
+
+def test_proposal_rejects_duplicate_capabilities():
+    with pytest.raises(ValueError, match="must be unique"):
+        proposal(allowed_capabilities=("run_tests", "run_tests"))
