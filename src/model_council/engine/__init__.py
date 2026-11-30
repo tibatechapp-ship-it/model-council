@@ -2,6 +2,18 @@
 
 from model_council.engine.agents import AgentManager, GovernanceReport
 from model_council.engine.config import DeliberationConfig
+from model_council.engine.creative_research import (
+    ExperimentAssessment,
+    ExperimentDecision,
+    ExperimentEvidence,
+    ExperimentProposal,
+    MetricComparison,
+    MetricDirection,
+    PlaybookVersion,
+    SandboxProfile,
+    approve_playbook,
+    assess_experiment,
+)
 from model_council.engine.council import Council, CouncilMember
 from model_council.engine.dpll_search import (
     CNFProblem,
@@ -125,6 +137,16 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "ExperimentAssessment",
+    "ExperimentDecision",
+    "ExperimentEvidence",
+    "ExperimentProposal",
+    "MetricComparison",
+    "MetricDirection",
+    "PlaybookVersion",
+    "SandboxProfile",
+    "approve_playbook",
+    "assess_experiment",
     "FirstOrderFormula",
     "FirstOrderLiteral",
     "ResolutionInference",
