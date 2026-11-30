@@ -18,8 +18,10 @@ def client(monkeypatch):
     return TestClient(create_app(), headers={"X-API-Key": TEST_API_KEY})
 
 
-def test_health_is_public(client):
-    response = client.get("/health")
+def test_health_is_public(monkeypatch):
+    monkeypatch.delenv("MODEL_COUNCIL_API_KEY", raising=False)
+    unauthenticated = TestClient(create_app())
+    response = unauthenticated.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "version": __version__}
 
