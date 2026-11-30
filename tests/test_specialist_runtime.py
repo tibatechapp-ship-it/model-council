@@ -408,6 +408,7 @@ def test_specialist_runtime_supplies_trusted_graph_counterevidence(tmp_path):
 
 
 def test_specialist_runtime_fails_closed_when_memory_retrieval_fails(tmp_path):
+    FakeProvider.calls = []
     memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
     runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
 
