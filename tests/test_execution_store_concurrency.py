@@ -1,6 +1,4 @@
 """Concurrency and crash-atomicity tests for the SQLite execution store."""
-from __future__ import annotations
-
 import concurrent.futures
 import datetime
 import sqlite3
