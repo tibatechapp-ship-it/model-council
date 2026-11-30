@@ -319,3 +319,27 @@ def test_attestation_domain_separator_uses_nul_terminator():
 
     assert _DOMAIN.endswith(bytes([0]))
     assert not _DOMAIN.endswith(bytes([92, 48]))
+
+
+def test_sqlite_replay_store_serializes_concurrent_duplicate_consumption(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    database = tmp_path / "concurrent-replay.sqlite3"
+    stores = [SQLiteReplayStore(database), SQLiteReplayStore(database)]
+    barrier = Barrier(2)
+    nonce = "nonce-concurrent-replay-00000001"
+
+    def consume(store):
+        barrier.wait(timeout=5)
+        try:
+            store.consume_many([nonce])
+            return "consumed"
+        except AttestationError:
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(consume, stores))
+
+    assert sorted(outcomes) == ["consumed", "rejected"]
+    assert stores[0].contains(nonce)
