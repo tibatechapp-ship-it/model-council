@@ -73,8 +73,8 @@ class MetricComparison(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(min_length=1, max_length=120)
-    baseline: float
-    candidate: float
+    baseline: float = Field(allow_inf_nan=False)
+    candidate: float = Field(allow_inf_nan=False)
     direction: MetricDirection
     minimum_improvement: float = Field(default=0.0, ge=0.0)
 
@@ -106,12 +106,16 @@ class ExperimentEvidence(BaseModel):
     def validate_verifier_provenance(self) -> ExperimentEvidence:
         if self.independent_verification_passed and not self.verifier_revision:
             raise ValueError("A passing independent verifier requires its revision.")
+        metric_names = [metric.name for metric in self.metrics]
+        if len(metric_names) != len(set(metric_names)):
+            raise ValueError("Metric names must be unique within an evidence record.")
         return self
 
 
 class ExperimentAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    evidence_run_id: str = Field(min_length=1, max_length=100)
     decision: ExperimentDecision
     reasons: tuple[str, ...]
     eligible_for_human_review: bool
@@ -138,9 +142,13 @@ def assess_experiment(evidence: ExperimentEvidence) -> ExperimentAssessment:
             else ExperimentDecision.REJECTED
         )
         return ExperimentAssessment(
-            decision=decision, reasons=tuple(reasons), eligible_for_human_review=False
+            evidence_run_id=evidence.run_id,
+            decision=decision,
+            reasons=tuple(reasons),
+            eligible_for_human_review=False
         )
     return ExperimentAssessment(
+        evidence_run_id=evidence.run_id,
         decision=ExperimentDecision.ACCEPTED_FOR_REVIEW,
         reasons=("All declared metrics improved and independent evidence passed.",),
         eligible_for_human_review=True,
@@ -167,6 +175,8 @@ class PlaybookVersion(BaseModel):
             raise ValueError(
                 "Playbook versions require an accepted evidence assessment."
             )
+        if self.assessment.evidence_run_id not in self.source_run_ids:
+            raise ValueError("Playbook source runs must include its assessed evidence run.")
         if self.human_approved != bool(self.approved_by):
             raise ValueError("Approval state and reviewer identity must agree.")
         return self
