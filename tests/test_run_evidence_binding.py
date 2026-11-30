@@ -121,3 +121,13 @@ def test_binding_requires_v2_run_identity():
     run["schema_version"] = 1
     with pytest.raises(ProtocolRunBindingError, match="schema_version 2"):
         create_run_bound_protocol_evidence(serialize_protocol_evidence(_result()), run)
+
+
+def test_run_binding_rejects_duplicate_keys_in_protocol_json():
+    duplicate_document = (
+        '{"payload": {}, "payload": {}, "payload_sha256": "sha256:'
+        + "0" * 64
+        + '"}'
+    )
+    with pytest.raises(ProtocolRunBindingError, match="duplicate JSON object key"):
+        create_run_bound_protocol_evidence(duplicate_document, _run())
