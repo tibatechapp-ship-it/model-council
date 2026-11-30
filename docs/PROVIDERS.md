@@ -76,3 +76,24 @@ register_provider(MyProvider)
 After registration, `"myprovider:my-model"` works in the CLI, the API and
 `Council.from_specs` alike. See `providers/http.py` for a ready-made
 `post_json` helper with retries and typed errors.
+
+
+## Completion telemetry contract
+
+Providers may expose a typed `ProviderCompletion` through
+`ModelProvider.complete_with_metadata(request)`. It contains completion text,
+optional input/output token counts, an optional provider request ID, and an
+explicit usage provenance state.
+
+The backward-compatible base implementation calls the existing
+`complete()` method and reports token counts and request ID as unavailable.
+It does not estimate token usage from text length. A provider may set
+`usage_source="provider_reported"` only when it parses the corresponding
+fields from that provider's response. Both token counts must be present for
+`has_reported_usage` to be true.
+
+This contract is telemetry plumbing only. It does not yet alter the existing
+council execution path, calculate monetary cost, or claim that all built-in
+providers report usage. Provider-specific response parsing and contract tests
+must be added separately before a benchmark runner can rely on their usage
+fields.
