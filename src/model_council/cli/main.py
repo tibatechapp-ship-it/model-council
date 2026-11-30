@@ -18,12 +18,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from model_council import __version__
 from model_council.cli.render import render_providers, render_summary
 from model_council.domain.models import CouncilStatus
 from model_council.engine import Council, DeliberationConfig
-from model_council.engine.results import DeliberationResult
 from model_council.engine.intelligence import (
     TaskComplexity,
     TaskDomain,
@@ -31,6 +31,7 @@ from model_council.engine.intelligence import (
     TaskSpec,
 )
 from model_council.engine.project_memory import ProjectMemoryStore
+from model_council.engine.results import DeliberationResult
 from model_council.engine.specialist_runtime import SpecialistRuntime
 
 _DEMO_QUESTION = (
@@ -188,7 +189,7 @@ def _run_agent_command(args: argparse.Namespace) -> int:
             requires_execution=args.requires_execution,
             requires_external_evidence=args.requires_external_evidence,
         )
-        database = args.memory_db.replace("~", str(__import__("pathlib").Path.home()), 1)
+        database = Path(args.memory_db).expanduser()
         memory = ProjectMemoryStore(database)
         runtime = SpecialistRuntime(memory=memory)
         result = runtime.run(
