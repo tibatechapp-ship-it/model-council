@@ -129,15 +129,28 @@ Interactive OpenAPI docs ship at `/docs`. Credentials are read from the **server
 - **Data retention**: the API store is bounded and process-local by design; there is no database by default.
 - Read the full [Security Policy](SECURITY.md) and [docs/PROTOCOL.md](docs/PROTOCOL.md) for threat-model notes.
 
-## Development
+## Development environment
+
+Requires Python 3.11 or newer. The locked Linux CI matrix currently verifies
+Python 3.11.18, 3.12.16, 3.13.18, 3.14.10, and 3.15.2.
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q          # 69 tests, fully offline
-ruff check .                 # lint (E, F, I, B, UP)
+uv sync --locked --extra dev
+uv run --locked --extra dev python -m pytest -q
+uv run --locked --extra dev ruff check .
 ```
 
-CI runs the suite on Python 3.10/3.11/3.12/3.13 plus a Ruff job - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+To install and launch the read-only MCP validation server:
+
+```bash
+uv sync --locked --extra mcp --extra tooling
+uv run --locked --extra mcp --extra tooling model-council-mcp
+```
+
+For Android, use the Termux-specific notes and physical-device diagnostic in
+[docs/DEVELOPMENT_ENVIRONMENT.md](docs/DEVELOPMENT_ENVIRONMENT.md). Linux CI
+tests 117 cases on Python 3.11-3.15, checks Ruff lint/formatting, and audits
+locked dependencies with pip-audit.
 
 ## Project layout
 
@@ -148,7 +161,7 @@ src/model_council/
 ├── engine/       # config, protocol, voting, disagreement, transcripts, Council facade
 ├── api/          # FastAPI app, schemas, bounded in-memory store
 └── cli/          # argparse CLI + terminal rendering
-tests/            # 69 offline tests across all layers
+tests/            # offline unit, validator, and MCP transport tests
 docs/             # architecture, protocol, providers, API, CLI references
 examples/         # runnable scripts
 ```
