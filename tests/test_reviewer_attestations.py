@@ -244,7 +244,7 @@ def test_dual_verified_rejects_duplicate_reviewer_attestations():
         pack_version="1.0.0", task=task, reviewer_id="reviewer-a",
         nonce="nonce-reviewer-a-00000003",
     )
-    with pytest.raises(AttestationError, match="not trusted|exact declared reviewer set"):
+    with pytest.raises(AttestationError, match="already been used"):
         verify_task_review_attestations(
             [attestation, attestation], trust_store=trust, pack_id="sealed-code",
             pack_version="1.0.0", task=task,
