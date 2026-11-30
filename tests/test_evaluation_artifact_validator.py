@@ -36,6 +36,19 @@ def valid_task() -> dict:
     }
 
 
+def valid_run_v2(label: str) -> dict:
+    run = valid_run(label)
+    run["schema_version"] = 2
+    run["observed"].update(
+        {
+            "usage_status": "complete",
+            "cost_status": "measured",
+            "retry_status": "tracked",
+        }
+    )
+    return run
+
+
 def valid_pack() -> dict:
     return {"pack_id": "mc-math-core", "pack_version": "1.0.0",
             "created_at": "2026-11-30T00:00:00Z", "split": "public_dev",
@@ -159,7 +172,11 @@ def test_packaged_schemas_match_public_contract_schemas():
     root = Path(__file__).resolve().parents[1]
     package_schemas = root / "src" / "model_council" / "schemas"
     public_schemas = root / "schemas"
-    for name in ("sealed-task-pack.schema.json", "evaluation-run.schema.json"):
+    for name in (
+        "sealed-task-pack.schema.json",
+        "evaluation-run.schema.json",
+        "evaluation-run-v2.schema.json",
+    ):
         assert (package_schemas / name).read_bytes() == (public_schemas / name).read_bytes()
 
 
@@ -251,3 +268,76 @@ def test_oracle_review_evidence_reference_rejects_paths_and_urls():
     pack["tasks"][0]["oracle"]["review_evidence_ref"] = "https://example.invalid/private-review"
     with pytest.raises(ArtifactValidationError, match="failed schema validation"):
         validate_task_pack_data(pack)
+
+
+def test_v2_complete_measurements_allow_verified_budget_admission():
+    result = validate_run_pair_data(valid_run_v2("A"), valid_run_v2("B"))
+    assert result["valid"] is True
+    assert result["budget_verification"]["status"] == "verified"
+    assert result["grading_authorized"] is True
+    assert result["budget_verification"]["by_blind_label"]["A"] == {
+        "token_budget": "verified",
+        "cost_budget": "verified",
+        "duration_budget": "verified",
+        "retry_budget": "verified",
+    }
+
+
+def test_v2_unavailable_measurements_remain_null_and_block_budget_authorization():
+    left, right = valid_run_v2("A"), valid_run_v2("B")
+    for run in (left, right):
+        observed = run["observed"]
+        observed.update(
+            {
+                "input_tokens": None,
+                "output_tokens": None,
+                "usage_status": "unavailable",
+                "cost_usd": None,
+                "cost_status": "unavailable",
+                "retries": None,
+                "retry_status": "unavailable",
+            }
+        )
+    result = validate_run_pair_data(left, right)
+    assert result["valid"] is True
+    assert result["budget_verification"]["status"] == "not_evaluable"
+    assert result["grading_authorized"] is False
+    assert result["budget_verification"]["by_blind_label"]["A"] == {
+        "token_budget": "not_evaluable",
+        "cost_budget": "not_evaluable",
+        "duration_budget": "verified",
+        "retry_budget": "not_evaluable",
+    }
+
+
+def test_v2_partial_usage_is_preserved_without_token_budget_pass():
+    left, right = valid_run_v2("A"), valid_run_v2("B")
+    for run in (left, right):
+        run["observed"]["input_tokens"] = 100
+        run["observed"]["output_tokens"] = None
+        run["observed"]["usage_status"] = "partial"
+    result = validate_run_pair_data(left, right)
+    assert result["budget_verification"]["by_blind_label"]["A"]["token_budget"] == "not_evaluable"
+    assert result["grading_authorized"] is False
+
+
+def test_v2_usage_status_cannot_claim_complete_with_missing_counts():
+    left, right = valid_run_v2("A"), valid_run_v2("B")
+    left["observed"]["output_tokens"] = None
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_run_pair_data(left, right)
+
+
+def test_v2_unknown_cost_cannot_be_represented_as_zero():
+    left, right = valid_run_v2("A"), valid_run_v2("B")
+    left["observed"]["cost_status"] = "unavailable"
+    left["observed"]["cost_usd"] = 0.0
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_run_pair_data(left, right)
+
+
+def test_v2_known_token_budget_overrun_is_rejected():
+    left, right = valid_run_v2("A"), valid_run_v2("B")
+    left["observed"]["input_tokens"] = 4097
+    with pytest.raises(ArtifactValidationError, match="token total"):
+        validate_run_pair_data(left, right)
