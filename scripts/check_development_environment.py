@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = ("fastapi", "uvicorn", "pydantic", "httpx", "pytest", "ruff", "jsonschema", "pip-audit")
+REQUIRED = ("fastapi", "uvicorn", "pydantic", "httpx", "pytest", "ruff", "jsonschema", "pip-audit", "uv")
 
 
 def python_version_issues(version: tuple[int, int, int], *, strict_latest: bool = False) -> list[str]:
@@ -40,11 +40,9 @@ def inspect_environment(*, require_mcp: bool = False, strict_latest: bool = Fals
                 errors.append(f"Required package is missing: {name}")
 
     commands = {name: shutil.which(name) for name in ("uv", "ruff", "pip-audit")}
-    for name in ("ruff", "pip-audit"):
+    for name in ("uv", "ruff", "pip-audit"):
         if commands[name] is None:
             errors.append(f"Required command is not on PATH: {name}")
-    if commands["uv"] is None:
-        warnings.append("uv is not on PATH; install it from the official Astral distribution.")
 
     try:
         from jsonschema import Draft202012Validator
