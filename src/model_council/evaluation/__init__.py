@@ -15,7 +15,7 @@ from model_council.evaluation.evidence_registry import (
     LocalEvidenceRegistry,
 )
 from model_council.evaluation.oracle_gate import OracleGateDecision, evaluate_oracle_gate
-from model_council.evaluation.paired import (
+from model_council.evaluation.protocol_evidence import (\n    ProtocolEvidenceError,\n    build_protocol_evidence,\n    serialize_protocol_evidence,\n    verify_protocol_evidence,\n)\nfrom model_council.evaluation.paired import (
     EvaluationError,
     evaluate_jsonl,
     evaluate_records,
@@ -42,12 +42,12 @@ __all__ = [
     "EvidenceNotFoundError",
     "EvidenceRegistryError",
     "LocalEvidenceRegistry",
-    "OracleGateDecision",
+    "OracleGateDecision",\n    "ProtocolEvidenceError",
     "ReviewerKey",
     "ReviewerTrustStore",
     "SQLiteReplayStore",
     "SQLiteReviewerTrustStore",
-    "build_review_payload",
+    "build_protocol_evidence",\n    "serialize_protocol_evidence",\n    "verify_protocol_evidence",\n    "build_review_payload",
     "public_key_fingerprint",
     "sign_review_attestation",
     "verify_review_attestation",
