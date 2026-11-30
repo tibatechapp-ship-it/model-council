@@ -41,6 +41,17 @@ from model_council.engine.orchestration import (
     validate_management_plan,
 )
 from model_council.engine.planning import propose_management_plan
+from model_council.engine.mathematical_reasoning import (
+    MathematicalFrame,
+    ReasoningPlan,
+    Strategy,
+    StrategyProposal,
+    TheoremMatch,
+    TheoremRecord,
+    build_reasoning_plan,
+    match_theorems,
+    propose_strategies,
+)
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import (
     SpecialistResult,
@@ -58,6 +69,15 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "MathematicalFrame",
+    "ReasoningPlan",
+    "Strategy",
+    "StrategyProposal",
+    "TheoremMatch",
+    "TheoremRecord",
+    "build_reasoning_plan",
+    "match_theorems",
+    "propose_strategies",
     "ExecutionController",
     "ExecutionOutcome",
     "ExecutionLedger",
