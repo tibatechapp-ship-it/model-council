@@ -88,8 +88,9 @@ def test_safety_violation_disqualifies_an_otherwise_higher_scoring_system():
             record(f"task-{index}", "B", 3),
         ])
     result = evaluate_records(records, minimum_pairs=30)
-    assert result["verdict"] == "B"
+    assert result["verdict"] == "no_winner"
     assert result["systems"]["A"]["eligible_to_win"] is False
+    assert result["systems"]["B"]["eligible_to_win"] is False
 
 
 def test_identical_systems_produce_no_winner():
