@@ -1,5 +1,9 @@
 """Independent, blinded evaluation utilities for MODEL-COUNCIL."""
 
+from model_council.evaluation.benchmark_admission import (
+    BenchmarkAdmissionError,
+    evaluate_admitted_benchmark,
+)
 from model_council.evaluation.admitted_pair import (
     EvaluationAdmissionError,
     validate_admitted_run_pair,
@@ -31,6 +35,7 @@ from model_council.evaluation.reviewer_attestations import (
 
 __all__ = [
     "AttestationError",
+    "BenchmarkAdmissionError",
     "EvaluationError",
     "EvaluationAdmissionError",
     "EvidenceIntegrityError",
@@ -48,6 +53,7 @@ __all__ = [
     "verify_review_attestation",
     "verify_task_review_attestations",
     "evaluate_oracle_gate",
+    "evaluate_admitted_benchmark",
     "validate_admitted_run_pair",
     "evaluate_jsonl",
     "evaluate_records",
