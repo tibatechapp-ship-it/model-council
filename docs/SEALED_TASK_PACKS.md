@@ -37,6 +37,6 @@ Validate execution evidence against `schemas/evaluation-run.schema.json`. A run 
 
 The public run record deliberately excludes provider/model names. Keep the mapping from blind labels to actual system identities in a separate access-controlled unblinding record; never store credentials or raw secrets in a run record. A fingerprint identifies a configuration for pairing but does not prove that two systems are independent.
 
-The schema rejects host/secret access, unrestricted network modes, unknown identity fields, and a passing result for failed executions. It validates record shape only: it does not execute tasks, enforce budgets, create a sandbox, verify timestamps or digests, or provide tamper-evident storage. The runner must enforce those controls and verify artifact hashes before emitting records.
+The schema rejects host/secret access, unrestricted network modes, unknown identity fields, and any numeric grade or pass result on timed-out, errored, or cancelled executions. Such records may remain ungraded or be marked for adjudication without a score. It validates record shape only: it does not execute tasks, enforce budgets, create a sandbox, verify timestamps or digests, or provide tamper-evident storage. The runner must enforce those controls and verify artifact hashes before emitting records.
 
 A pair is eligible for analysis only when both runs share the same pair ID, task ID/version, pack version, harness/grader versions and comparable budgets. Missing, timed-out, refused, or ungraded runs must be reported explicitly, not silently dropped.
