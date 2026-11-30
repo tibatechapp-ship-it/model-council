@@ -50,7 +50,6 @@ from model_council.engine.orchestration import (
     build_council_from_plan,
     validate_management_plan,
 )
-from model_council.engine.planning import propose_management_plan
 from model_council.engine.mathematical_logic import (
     EntailmentResult,
     LogicFormula,
@@ -81,6 +80,7 @@ from model_council.engine.mathematical_reasoning import (
     match_theorems,
     propose_strategies,
 )
+from model_council.engine.planning import propose_management_plan
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import (
     SpecialistResult,
