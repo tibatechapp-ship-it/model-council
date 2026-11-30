@@ -90,7 +90,8 @@
             "reviewer_ids",
             "reviewed_at",
             "review_method",
-            "review_evidence_digest"
+            "review_evidence_digest",
+            "review_evidence_ref"
           ],
           "properties": {
             "kind": {
@@ -144,6 +145,11 @@
             "review_evidence_digest": {
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "review_evidence_ref": {
+              "type": "string",
+              "pattern": "^review-artifact://[A-Za-z0-9][A-Za-z0-9._-]{7,127}$",
+              "description": "Opaque reference resolved by the evaluator's private evidence registry; never embed a storage URL, filesystem path, or secret."
             }
           },
           "additionalProperties": false,
