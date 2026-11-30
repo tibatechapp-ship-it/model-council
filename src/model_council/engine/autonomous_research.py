@@ -105,12 +105,27 @@ class AutonomousResearchEngine:
         stop_reason = "iteration_budget_exhausted"
 
         for iteration in range(1, self.max_iterations + 1):
-            proposal = self.proposal_generator(
-                objective=objective,
-                proposal_id=session_id,
-                iteration=iteration,
-                prior_evidence=tuple(evidence_records),
-            )
+            try:
+                proposal = self.proposal_generator(
+                    objective=objective,
+                    proposal_id=session_id,
+                    iteration=iteration,
+                    prior_evidence=tuple(evidence_records),
+                )
+            except Exception as exc:  # noqa: BLE001 - proposal adapter boundary
+                if self.memory is not None and project_id is not None and task_id:
+                    self.memory.finish_task(
+                        task_id=task_id,
+                        project_id=project_id,
+                        state="failed",
+                        result={
+                            "session_id": session_id,
+                            "failure_stage": "proposal_generation",
+                            "error_type": type(exc).__name__,
+                            "automatic_replay": False,
+                        },
+                    )
+                raise
             if proposal is None:
                 stop_reason = "generator_declined_further_candidates"
                 break
