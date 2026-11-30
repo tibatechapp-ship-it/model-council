@@ -68,7 +68,9 @@ class TaskSpec(BaseModel):
     risk: TaskRisk = TaskRisk.MEDIUM
     requires_execution: bool = False
     requires_external_evidence: bool = False
-    privacy_class: Literal["public", "internal", "confidential", "restricted"] = (\n        "internal"\n    )
+    privacy_class: Literal["public", "internal", "confidential", "restricted"] = (
+        "internal"
+    )
     constraints: tuple[str, ...] = Field(default=(), max_length=40)
 
 
@@ -89,11 +91,16 @@ class IntelligencePlan(BaseModel):
             raise ValueError("Expert roles must be unique.")
         if ExpertRole.INDEPENDENT_REVIEWER not in self.experts:
             raise ValueError("Every plan requires an independent reviewer.")
-        if (\n            self.task.risk in {TaskRisk.HIGH, TaskRisk.CRITICAL}\n            and not self.human_gate_required\n        ):
+        if (
+            self.task.risk in {TaskRisk.HIGH, TaskRisk.CRITICAL}
+            and not self.human_gate_required
+        ):
             raise ValueError("High/critical tasks require a human decision gate.")
         if self.task.complexity in {TaskComplexity.EXPERT, TaskComplexity.FRONTIER}:
             if not self.independent_verification:
-                raise ValueError(\n                    "Expert/frontier tasks require independent verification."\n                )
+                raise ValueError(
+                    "Expert/frontier tasks require independent verification."
+                )
         return self
 
 
@@ -129,9 +136,13 @@ class VerificationAssessment(BaseModel):
             raise ValueError("Evidence-backed statuses require evidence references.")
         if self.status == VerificationStatus.VERIFIED:
             if self.producer_id is not None and self.producer_id == self.verifier_id:
-                raise ValueError(\n                    "A producer cannot independently verify its own claim."\n                )
+                raise ValueError(
+                    "A producer cannot independently verify its own claim."
+                )
         if self.status == VerificationStatus.UNVERIFIABLE and not self.limitations:
-            raise ValueError(\n                "Unverifiable claims must state why verification is unavailable."\n            )
+            raise ValueError(
+                "Unverifiable claims must state why verification is unavailable."
+            )
         return self
 
 
