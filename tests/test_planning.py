@@ -47,7 +47,7 @@ def profile():
         domain="software_security",
         stakes="high",
         privacy_class="internal",
-        required_roles=["chair", "red_team"],
+        required_roles=["analyst", "domain_expert"],
     )
 
 
@@ -60,11 +60,15 @@ def policy():
                 model_id="planner", capabilities=["chair"],
             ),
             CandidateMember(
-                member_id="red-1", provider_family="stub-chair",
-                model_id="reviewer", capabilities=["red_team"],
+                member_id="analyst-1", provider_family="stub-chair",
+                model_id="analyst", capabilities=["analyst"],
+            ),
+            CandidateMember(
+                member_id="expert-1", provider_family="stub-chair",
+                model_id="expert", capabilities=["domain_expert"],
             ),
         ],
-        allowed_roles=["chair", "red_team"],
+        allowed_roles=["analyst", "domain_expert"],
         max_wall_time_seconds=120,
         max_provider_calls=10,
         max_total_tokens=8000,
@@ -73,14 +77,13 @@ def policy():
 
 def valid_payload():
     return {
-        "rationale": "Independent review followed by an adversarial challenge.",
+        "rationale": "Independent analysis followed by the supported council protocol.",
         "assignments": [
-            {"role": "chair", "member_id": "chair-1"},
-            {"role": "red_team", "member_id": "red-1"},
+            {"role": "analyst", "member_id": "analyst-1"},
+            {"role": "domain_expert", "member_id": "expert-1"},
         ],
-        "phase_order": [
-            "independent_positions", "red_team", "decision_gate"
-        ],
+        "governance_assignments": [],
+        "phase_order": ["council_protocol", "decision_gate"],
         "max_wall_time_seconds": 90,
         "max_provider_calls": 8,
         "max_total_tokens": 6000,
@@ -94,7 +97,7 @@ def test_chair_proposal_is_single_call_then_locally_validated(profile, policy):
     plan = propose_management_plan(
         profile, policy, chair_member_id="chair-1", registry=registry
     )
-    assert plan.assignments[0].member_id == "chair-1"
+    assert plan.assignments[0].member_id == "analyst-1"
     assert len(registry.calls) == 1
     assert registry.calls[0].task.value == "GOVERNANCE"
     assert registry.calls[0].temperature == 0.0
@@ -144,7 +147,7 @@ def test_confidential_task_refuses_external_provider_before_resolution(policy):
         domain="engineering",
         stakes="critical",
         privacy_class="confidential",
-        required_roles=["chair", "red_team"],
+        required_roles=["analyst", "domain_expert"],
     )
 
     class ExternalProvider(StubChair):
@@ -179,6 +182,18 @@ def test_invalid_timeout_rejected_before_provider_call(profile, policy, timeout)
 def test_oversized_chair_output_is_rejected(profile, policy):
     registry = StubRegistry("x" * 20001)
     with pytest.raises(PlanRejectedError, match="strict JSON"):
+        propose_management_plan(
+            profile, policy, chair_member_id="chair-1", registry=registry
+        )
+
+
+def test_unimplemented_management_phases_are_rejected(profile, policy):
+    payload = valid_payload()
+    payload["phase_order"] = [
+        "independent_positions", "evidence_review", "decision_gate"
+    ]
+    registry = StubRegistry(json.dumps(payload))
+    with pytest.raises(PlanRejectedError, match="only currently executable"):
         propose_management_plan(
             profile, policy, chair_member_id="chair-1", registry=registry
         )

@@ -9,6 +9,10 @@ from model_council.engine.execution import (
     ExecutionStatus,
     UsageRecord,
 )
+from model_council.engine.execution_controller import (
+    ExecutionController,
+    ExecutionOutcome,
+)
 from model_council.engine.orchestration import (
     CandidateMember,
     ManagementPlan,
@@ -30,6 +34,8 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "ExecutionController",
+    "ExecutionOutcome",
     "ExecutionLedger",
     "ExecutionSnapshot",
     "ExecutionStatus",

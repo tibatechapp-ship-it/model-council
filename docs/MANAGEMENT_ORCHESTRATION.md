@@ -75,3 +75,23 @@ Freeze benchmark cases, answer keys, evidence packets, model versions, prompts, 
 - **M6 — Adoption review:** human review of benchmark report; candidate stays shadow-only unless all gates pass.
 
 Every milestone requires code review, tests, CI evidence, security review, and an explicit statement of what remains unimplemented. Green CI alone is not permission to merge or release.
+
+## M2 runtime adapter — current implementation
+
+The execution device now has a constrained runtime controller. It accepts only
+`council_protocol -> decision_gate`, because the current ProtocolRunner exposes
+the four deliberation phases as one public operation. The controller records
+that operation only after it returns a completed result; runtime exceptions and
+partial results are not marked as successful. Unsupported management-phase
+graphs are rejected before provider resolution.
+
+Deliberation assignments and governance assignments are now separate. The
+governance team must contain all five distinct roles and cannot reuse a member
+ID already assigned to deliberation. The governance reviewers are constructed
+separately from the deliberation seats.
+
+The controller records measured elapsed wall time. Provider-call count, token
+usage, and USD billing remain unknown until the provider boundary exposes
+authoritative telemetry. The ledger remains in-memory, and custom providers
+may outlive a timeout in background threads. This is an M2 atomic adapter, not
+the final durable execution service.

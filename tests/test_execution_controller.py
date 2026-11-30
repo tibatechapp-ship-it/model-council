@@ -1,0 +1,141 @@
+"""Tests for the observed atomic execution controller."""
+from types import SimpleNamespace
+
+import pytest
+
+from model_council.engine.execution import ExecutionStatus
+from model_council.engine.execution_controller import ExecutionController
+from model_council.engine.orchestration import (
+    CandidateMember,
+    ManagementPlan,
+    PlanPolicy,
+    PlanRejectedError,
+    TaskProfile,
+)
+
+
+def make_inputs(stakes="low"):
+    profile = TaskProfile(
+        objective="Assess a bounded software change.",
+        domain="engineering",
+        stakes=stakes,
+        privacy_class="public",
+        required_roles=["reviewer"],
+    )
+    policy = PlanPolicy(
+        allowed_members=[
+            CandidateMember(member_id="m1", provider_family="echo", model_id="optimist")
+        ],
+        allowed_roles=["reviewer"],
+        max_wall_time_seconds=30,
+        max_provider_calls=10,
+        max_total_tokens=1000,
+    )
+    plan = ManagementPlan(
+        rationale="Run the currently supported council protocol.",
+        assignments=[{"role": "reviewer", "member_id": "m1"}],
+        phase_order=["council_protocol", "decision_gate"],
+        max_wall_time_seconds=20,
+        max_provider_calls=8,
+        max_total_tokens=800,
+        stop_conditions=["Stop if the runtime fails."],
+    )
+    return profile, plan, policy
+
+
+def fake_completed_council(monkeypatch, status="completed"):
+    class FakeCouncil:
+        def deliberate(self, question):
+            return SimpleNamespace(
+                status=SimpleNamespace(value=status), question=question
+            )
+    monkeypatch.setattr(
+        "model_council.engine.execution_controller.build_council_from_plan",
+        lambda *args, **kwargs: FakeCouncil(),
+    )
+
+
+def test_controller_records_only_observed_atomic_protocol(monkeypatch):
+    profile, plan, policy = make_inputs()
+    fake_completed_council(monkeypatch)
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.result.question == "Review this change."
+    assert outcome.snapshot.status is ExecutionStatus.COMPLETED
+    completed = [
+        e.phase for e in outcome.snapshot.events
+        if e.event_type == "phase_completed"
+    ]
+    assert completed == ["council_protocol", "decision_gate"]
+    usage = [
+        e for e in outcome.snapshot.events if e.event_type == "usage_recorded"
+    ]
+    assert len(usage) == 1
+    assert outcome.snapshot.usage.provider_calls == 0
+    assert outcome.snapshot.usage.total_tokens == 0
+
+
+def test_high_stakes_waits_for_explicit_human_decision(monkeypatch):
+    profile, plan, policy = make_inputs("high")
+    fake_completed_council(monkeypatch)
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.AWAITING_HUMAN
+    assert ExecutionController.decide(outcome, True).status is ExecutionStatus.COMPLETED
+
+
+def test_human_denial_blocks_execution(monkeypatch):
+    profile, plan, policy = make_inputs("critical")
+    fake_completed_council(monkeypatch)
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert ExecutionController.decide(outcome, False).status is ExecutionStatus.BLOCKED
+
+
+def test_unsupported_phase_graph_rejected_before_provider_resolution():
+    profile, plan, policy = make_inputs()
+    bad = plan.model_copy(update={
+        "phase_order": ["independent_positions", "red_team", "decision_gate"]
+    })
+    class CountingRegistry:
+        calls = 0
+        def get(self, *args, **kwargs):
+            self.calls += 1
+            raise AssertionError("must not resolve providers")
+    registry = CountingRegistry()
+    with pytest.raises(PlanRejectedError, match="Unsupported execution graph"):
+        ExecutionController(registry).execute(
+            "Review this change.", profile, bad, policy
+        )
+    assert registry.calls == 0
+
+
+def test_runtime_failure_is_not_recorded_as_completed(monkeypatch):
+    profile, plan, policy = make_inputs()
+    class FakeCouncil:
+        def deliberate(self, question):
+            raise TimeoutError("sensitive provider details")
+    monkeypatch.setattr(
+        "model_council.engine.execution_controller.build_council_from_plan",
+        lambda *args, **kwargs: FakeCouncil(),
+    )
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.FAILED
+    assert outcome.snapshot.events[-1].event_type == "failed"
+    assert outcome.result is None
+    assert "sensitive" not in (outcome.error or "")
+
+
+def test_partial_protocol_result_is_not_marked_completed(monkeypatch):
+    profile, plan, policy = make_inputs()
+    fake_completed_council(monkeypatch, status="partial")
+    outcome = ExecutionController().execute(
+        "Review this change.", profile, plan, policy
+    )
+    assert outcome.snapshot.status is ExecutionStatus.FAILED
+    assert outcome.error == "protocol_not_completed"

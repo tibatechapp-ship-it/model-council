@@ -27,6 +27,7 @@ class TaskProfile(StrictModel):
     constraints: list[str] = Field(default_factory=list, max_length=20)
     unknowns: list[str] = Field(default_factory=list, max_length=20)
     required_roles: list[str] = Field(min_length=1, max_length=5)
+    required_governance_roles: list[str] = Field(default_factory=list, max_length=5)
 
     @model_validator(mode="after")
     def unique_roles(self):
@@ -34,6 +35,10 @@ class TaskProfile(StrictModel):
             raise ValueError("required_roles must be unique")
         if any(not role.strip() or len(role) > 64 for role in self.required_roles):
             raise ValueError("required_roles contain an invalid role")
+        if len(set(self.required_governance_roles)) != len(self.required_governance_roles):
+            raise ValueError("required_governance_roles must be unique")
+        if any(not role.strip() or len(role) > 64 for role in self.required_governance_roles):
+            raise ValueError("required_governance_roles contain an invalid role")
         return self
 
 
@@ -53,9 +58,10 @@ class ManagementPlan(StrictModel):
     rationale: str = Field(min_length=3, max_length=3000)
     assignments: list[RoleAssignment] = Field(min_length=1, max_length=10)
     phase_order: list[Literal[
-        "independent_positions", "evidence_review", "red_team",
-        "methodology_review", "revision", "decision_gate"
-    ]] = Field(min_length=1, max_length=6)
+        "council_protocol", "independent_positions", "evidence_review",
+        "red_team", "methodology_review", "revision", "decision_gate"
+    ]] = Field(min_length=1, max_length=7)
+    governance_assignments: list[RoleAssignment] = Field(default_factory=list, max_length=5)
     max_wall_time_seconds: int = Field(ge=1, le=900)
     max_provider_calls: int = Field(ge=1, le=50)
     max_total_tokens: int = Field(ge=1, le=100000)
@@ -66,7 +72,10 @@ class ManagementPlan(StrictModel):
     def unique_assignments_and_phases(self):
         roles = [item.role for item in self.assignments]
         if len(roles) != len(set(roles)):
-            raise ValueError("each role may be assigned only once")
+            raise ValueError("each deliberation role may be assigned only once")
+        governance_roles = [item.role for item in self.governance_assignments]
+        if len(governance_roles) != len(set(governance_roles)):
+            raise ValueError("each governance role may be assigned only once")
         if len(self.phase_order) != len(set(self.phase_order)):
             raise ValueError("phase_order must not contain duplicates")
         if any(not item.strip() or len(item) > 300 for item in self.stop_conditions):
@@ -77,6 +86,12 @@ class ManagementPlan(StrictModel):
 class PlanPolicy(StrictModel):
     allowed_members: list[CandidateMember] = Field(min_length=1, max_length=10)
     allowed_roles: list[str] = Field(min_length=1, max_length=10)
+    allowed_governance_roles: list[str] = Field(
+        default_factory=lambda: [
+            "chair", "red_team", "evidence_auditor",
+            "methodology_auditor", "security_cost_auditor"
+        ], max_length=5
+    )
     max_wall_time_seconds: int = Field(default=180, ge=1, le=900)
     max_provider_calls: int = Field(default=20, ge=1, le=50)
     max_total_tokens: int = Field(default=20000, ge=1, le=100000)
@@ -90,6 +105,12 @@ class PlanPolicy(StrictModel):
             raise ValueError("allowed member IDs must be unique")
         if len(self.allowed_roles) != len(set(self.allowed_roles)):
             raise ValueError("allowed roles must be unique")
+        governance_roles = {
+            "chair", "red_team", "evidence_auditor",
+            "methodology_auditor", "security_cost_auditor",
+        }
+        if set(self.allowed_governance_roles) != governance_roles:
+            raise ValueError("the current governance runtime requires its exact five-role team")
         return self
 
 
@@ -113,21 +134,35 @@ def validate_management_plan(
     if set(profile.required_roles) - allowed_roles:
         errors.append("Task requires roles not enabled by policy.")
     assigned_roles = {item.role for item in plan.assignments}
-    if not plan.phase_order or plan.phase_order[0] != "independent_positions":
-        errors.append("Plan must begin with independent positions.")
+    atomic_protocol = plan.phase_order[0] == "council_protocol" if plan.phase_order else False
+    if atomic_protocol and plan.phase_order != ["council_protocol", "decision_gate"]:
+        errors.append("The current runtime supports council_protocol followed by decision_gate only.")
+    if not atomic_protocol and (not plan.phase_order or plan.phase_order[0] != "independent_positions"):
+        errors.append("Plan must begin with independent positions or the atomic council protocol.")
     if not plan.phase_order or plan.phase_order[-1] != "decision_gate":
         errors.append("Plan must end with the decision gate.")
-    if "red_team" in profile.required_roles and "red_team" not in plan.phase_order:
+    if not atomic_protocol and "red_team" in profile.required_roles and "red_team" not in plan.phase_order:
         errors.append("A red-team role requires a red-team challenge phase.")
     if (
-        "methodology_auditor" in profile.required_roles
+        not atomic_protocol
+        and "methodology_auditor" in profile.required_roles
         and "methodology_review" not in plan.phase_order
     ):
         errors.append(
             "A methodology auditor requires a methodology review phase."
         )
     if assigned_roles != set(profile.required_roles):
-        errors.append("Plan assignments must exactly match required task roles.")
+        errors.append("Plan assignments must exactly match required deliberation roles.")
+    governance_roles = {item.role for item in plan.governance_assignments}
+    required_governance = set(profile.required_governance_roles)
+    if governance_roles != required_governance:
+        errors.append("Governance assignments must exactly match required governance roles.")
+    governance_team = {
+        "chair", "red_team", "evidence_auditor",
+        "methodology_auditor", "security_cost_auditor",
+    }
+    if required_governance and required_governance != governance_team:
+        errors.append("The current governance runtime requires all five distinct governance roles.")
 
     selected: list[CandidateMember] = []
     for assignment in plan.assignments:
@@ -144,8 +179,20 @@ def validate_management_plan(
                     f"for role {assignment.role}."
                 )
 
-    if len({item.member_id for item in selected}) != len(selected):
-        errors.append("A member cannot fill more than one role.")
+    for assignment in plan.governance_assignments:
+        if assignment.role not in policy.allowed_governance_roles:
+            errors.append(f"Governance role is not permitted: {assignment.role}.")
+        member = allowed.get(assignment.member_id)
+        if member is None:
+            errors.append(f"Unknown or unavailable governance member: {assignment.member_id}.")
+        else:
+            selected.append(member)
+            if member.capabilities and assignment.role not in member.capabilities:
+                errors.append(f"Member {member.member_id} lacks governance capability for {assignment.role}.")
+
+    all_assigned_ids = [item.member_id for item in plan.assignments + plan.governance_assignments]
+    if len(set(all_assigned_ids)) != len(all_assigned_ids):
+        errors.append("A provider member cannot fill both deliberation and governance roles or multiple seats.")
     if len(selected) > len(policy.allowed_members):
         errors.append("Selected member count exceeds the allowlist.")
     if plan.max_wall_time_seconds > policy.max_wall_time_seconds:
@@ -245,4 +292,30 @@ def build_council_from_plan(
             )
         )
 
-    return Council(members=members, config=config, registry=registry)
+    governance_specs = None
+    if plan.governance_assignments:
+        governance_specs = {
+            assignment.role: (
+                f"{candidates[assignment.member_id].provider_family}:"
+                f"{candidates[assignment.member_id].model_id}"
+            )
+            for assignment in plan.governance_assignments
+        }
+        # Resolve and preflight the separate governance team without confusing
+        # its members with the deliberation seats.
+        from model_council.providers import parse_member_spec
+        for spec in governance_specs.values():
+            provider_name, model = parse_member_spec(spec)
+            try:
+                provider = registry.get(provider_name, model=model)
+            except (KeyError, ValueError) as exc:
+                raise PlanRejectedError(
+                    [f"Configured governance provider unavailable: {type(exc).__name__}"]
+                ) from None
+            if not provider.is_available():
+                raise PlanRejectedError(["Governance provider credentials/configuration unavailable."])
+
+    return Council(
+        members=members, config=config, registry=registry,
+        governance_specs=governance_specs,
+    )
