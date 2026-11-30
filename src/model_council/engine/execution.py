@@ -1,0 +1,202 @@
+"""Deterministic execution ledger for approved management plans.
+
+This module records lifecycle and resource facts only. It does not invoke
+providers, execute tools, or treat a model's proposed phase as permission.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import Field
+
+from model_council.engine.orchestration import (
+    ManagementPlan,
+    PlanPolicy,
+    PlanRejectedError,
+    PlanValidation,
+    StrictModel,
+    TaskProfile,
+    validate_management_plan,
+)
+
+
+class ExecutionStatus(str, Enum):
+    CREATED = "created"
+    RUNNING = "running"
+    AWAITING_HUMAN = "awaiting_human"
+    COMPLETED = "completed"
+    BLOCKED = "blocked"
+    FAILED = "failed"
+
+
+class UsageRecord(StrictModel):
+    provider_calls: int = Field(default=0, ge=0)
+    total_tokens: int = Field(default=0, ge=0)
+    cost_usd: float = Field(default=0.0, ge=0)
+    elapsed_seconds: float = Field(default=0.0, ge=0)
+
+
+class ExecutionEvent(StrictModel):
+    sequence: int = Field(ge=1)
+    event_type: Literal[
+        "created", "started", "phase_completed", "usage_recorded",
+        "human_approval_granted", "human_approval_denied",
+        "completed", "blocked", "failed",
+    ]
+    phase: str | None = None
+    detail: str = Field(default="", max_length=1000)
+    timestamp: datetime
+
+
+class ExecutionSnapshot(StrictModel):
+    execution_id: str
+    status: ExecutionStatus
+    current_phase_index: int
+    usage: UsageRecord
+    events: list[ExecutionEvent]
+    human_approval_required: bool
+    human_approved: bool
+
+
+class ExecutionLedger:
+    """Fail-closed, in-memory lifecycle ledger for one validated plan.
+
+    Persistence and provider execution are deliberately separate follow-up
+    concerns. A ledger instance is not a durable audit store.
+    """
+
+    def __init__(
+        self,
+        profile: TaskProfile,
+        plan: ManagementPlan,
+        policy: PlanPolicy,
+        *,
+        execution_id: str | None = None,
+    ) -> None:
+        validation: PlanValidation = validate_management_plan(profile, plan, policy)
+        if not validation.accepted:
+            raise PlanRejectedError(validation.errors)
+        self.profile = profile
+        self.plan = plan
+        self.policy = policy
+        self.execution_id = execution_id or str(uuid4())
+        self.status = ExecutionStatus.CREATED
+        self.current_phase_index = -1
+        self.usage = UsageRecord()
+        self.human_approval_required = profile.stakes in {"high", "critical"}
+        self.human_approved = False
+        self.events: list[ExecutionEvent] = []
+        self._append("created", detail="Validated plan accepted; no provider work performed.")
+
+    def _append(self, event_type: str, *, phase: str | None = None, detail: str = "") -> None:
+        self.events.append(ExecutionEvent(
+            sequence=len(self.events) + 1,
+            event_type=event_type,
+            phase=phase,
+            detail=detail,
+            timestamp=datetime.now(timezone.utc),
+        ))
+
+    def start(self) -> ExecutionSnapshot:
+        if self.status is not ExecutionStatus.CREATED:
+            raise ValueError("Execution can only be started once.")
+        self.status = ExecutionStatus.RUNNING
+        self._append("started")
+        return self.snapshot()
+
+    def record_phase_completed(self, phase: str) -> ExecutionSnapshot:
+        if self.status is not ExecutionStatus.RUNNING:
+            raise ValueError("A phase can only complete while execution is running.")
+        expected_index = self.current_phase_index + 1
+        if expected_index >= len(self.plan.phase_order):
+            raise ValueError("No phases remain in this plan.")
+        expected = self.plan.phase_order[expected_index]
+        if phase != expected:
+            raise ValueError(f"Out-of-order phase: expected {expected}.")
+        self.current_phase_index = expected_index
+        self._append("phase_completed", phase=phase)
+        if phase == "decision_gate":
+            self.status = (
+                ExecutionStatus.AWAITING_HUMAN
+                if self.human_approval_required and not self.human_approved
+                else ExecutionStatus.COMPLETED
+            )
+            if self.status is ExecutionStatus.COMPLETED:
+                self._append("completed")
+        return self.snapshot()
+
+    def record_usage(
+        self,
+        *,
+        provider_calls: int = 0,
+        total_tokens: int = 0,
+        cost_usd: float = 0.0,
+        elapsed_seconds: float = 0.0,
+    ) -> ExecutionSnapshot:
+        if self.status is not ExecutionStatus.RUNNING:
+            raise ValueError("Usage can only be recorded while execution is running.")
+        if min(provider_calls, total_tokens, cost_usd, elapsed_seconds) < 0:
+            raise ValueError("Usage deltas cannot be negative.")
+        updated = UsageRecord(
+            provider_calls=self.usage.provider_calls + provider_calls,
+            total_tokens=self.usage.total_tokens + total_tokens,
+            cost_usd=self.usage.cost_usd + cost_usd,
+            elapsed_seconds=self.usage.elapsed_seconds + elapsed_seconds,
+        )
+        violations = []
+        if updated.provider_calls > self.plan.max_provider_calls:
+            violations.append("provider-call ceiling exceeded")
+        if updated.total_tokens > self.plan.max_total_tokens:
+            violations.append("token ceiling exceeded")
+        if updated.elapsed_seconds > self.plan.max_wall_time_seconds:
+            violations.append("wall-time ceiling exceeded")
+        if self.plan.max_cost_usd is not None:
+            if not self.policy.cost_accounting_enforced or self.policy.max_cost_usd is None:
+                violations.append("USD accounting is not enforceable")
+            elif updated.cost_usd > min(self.plan.max_cost_usd, self.policy.max_cost_usd):
+                violations.append("USD cost ceiling exceeded")
+        if violations:
+            self.status = ExecutionStatus.BLOCKED
+            self._append("blocked", detail="; ".join(violations))
+            return self.snapshot()
+        self.usage = updated
+        self._append("usage_recorded", detail=(
+            f"provider_calls={provider_calls}; tokens={total_tokens}; "
+            f"cost_usd={cost_usd}; elapsed_seconds={elapsed_seconds}"
+        ))
+        return self.snapshot()
+
+    def record_human_approval(self, approved: bool) -> ExecutionSnapshot:
+        if self.status is not ExecutionStatus.AWAITING_HUMAN:
+            raise ValueError("Human approval is only accepted at the decision gate.")
+        if approved:
+            self.human_approved = True
+            self.status = ExecutionStatus.COMPLETED
+            self._append("human_approval_granted")
+            self._append("completed")
+        else:
+            self.status = ExecutionStatus.BLOCKED
+            self._append("human_approval_denied")
+            self._append("blocked", detail="Human approval denied.")
+        return self.snapshot()
+
+    def fail(self, reason: str) -> ExecutionSnapshot:
+        if self.status not in {ExecutionStatus.RUNNING, ExecutionStatus.CREATED}:
+            raise ValueError("Only active executions can fail.")
+        self.status = ExecutionStatus.FAILED
+        self._append("failed", detail=reason[:1000])
+        return self.snapshot()
+
+    def snapshot(self) -> ExecutionSnapshot:
+        return ExecutionSnapshot(
+            execution_id=self.execution_id,
+            status=self.status,
+            current_phase_index=self.current_phase_index,
+            usage=self.usage,
+            events=list(self.events),
+            human_approval_required=self.human_approval_required,
+            human_approved=self.human_approved,
+        )
