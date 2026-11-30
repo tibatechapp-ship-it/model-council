@@ -102,3 +102,21 @@ def test_arabic_project_memory_is_searchable(memory):
         project_id="مشروع-ألف", query="استعادة SQLite بعد التعطل"
     )
     assert len(matches) == 1
+
+
+def test_recovery_marks_interrupted_tasks_for_review_without_replay(memory):
+    first = memory.start_task(project_id="alpha", objective="Inspect the parser failure.")
+    second = memory.start_task(project_id="beta", objective="Review the API boundary.")
+    assert memory.recover_interrupted_tasks(project_id="alpha") == 1
+    assert memory.get_task(task_id=first, project_id="alpha")["state"] == "needs_review"
+    assert memory.get_task(task_id=second, project_id="beta")["state"] == "running"
+    result = memory.get_task(task_id=first, project_id="alpha")["result"]
+    assert result["automatic_replay"] is False
+    assert memory.recover_interrupted_tasks() == 1
+    assert memory.get_task(task_id=second, project_id="beta")["state"] == "needs_review"
+
+
+def test_memory_schema_version_is_declared(tmp_path):
+    store = ProjectMemoryStore(tmp_path / "schema.sqlite3")
+    with store._connect() as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
