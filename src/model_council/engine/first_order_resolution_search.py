@@ -79,6 +79,13 @@ class FirstOrderEntailmentResult(BaseModel):
     verification: FirstOrderResolutionVerification | None = None
     search_steps: int = Field(ge=0)
     assurance: str
+    input_formula_digest: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$"
+    )
+    clauses: tuple[Clause, ...] | None = None
+    standardized_variables: tuple[str, ...] = ()
+    skolem_symbols: tuple[str, ...] = ()
+    skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 def _term_key(term: Term) -> tuple:
@@ -354,8 +361,19 @@ def prove_first_order_entailment(
             status="clausification_budget_exceeded",
             search_steps=0,
             assurance=cnf.reason,
+            input_formula_digest=cnf.input_digest,
+            standardized_variables=cnf.standardized_variables,
+            skolem_symbols=cnf.skolem_symbols,
+            skolem_dependencies=cnf.skolem_dependencies,
         )
 
+    provenance = {
+        "input_formula_digest": cnf.input_digest,
+        "clauses": cnf.clauses,
+        "standardized_variables": cnf.standardized_variables,
+        "skolem_symbols": cnf.skolem_symbols,
+        "skolem_dependencies": cnf.skolem_dependencies,
+    }
     search = build_first_order_resolution_refutation(
         cnf.clauses,
         max_resolution_steps=max_resolution_steps,
@@ -368,12 +386,14 @@ def prove_first_order_entailment(
             status="no_refutation_found",
             search_steps=search.generated_steps,
             assurance=search.assurance,
+            **provenance,
         )
     if search.status == "unknown" or search.certificate is None:
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
             assurance=search.assurance,
+            **provenance,
         )
 
     verification = verify_first_order_resolution_refutation(
@@ -386,6 +406,7 @@ def prove_first_order_entailment(
             verification=verification,
             search_steps=search.generated_steps,
             assurance="Independent proof replay rejected the generated certificate.",
+            **provenance,
         )
     return FirstOrderEntailmentResult(
         status="entailed_verified",
@@ -393,4 +414,5 @@ def prove_first_order_entailment(
         verification=verification,
         search_steps=search.generated_steps,
         assurance="A first-order resolution refutation was independently replayed.",
+        **provenance,
     )
