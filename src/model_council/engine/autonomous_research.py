@@ -7,7 +7,6 @@ injected runner whose isolation and authorization remain external obligations.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
