@@ -187,3 +187,18 @@ def test_failed_execution_may_be_preserved_for_adjudication_without_score():
     result = validate_run_pair_data(left, right)
     assert result["valid"] is True
     assert result["grading_statuses"]["A"] == "needs_adjudication"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("score", None),
+        ("passed", None),
+        ("evidence_digest", None),
+    ],
+)
+def test_graded_run_requires_score_pass_result_and_evidence(field: str, value):
+    left, right = valid_run("A"), valid_run("B")
+    left["grading"][field] = value
+    with pytest.raises(ArtifactValidationError, match="failed schema validation"):
+        validate_run_pair_data(left, right)
