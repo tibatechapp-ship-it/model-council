@@ -18,7 +18,15 @@ With real providers (keys via environment variables)::
 """
 
 from model_council.engine import (
-    CandidateMember,\n    ManagementPlan,\n    PlanPolicy,\n    PlanValidation,\n    RoleAssignment,\n    TaskProfile,\n    validate_management_plan,\n    Council,\n    CouncilMember,
+    CandidateMember,
+    ManagementPlan,
+    PlanPolicy,
+    PlanValidation,
+    RoleAssignment,
+    TaskProfile,
+    validate_management_plan,
+    Council,
+    CouncilMember,
     DeliberationConfig,
     DeliberationResult,
 )
@@ -30,7 +38,15 @@ from model_council.providers import (
 __version__ = "20.0.0"
 
 __all__ = [
-    "CandidateMember",\n    "ManagementPlan",\n    "PlanPolicy",\n    "PlanValidation",\n    "RoleAssignment",\n    "TaskProfile",\n    "validate_management_plan",\n    "Council",\n    "CouncilMember",
+    "CandidateMember",
+    "ManagementPlan",
+    "PlanPolicy",
+    "PlanValidation",
+    "RoleAssignment",
+    "TaskProfile",
+    "validate_management_plan",
+    "Council",
+    "CouncilMember",
     "DeliberationConfig",
     "DeliberationResult",
     "ProviderRegistry",
