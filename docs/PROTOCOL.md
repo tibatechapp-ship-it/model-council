@@ -131,8 +131,10 @@ self-reference.
 | --- | --- |
 | Member fails in any phase | Recorded in `result.errors` (phase + message), member excluded from later phases, session continues |
 | All members fail | `status = failed`, no winner declared |
-| Some members fail | `status = partial`, survivors complete the protocol |
+| Some members fail | `status = partial`, surviving members continue; fewer than 3 survivors means no Borda winner |
 | Fewer than 2 active members at critique time | Critique/revision skipped, vote skipped, no winner |
+| Fewer than 3 active members at tally time | No Borda winner is declared |
+| More than 10 configured members | Rejected before execution; supported pseudonyms are A-J |
 | Unparsable ballot | Ballot kept with `counted=False` |
 
 ## Limits (stated honestly)
