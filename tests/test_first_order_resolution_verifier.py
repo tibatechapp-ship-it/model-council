@@ -78,3 +78,9 @@ def test_rejects_cyclic_forged_substitution():
         update={"substitution": {"x": function("f", variable("x"))}}
     )
     assert not verify_first_order_resolution_inference(left, right, forged)
+
+
+def test_rejects_negative_parent_indices():
+    left, right, inference = example()
+    forged = inference.model_copy(update={"left_index": -1})
+    assert not verify_first_order_resolution_inference(left, right, forged)
