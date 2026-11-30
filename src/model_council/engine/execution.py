@@ -89,9 +89,14 @@ class ExecutionLedger:
         self.human_approval_required = profile.stakes in {"high", "critical"}
         self.human_approved = False
         self.events: list[ExecutionEvent] = []
-        self._append("created", detail="Validated plan accepted; no provider work performed.")
+        self._append(
+            "created",
+            detail="Validated plan accepted; no provider work performed.",
+        )
 
-    def _append(self, event_type: str, *, phase: str | None = None, detail: str = "") -> None:
+    def _append(
+        self, event_type: str, *, phase: str | None = None, detail: str = ""
+    ) -> None:
         self.events.append(ExecutionEvent(
             sequence=len(self.events) + 1,
             event_type=event_type,
@@ -154,11 +159,19 @@ class ExecutionLedger:
         if updated.elapsed_seconds > self.plan.max_wall_time_seconds:
             violations.append("wall-time ceiling exceeded")
         if self.plan.max_cost_usd is not None:
-            if not self.policy.cost_accounting_enforced or self.policy.max_cost_usd is None:
+            if (
+                not self.policy.cost_accounting_enforced
+                or self.policy.max_cost_usd is None
+            ):
                 violations.append("USD accounting is not enforceable")
-            elif updated.cost_usd > min(self.plan.max_cost_usd, self.policy.max_cost_usd):
+            elif updated.cost_usd > min(
+                self.plan.max_cost_usd, self.policy.max_cost_usd
+            ):
                 violations.append("USD cost ceiling exceeded")
-        elif self.policy.cost_accounting_enforced and self.policy.max_cost_usd is not None:
+        elif (
+            self.policy.cost_accounting_enforced
+            and self.policy.max_cost_usd is not None
+        ):
             if updated.cost_usd > self.policy.max_cost_usd:
                 violations.append("USD policy cost ceiling exceeded")
         if violations:
