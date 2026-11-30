@@ -149,7 +149,7 @@ def test_oracle_gate_rejects_evidence_digest_mismatch_before_consuming_nonce(tmp
     )
     assert denied.approved is False
     assert denied.reason_code == "evidence_digest_mismatch"
-    assert replay.contains(attestations[0]["payload"]) is False
+    assert replay.contains("oracle-review-nonce-00000001") is False
 
 
 def test_oracle_gate_rejects_missing_evidence_and_unknown_tasks(tmp_path):
