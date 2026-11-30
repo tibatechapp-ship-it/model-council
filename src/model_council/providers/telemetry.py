@@ -7,7 +7,8 @@ usage remains missing and must not be converted into a benchmark-ready zero.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 
 class ProviderTelemetryError(ValueError):
