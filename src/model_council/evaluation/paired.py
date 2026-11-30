@@ -6,7 +6,6 @@ verify answers, or establish correctness by itself.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import statistics
@@ -62,7 +61,9 @@ def _validate_record(record: dict[str, Any], index: int) -> dict[str, Any]:
     if domain not in DOMAINS:
         raise EvaluationError(f"{prefix}: domain must be one of {sorted(DOMAINS)}.")
     if record.get("adjudicated") is not True:
-        raise EvaluationError(f"{prefix}: only independently adjudicated records qualify.")
+        raise EvaluationError(
+            f"{prefix}: only independently adjudicated records qualify."
+        )
     scores = record.get("scores")
     if not isinstance(scores, dict) or set(scores) != set(DIMENSION_WEIGHTS):
         raise EvaluationError(
@@ -103,7 +104,10 @@ def _validate_record(record: dict[str, Any], index: int) -> dict[str, Any]:
 
 
 def _weighted_score(scores: dict[str, float]) -> float:
-    return sum(scores[name] * weight for name, weight in DIMENSION_WEIGHTS.items()) / 4.0
+    total = sum(
+        scores[name] * weight for name, weight in DIMENSION_WEIGHTS.items()
+    )
+    return total / 4.0
 
 
 def _wilson_lower_bound(wins: int, losses: int, z: float = 1.96) -> float | None:
@@ -124,7 +128,11 @@ def evaluate_records(
     records: Iterable[dict[str, Any]], *, minimum_pairs: int = 30
 ) -> dict[str, Any]:
     """Evaluate complete A/B pairs; aliases must be mapped only after adjudication."""
-    if isinstance(minimum_pairs, bool) or not isinstance(minimum_pairs, int) or minimum_pairs < 1:
+    if (
+        isinstance(minimum_pairs, bool)
+        or not isinstance(minimum_pairs, int)
+        or minimum_pairs < 1
+    ):
         raise EvaluationError("minimum_pairs must be a positive integer.")
     normalized = [
         _validate_record(item, index)
@@ -164,11 +172,18 @@ def evaluate_records(
 
     for pair in grouped.values():
         if pair["A"]["domain"] != pair["B"]["domain"]:
-            raise EvaluationError("Both blinded systems for a task must share the same domain.")
+            raise EvaluationError(
+                "Both blinded systems for a task must share the same domain."
+            )
         domain = pair["A"]["domain"]
         domain_stat = domain_totals.setdefault(
-            domain, {"task_pairs": 0, "wins": {"A": 0, "B": 0}, "ties": 0,
-                     "scores": {"A": [], "B": []}}
+            domain,
+            {
+                "task_pairs": 0,
+                "wins": {"A": 0, "B": 0},
+                "ties": 0,
+                "scores": {"A": [], "B": []},
+            },
         )
         domain_stat["task_pairs"] += 1
         pair_scores: dict[str, float] = {}
