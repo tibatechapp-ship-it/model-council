@@ -26,7 +26,9 @@ def python_version_issues(version: tuple[int, int, int], *, strict_latest: bool 
     return issues
 
 
-def inspect_environment(*, require_mcp: bool = False, strict_latest: bool = False, full_toolchain: bool = False) -> dict[str, Any]:
+def inspect_environment(
+    *, require_mcp: bool = False, strict_latest: bool = False, full_toolchain: bool = False
+) -> dict[str, Any]:
     errors = python_version_issues(sys.version_info[:3], strict_latest=strict_latest)
     warnings: list[str] = []
     packages: dict[str, str | None] = {}
