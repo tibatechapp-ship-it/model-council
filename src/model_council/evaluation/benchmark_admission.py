@@ -33,13 +33,10 @@ def evaluate_admitted_benchmark(
     """Score blinded records only after admitting every corresponding run pair.
 
     Each run-pair mapping must contain left, right, task_pack, and attestations.
-    The function preflights score records, then requires one unique,
-    oracle-approved run pair for every scored task. Extra, missing, or
-    duplicate admissions fail closed. Reviewer nonces are consumed only after
-    each pair's structural checks pass.
+    Input shape, score records, and exact task coverage are preflighted before
+    any one-time reviewer nonce is consumed.
     """
     materialized_records = list(records)
-    # Preflight scoring input before consuming any one-time reviewer nonces.
     report = evaluate_records(
         materialized_records,
         minimum_pairs=minimum_pairs,
@@ -50,10 +47,9 @@ def evaluate_admitted_benchmark(
     if len(scored_tasks) != report["task_pairs"]:
         raise BenchmarkAdmissionError("scoring records do not identify unique task pairs")
 
-    admitted_tasks: set[str] = set()
-    admitted_pair_ids: set[str] = set()
-    admission_decisions: list[dict[str, Any]] = []
-
+    candidates: list[tuple[str, str, Mapping[str, Any]]] = []
+    candidate_tasks: set[str] = set()
+    candidate_pair_ids: set[str] = set()
     for index, candidate in enumerate(run_pairs, start=1):
         if not isinstance(candidate, Mapping):
             raise BenchmarkAdmissionError(f"run_pairs[{index}] must be an object")
@@ -63,32 +59,43 @@ def evaluate_admitted_benchmark(
             raise BenchmarkAdmissionError(
                 f"run_pairs[{index}] missing required fields: {', '.join(missing)}"
             )
-        left = candidate["left"]
-        right = candidate["right"]
+        left, right = candidate["left"], candidate["right"]
         if not isinstance(left, Mapping) or not isinstance(right, Mapping):
             raise BenchmarkAdmissionError(f"run_pairs[{index}] left/right must be objects")
-        task_id = left.get("task_id")
-        pair_id = left.get("pair_id")
+        task_id, pair_id = left.get("task_id"), left.get("pair_id")
         if not isinstance(task_id, str) or not task_id:
             raise BenchmarkAdmissionError(f"run_pairs[{index}] has no task_id")
         if not isinstance(pair_id, str) or not pair_id:
             raise BenchmarkAdmissionError(f"run_pairs[{index}] has no pair_id")
-        if task_id in admitted_tasks:
+        if task_id in candidate_tasks:
             raise BenchmarkAdmissionError(f"duplicate admitted run pair for task {task_id!r}")
-        if pair_id in admitted_pair_ids:
+        if pair_id in candidate_pair_ids:
             raise BenchmarkAdmissionError(f"duplicate pair_id {pair_id!r}")
+        candidate_tasks.add(task_id)
+        candidate_pair_ids.add(pair_id)
+        candidates.append((task_id, pair_id, candidate))
 
+    missing = sorted(scored_tasks - candidate_tasks)
+    extra = sorted(candidate_tasks - scored_tasks)
+    if missing or extra:
+        details = []
+        if missing:
+            details.append("missing admissions: " + ", ".join(missing[:10]))
+        if extra:
+            details.append("unscored admissions: " + ", ".join(extra[:10]))
+        raise BenchmarkAdmissionError("; ".join(details))
+
+    admission_decisions: list[dict[str, Any]] = []
+    for task_id, pair_id, candidate in candidates:
         admitted = validate_admitted_run_pair(
-            left,
-            right,
+            candidate["left"],
+            candidate["right"],
             candidate["task_pack"],
             attestations=candidate["attestations"],
             evidence_registry=evidence_registry,
             trust_store=trust_store,
             replay_store=replay_store,
         )
-        admitted_tasks.add(task_id)
-        admitted_pair_ids.add(pair_id)
         decision = admitted["oracle_admission"]
         admission_decisions.append(
             {
@@ -99,16 +106,6 @@ def evaluate_admitted_benchmark(
                 "verified_reviewer_ids": decision["verified_reviewer_ids"],
             }
         )
-
-    missing = sorted(scored_tasks - admitted_tasks)
-    extra = sorted(admitted_tasks - scored_tasks)
-    if missing or extra:
-        details = []
-        if missing:
-            details.append("missing admissions: " + ", ".join(missing[:10]))
-        if extra:
-            details.append("unscored admissions: " + ", ".join(extra[:10]))
-        raise BenchmarkAdmissionError("; ".join(details))
 
     return {
         "schema_version": 1,
