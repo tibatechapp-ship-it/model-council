@@ -218,3 +218,13 @@ def test_ungraded_run_cannot_claim_score():
         "evidence_digest": None,
     }
     assert list(Draft202012Validator(RUN_SCHEMA).iter_errors(run))
+
+
+@pytest.mark.parametrize(
+    "schema_name",
+    ["sealed-task-pack.schema.json", "evaluation-run.schema.json"],
+)
+def test_published_and_packaged_schemas_remain_identical(schema_name: str):
+    published = (ROOT / "schemas" / schema_name).read_bytes()
+    packaged = (ROOT / "src" / "model_council" / "schemas" / schema_name).read_bytes()
+    assert packaged == published
