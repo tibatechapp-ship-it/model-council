@@ -44,8 +44,9 @@ Tasks can explicitly attach memories as context, hypothesis, evidence, strategy,
 failure, or result. Task-aware search gives linked records a small retrieval
 boost and reports matched terms and the task relation. The autonomous research
 loop now uses this retrieval before proposal generation, merges task-linked
-context with relevant trusted search results, expands those seeds by one trusted
-graph hop (including `refutes` and `contradicts` edges), and preserves edge
+context with relevant trusted search results, expands up to four seeds by one trusted
+graph hop (at most two neighbors per seed, including `refutes` and
+`contradicts` edges), and preserves edge
 direction, relation metadata, and memory provenance in each cycle. The context is advisory input, not proof or an authority to promote facts. Retrieval scores are
 heuristics for ranking, not probabilities, confidence values, or truth claims.
 Schema version 1 databases are upgraded to version 2 without discarding stored
