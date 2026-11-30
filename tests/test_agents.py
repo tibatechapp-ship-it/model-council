@@ -6,8 +6,12 @@ import json
 import pytest
 
 from model_council.engine import Council
-from model_council.engine.agents import AgentManager, GOVERNANCE_ROLES
-from model_council.providers import PROVIDER_CLASSES, ProviderRegistry, register_provider
+from model_council.engine.agents import GOVERNANCE_ROLES, AgentManager
+from model_council.providers import (
+    PROVIDER_CLASSES,
+    ProviderRegistry,
+    register_provider,
+)
 from model_council.providers.base import CompletionRequest, ModelProvider
 
 class _GovernanceStub(ModelProvider):
