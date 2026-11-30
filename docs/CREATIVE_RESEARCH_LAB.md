@@ -1,0 +1,44 @@
+# Creative Research Lab
+
+## Intent
+
+Give specialist agents room to propose novel approaches, design experiments,
+compare strategies, and evolve task playbooks without granting them authority
+to silently change production behavior.
+
+## Lifecycle
+
+1. **Propose** — create an immutable `ExperimentProposal` with a question,
+   falsifiable hypothesis, declared success criteria, bounded capabilities,
+   and sandbox profile.
+2. **Experiment** — an external, separately governed runner may execute only
+   the approved work. This package does not execute code or grant permissions.
+3. **Record** — attach the exact code revision, benchmark suite, sample count,
+   metric baselines/candidates, reproducibility result, verifier revision,
+   and failure notes.
+4. **Assess** — `assess_experiment` rejects metric regressions and failed runs,
+   and returns inconclusive when reproducibility or independent verification
+   is missing.
+5. **Review** — only a passing assessment becomes eligible for human review.
+6. **Evolve playbooks** — create a new immutable `PlaybookVersion` linked to
+   source run IDs; record explicit reviewer identity when approved.
+
+## Safety boundary
+
+- Secret access and host execution are prohibited at proposal validation.
+- Network access requires an explicitly restricted-network container profile.
+- Human approval is mandatory.
+- A passing experiment is only eligible for review; it is not automatically
+  promoted or deployed.
+- Failed and inconclusive runs remain evidence and must not be silently erased.
+- This module records governance decisions; it does not implement an agent
+  self-modification loop, sandbox runner, or autonomous production deployment.
+
+## Current limitations
+
+The current version evaluates declared numeric metrics using simple
+maximize/minimize comparisons. It does not yet provide statistical
+significance testing, confidence intervals, multi-objective Pareto analysis,
+benchmark dataset management, durable storage, or reviewer authentication.
+Those belong in separately tested components; `reviewer_id` is an audit
+field and must be supplied by an authenticated caller.
