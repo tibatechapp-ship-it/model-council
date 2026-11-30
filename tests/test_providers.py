@@ -143,7 +143,7 @@ def test_anthropic_provider_parses_blocks(monkeypatch):
 
     monkeypatch.setattr(
         anthropic_provider,
-        "post_json",
+        "post_json_response",
         lambda *a, **kw: ProviderHTTPResponse(data={"content": [{"text": "part1"}, {"text": "part2"}]}),
     )
     provider = anthropic_provider.AnthropicProvider(api_key="test-key")
@@ -160,9 +160,9 @@ def test_google_provider_builds_request(monkeypatch):
 
     def fake_post(url, *, headers, payload, timeout, max_retries=2):
         captured["url"] = url
-        return {
-            "candidates": [{"content": {"parts": [{"text": "gemini says"}]}}]
-        }
+        return ProviderHTTPResponse(
+            data={"candidates": [{"content": {"parts": [{"text": "gemini says"}]}}]}
+        )
 
     monkeypatch.setattr(google_provider, "post_json_response", fake_post)
     provider = google_provider.GoogleProvider(api_key="key", model="gemini-2.0-flash")
