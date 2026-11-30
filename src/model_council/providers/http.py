@@ -65,6 +65,7 @@ def post_json_response(
                             "x-request-id",
                             "request-id",
                             "anthropic-request-id",
+                            "x-goog-request-id",
                         )
                         if response.headers.get(key)
                     ),
