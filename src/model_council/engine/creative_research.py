@@ -40,7 +40,13 @@ class ExperimentProposal(BaseModel):
     success_criteria: tuple[str, ...] = Field(min_length=1, max_length=20)
     sandbox: SandboxProfile = SandboxProfile.PURE
     allowed_capabilities: tuple[
-        Literal["read_project_snapshot", "run_tests", "run_benchmarks", "write_sandbox"]
+        Literal[
+            "read_project_snapshot",
+            "run_tests",
+            "run_benchmarks",
+            "write_sandbox",
+        ],
+        ...,
     ] = ()
     network_access: bool = False
     secret_access: bool = False
