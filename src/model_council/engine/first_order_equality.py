@@ -354,7 +354,7 @@ def verify_equality_resolution(
 ) -> bool:
     try:
         i = inference.equality_index
-        if i >= len(clause):
+        if i < 0 or i >= len(clause):
             return False
         equality = clause[i]
         if (
@@ -384,7 +384,7 @@ def verify_superposition(
 ) -> bool:
     try:
         eq_i, target_i = inference.equality_index, inference.target_index
-        if eq_i >= len(source):
+        if eq_i < 0 or eq_i >= len(source) or target_i < 0:
             return False
         standardized = _independent_standardize(source, target)
         if target_i >= len(standardized):
@@ -392,7 +392,11 @@ def verify_superposition(
         equality = source[eq_i]
         if equality.predicate != EQUALITY or equality.negated or len(equality.arguments) != 2:
             return False
-        if inference.target_argument_index >= len(standardized[target_i].arguments):
+        if (
+            inference.target_argument_index < 0
+            or inference.target_argument_index >= len(standardized[target_i].arguments)
+            or inference.equality_side not in (0, 1)
+        ):
             return False
         lhs = equality.arguments[inference.equality_side]
         rhs = equality.arguments[1 - inference.equality_side]
