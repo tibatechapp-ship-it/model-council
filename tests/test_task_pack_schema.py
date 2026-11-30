@@ -109,18 +109,7 @@ def test_public_task_must_use_public_leakage_policy():
 
 
 # Blinded run-record schema tests.
-
-from __future__ import annotations
-
-import json
-from pathlib import Path
-
-import pytest
-from jsonschema import Draft202012Validator, FormatChecker
-
-
-ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads(
+RUN_SCHEMA = json.loads(
     (ROOT / "schemas" / "evaluation-run.schema.json").read_text(encoding="utf-8")
 )
 
@@ -179,7 +168,7 @@ def valid_run() -> dict:
     }
 
 
-def test_run_schema_is_valid_json_schema_2020_12():
+def test_evaluation_run_schema_is_valid_json_schema_2020_12():
     Draft202012Validator.check_schema(RUN_SCHEMA)
 
 
