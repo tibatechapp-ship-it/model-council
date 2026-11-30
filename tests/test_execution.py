@@ -17,14 +17,14 @@ def inputs():
         domain="software_security",
         stakes="high",
         privacy_class="internal",
-        required_roles=["chair", "red_team"],
+        required_roles=["analyst", "reviewer"],
     )
     policy = PlanPolicy(
         allowed_members=[
             CandidateMember(member_id="c", provider_family="echo", model_id="a"),
             CandidateMember(member_id="r", provider_family="echo", model_id="b"),
         ],
-        allowed_roles=["chair", "red_team"],
+        allowed_roles=["analyst", "reviewer"],
         max_wall_time_seconds=100,
         max_provider_calls=10,
         max_total_tokens=1000,
@@ -32,8 +32,8 @@ def inputs():
     plan = ManagementPlan(
         rationale="Independent review and challenge.",
         assignments=[
-            {"role": "chair", "member_id": "c"},
-            {"role": "red_team", "member_id": "r"},
+            {"role": "analyst", "member_id": "c"},
+            {"role": "reviewer", "member_id": "r"},
         ],
         phase_order=["independent_positions", "red_team", "decision_gate"],
         max_wall_time_seconds=90,

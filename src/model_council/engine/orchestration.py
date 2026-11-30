@@ -18,6 +18,15 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
+GOVERNANCE_ROLE_NAMES = frozenset({
+    "chair",
+    "red_team",
+    "evidence_auditor",
+    "methodology_auditor",
+    "security_cost_auditor",
+})
+
+
 class TaskProfile(StrictModel):
     objective: str = Field(min_length=3, max_length=2000)
     domain: str = Field(min_length=2, max_length=80)
@@ -35,6 +44,11 @@ class TaskProfile(StrictModel):
             raise ValueError("required_roles must be unique")
         if any(not role.strip() or len(role) > 64 for role in self.required_roles):
             raise ValueError("required_roles contain an invalid role")
+        if set(self.required_roles) & GOVERNANCE_ROLE_NAMES:
+            raise ValueError(
+                "Governance roles belong in required_governance_roles, "
+                "not required_roles."
+            )
         if (
             len(set(self.required_governance_roles))
             != len(self.required_governance_roles)
@@ -84,6 +98,12 @@ class ManagementPlan(StrictModel):
         governance_roles = [item.role for item in self.governance_assignments]
         if len(governance_roles) != len(set(governance_roles)):
             raise ValueError("each governance role may be assigned only once")
+        if set(roles) & GOVERNANCE_ROLE_NAMES:
+            raise ValueError(
+                "Governance roles must use governance_assignments, not assignments."
+            )
+        if set(governance_roles) - GOVERNANCE_ROLE_NAMES:
+            raise ValueError("governance_assignments contains a non-governance role")
         if len(self.phase_order) != len(set(self.phase_order)):
             raise ValueError("phase_order must not contain duplicates")
         if any(not item.strip() or len(item) > 300 for item in self.stop_conditions):
@@ -113,11 +133,11 @@ class PlanPolicy(StrictModel):
             raise ValueError("allowed member IDs must be unique")
         if len(self.allowed_roles) != len(set(self.allowed_roles)):
             raise ValueError("allowed roles must be unique")
-        governance_roles = {
-            "chair", "red_team", "evidence_auditor",
-            "methodology_auditor", "security_cost_auditor",
-        }
-        if set(self.allowed_governance_roles) != governance_roles:
+        if set(self.allowed_roles) & GOVERNANCE_ROLE_NAMES:
+            raise ValueError(
+                "Governance roles must be configured in allowed_governance_roles."
+            )
+        if set(self.allowed_governance_roles) != GOVERNANCE_ROLE_NAMES:
             raise ValueError(
                 "the current governance runtime requires its exact five-role team"
             )
@@ -186,11 +206,7 @@ def validate_management_plan(
         errors.append(
             "Governance assignments must exactly match required governance roles."
         )
-    governance_team = {
-        "chair", "red_team", "evidence_auditor",
-        "methodology_auditor", "security_cost_auditor",
-    }
-    if required_governance and required_governance != governance_team:
+    if required_governance and required_governance != GOVERNANCE_ROLE_NAMES:
         errors.append(
             "The current governance runtime requires all five distinct "
             "governance roles."

@@ -19,7 +19,7 @@ def profile():
         domain="software_security",
         stakes="high",
         privacy_class="internal",
-        required_roles=["chair", "red_team"],
+        required_roles=["analyst", "reviewer"],
     )
 
 
@@ -30,7 +30,7 @@ def policy():
             CandidateMember(member_id="m1", provider_family="alpha", model_id="a1"),
             CandidateMember(member_id="m2", provider_family="beta", model_id="b1"),
         ],
-        allowed_roles=["chair", "red_team"],
+        allowed_roles=["analyst", "reviewer"],
         max_wall_time_seconds=120,
         max_provider_calls=10,
         max_total_tokens=8000,
@@ -42,8 +42,8 @@ def plan():
     return ManagementPlan(
         rationale="Use independent review and an adversarial challenge.",
         assignments=[
-            {"role": "chair", "member_id": "m1"},
-            {"role": "red_team", "member_id": "m2"},
+            {"role": "analyst", "member_id": "m1"},
+            {"role": "reviewer", "member_id": "m2"},
         ],
         phase_order=[
             "independent_positions", "red_team",
@@ -69,8 +69,8 @@ def _replace_plan(plan, **changes):
 
 def test_unknown_member_fails_closed(profile, policy, plan):
     bad = _replace_plan(plan, assignments=[
-        {"role": "chair", "member_id": "m1"},
-        {"role": "red_team", "member_id": "not-allowlisted"},
+        {"role": "analyst", "member_id": "m1"},
+        {"role": "reviewer", "member_id": "not-allowlisted"},
     ])
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
@@ -83,7 +83,7 @@ def test_unknown_role_and_missing_role_fail_closed(policy, plan):
         domain="engineering",
         stakes="low",
         privacy_class="public",
-        required_roles=["chair", "secret_superuser"],
+        required_roles=["analyst", "secret_superuser"],
     )
     result = validate_management_plan(p, plan, policy)
     assert not result.accepted
@@ -107,8 +107,8 @@ def test_hard_resource_limits_fail_closed(profile, policy, plan, field, value, m
 
 def test_duplicate_member_cannot_fill_multiple_roles(profile, policy, plan):
     bad = _replace_plan(plan, assignments=[
-        {"role": "chair", "member_id": "m1"},
-        {"role": "red_team", "member_id": "m1"},
+        {"role": "analyst", "member_id": "m1"},
+        {"role": "reviewer", "member_id": "m1"},
     ])
     result = validate_management_plan(profile, bad, policy)
     assert not result.accepted
@@ -137,7 +137,7 @@ def test_extra_fields_and_wrong_types_are_rejected():
     with pytest.raises(ValidationError):
         ManagementPlan.model_validate({
             "rationale": "A valid rationale.",
-            "assignments": [{"role": "chair", "member_id": "m1"}],
+            "assignments": [{"role": "analyst", "member_id": "m1"}],
             "phase_order": ["decision_gate"],
             "max_wall_time_seconds": True,
             "max_provider_calls": 1,
@@ -156,7 +156,7 @@ def test_duplicate_roles_in_task_profile_are_rejected():
             domain="engineering",
             stakes="low",
             privacy_class="public",
-            required_roles=["chair", "chair"],
+            required_roles=["analyst", "analyst"],
         )
 
 
@@ -194,7 +194,7 @@ def test_capability_mismatch_fails_closed(profile, policy, plan):
     restricted = PlanPolicy.model_validate({
         **policy.model_dump(),
         "allowed_members": [
-            policy.allowed_members[0].model_copy(update={"capabilities": ["chair"]}),
+            policy.allowed_members[0].model_copy(update={"capabilities": ["analyst"]}),
             policy.allowed_members[1].model_copy(update={"capabilities": ["chair"]}),
         ],
     })
@@ -225,8 +225,8 @@ def test_invalid_plan_is_rejected_before_registry_resolution(profile, policy, pl
             raise AssertionError("provider resolution must not happen")
 
     bad = _replace_plan(plan, assignments=[
-        {"role": "chair", "member_id": "not-allowlisted"},
-        {"role": "red_team", "member_id": "m2"},
+        {"role": "analyst", "member_id": "not-allowlisted"},
+        {"role": "reviewer", "member_id": "m2"},
     ])
     registry = CountingRegistry()
     with pytest.raises(PlanRejectedError):
@@ -257,7 +257,7 @@ def test_valid_plan_resolves_only_selected_allowlisted_providers(profile, plan):
                 member_id="unused", provider_family="echo", model_id="pragmatist"
             ),
         ],
-        allowed_roles=["chair", "red_team"],
+        allowed_roles=["analyst", "reviewer"],
         max_wall_time_seconds=120,
         max_provider_calls=10,
         max_total_tokens=8000,
@@ -268,3 +268,36 @@ def test_valid_plan_resolves_only_selected_allowlisted_providers(profile, plan):
     )
     assert [member.name for member in council.members] == ["m1", "m2"]
     assert registry.resolved == [("echo", "optimist"), ("echo", "skeptic")]
+
+
+
+def test_governance_roles_cannot_be_declared_as_deliberation_roles():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="required_governance_roles"):
+        TaskProfile(
+            objective="Review a change.",
+            domain="engineering",
+            stakes="low",
+            privacy_class="public",
+            required_roles=["chair"],
+        )
+    with pytest.raises(ValidationError, match="allowed_governance_roles"):
+        PlanPolicy(
+            allowed_members=[
+                CandidateMember(
+                    member_id="m1", provider_family="echo", model_id="optimist"
+                )
+            ],
+            allowed_roles=["red_team"],
+        )
+
+
+
+def test_governance_roles_cannot_be_used_in_deliberation_assignments(plan):
+    from pydantic import ValidationError
+
+    payload = plan.model_dump()
+    payload["assignments"] = [{"role": "evidence_auditor", "member_id": "m1"}]
+    with pytest.raises(ValidationError, match="governance_assignments"):
+        ManagementPlan.model_validate(payload)
