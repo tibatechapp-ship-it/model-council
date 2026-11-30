@@ -26,10 +26,18 @@ class ProjectMemoryStore:
 
     def __init__(self, database: str | Path, *, timeout: float = 5.0) -> None:
         database_path = Path(database).expanduser()
+        database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if database_path.parent.is_symlink():
+            raise ValueError("Project-memory directory must not be a symlink.")
+        if database_path.is_symlink():
+            raise ValueError("Project-memory database must not be a symlink.")
         self.database = str(database_path)
         self.timeout = timeout
-        database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._initialize()
+        # Refuse a path swapped to a symlink during initialization before
+        # changing permissions or allowing subsequent reads and writes.
+        if database_path.is_symlink():
+            raise ValueError("Project-memory database became a symlink during initialization.")
         if os.name == "posix":
             os.chmod(database_path, 0o600)
 
