@@ -372,7 +372,9 @@ def evaluate_jsonl(
             if not line.strip():
                 continue
             try:
-                records.append(json.loads(line, object_pairs_hook=_reject_duplicate_json_keys))
+                records.append(
+                    json.loads(line, object_pairs_hook=_reject_duplicate_json_keys)
+                )
             except json.JSONDecodeError as exc:
                 raise EvaluationError(
                     f"Invalid JSON on line {line_number}: {exc.msg}"
