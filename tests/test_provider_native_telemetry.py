@@ -1,4 +1,5 @@
 """Provider-native completion telemetry tests; no external API calls."""
+
 from __future__ import annotations
 
 import httpx
