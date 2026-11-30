@@ -1,5 +1,9 @@
 """Independent, blinded evaluation utilities for MODEL-COUNCIL."""
 
+from model_council.evaluation.admitted_pair import (
+    EvaluationAdmissionError,
+    validate_admitted_run_pair,
+)
 from model_council.evaluation.evidence_registry import (
     EvidenceIntegrityError,
     EvidenceNotFoundError,
@@ -28,6 +32,7 @@ from model_council.evaluation.reviewer_attestations import (
 __all__ = [
     "AttestationError",
     "EvaluationError",
+    "EvaluationAdmissionError",
     "EvidenceIntegrityError",
     "EvidenceNotFoundError",
     "EvidenceRegistryError",
@@ -43,6 +48,7 @@ __all__ = [
     "verify_review_attestation",
     "verify_task_review_attestations",
     "evaluate_oracle_gate",
+    "validate_admitted_run_pair",
     "evaluate_jsonl",
     "evaluate_records",
 ]
