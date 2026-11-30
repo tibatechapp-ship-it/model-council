@@ -1,6 +1,7 @@
 """Tests for bounded first-order resolution and independent certificate replay."""
 
 from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
     FirstOrderLiteral,
     exists,
     forall,
@@ -134,10 +135,7 @@ def test_formula_entailment_returns_only_independently_verified_proofs():
         forall("x", predicate("Human", x)),
         forall(
             "x",
-            __import__(
-                "model_council.engine.first_order_logic",
-                fromlist=["FirstOrderFormula"],
-            ).FirstOrderFormula(
+            FirstOrderFormula(
                 operator="implies",
                 operands=(predicate("Human", x), predicate("Mortal", x)),
             ),
