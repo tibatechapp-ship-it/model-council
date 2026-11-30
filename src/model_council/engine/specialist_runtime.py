@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError, wait
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from model_council.engine.intelligence import (
     ExpertRole,
@@ -20,6 +20,7 @@ from model_council.engine.intelligence import (
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.providers import ProviderRegistry, parse_member_spec
 from model_council.providers.base import CompletionRequest, TaskKind
+from model_council.tools.symbolic_math import SymbolicMathAdapter
 
 
 _ROLE_MANDATES = {
@@ -79,6 +80,46 @@ _ROLE_MANDATES = {
 }
 
 
+class SymbolicMathRequest(BaseModel):
+    """Validated explicit request for one allowlisted symbolic operation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    operation: Literal[
+        "simplify", "differentiate", "verify_identity", "solve_equation", "evaluate"
+    ]
+    expressions: tuple[str, ...] = Field(min_length=1, max_length=2)
+    symbols: tuple[str, ...] = Field(default=(), max_length=40)
+    variable: str | None = Field(default=None, max_length=80)
+    substitutions: dict[str, int | float] = Field(default_factory=dict, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_operation_arguments(self) -> SymbolicMathRequest:
+        expected = 2 if self.operation == "verify_identity" else 1
+        if len(self.expressions) != expected:
+            raise ValueError(
+                f"{self.operation} requires exactly {expected} expression(s)."
+            )
+        if self.operation in {"differentiate", "solve_equation"}:
+            if not self.variable or self.variable not in self.symbols:
+                raise ValueError("This operation requires a declared variable.")
+        if self.operation == "evaluate" and not self.substitutions:
+            raise ValueError("evaluate requires at least one substitution.")
+        if self.operation != "evaluate" and self.substitutions:
+            raise ValueError("Substitutions are only valid for evaluate.")
+        return self
+
+
+class ToolObservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    operation: str
+    status: str
+    output: str = ""
+    assurance: str = "symbolic_computation_not_formal_proof"
+    error_type: str | None = None
+
+
 class SpecialistResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -99,6 +140,7 @@ class SpecialistRunResult(BaseModel):
     plan: IntelligencePlan
     specialists: tuple[SpecialistResult, ...]
     memory_refs: tuple[str, ...]
+    tool_observations: tuple[ToolObservation, ...] = ()
     independence_warnings: tuple[str, ...]
     status: str
     human_gate_required: bool
@@ -114,6 +156,7 @@ class SpecialistRuntime:
         registry: ProviderRegistry | None = None,
         timeout: float = 45.0,
         max_workers: int = 8,
+        symbolic_math_adapter: SymbolicMathAdapter | None = None,
     ) -> None:
         if not 1 <= timeout <= 180:
             raise ValueError("timeout must be between 1 and 180 seconds.")
@@ -123,6 +166,52 @@ class SpecialistRuntime:
         self.registry = registry or ProviderRegistry()
         self.timeout = timeout
         self.max_workers = max_workers
+        self.symbolic_math_adapter = symbolic_math_adapter
+
+    def _run_math_tool(
+        self, request: SymbolicMathRequest, adapter: SymbolicMathAdapter
+    ) -> ToolObservation:
+        try:
+            if request.operation == "simplify":
+                result = adapter.simplify(
+                    request.expressions[0], symbols=request.symbols
+                )
+            elif request.operation == "differentiate":
+                result = adapter.differentiate(
+                    request.expressions[0],
+                    variable=request.variable or "",
+                    symbols=request.symbols,
+                )
+            elif request.operation == "verify_identity":
+                result = adapter.verify_identity(
+                    request.expressions[0],
+                    request.expressions[1],
+                    symbols=request.symbols,
+                )
+            elif request.operation == "solve_equation":
+                result = adapter.solve_equation(
+                    request.expressions[0],
+                    variable=request.variable or "",
+                    symbols=request.symbols,
+                )
+            else:
+                result = adapter.evaluate(
+                    request.expressions[0],
+                    symbols=request.symbols,
+                    substitutions=request.substitutions,
+                )
+            return ToolObservation(
+                operation=result.operation,
+                status="completed",
+                output=result.output,
+                assurance=result.assurance,
+            )
+        except Exception as exc:  # noqa: BLE001 - tool boundary
+            return ToolObservation(
+                operation=request.operation,
+                status="failed",
+                error_type=type(exc).__name__,
+            )
 
     @staticmethod
     def _provider_identity(spec: str) -> str:
@@ -135,6 +224,7 @@ class SpecialistRuntime:
         task: TaskSpec,
         memories: list[dict[str, Any]],
         previous_results: tuple[SpecialistResult, ...] = (),
+        tool_observations: tuple[ToolObservation, ...] = (),
     ) -> SpecialistResult:
         started = monotonic()
         provider_name, model = parse_member_spec(spec)
@@ -210,6 +300,7 @@ class SpecialistRuntime:
         project_id: str,
         task: TaskSpec,
         provider_specs: dict[str, str],
+        math_requests: tuple[SymbolicMathRequest, ...] = (),
     ) -> SpecialistRunResult:
         plan = route_task(task)
         role_names = {role.value for role in plan.experts}
@@ -223,6 +314,17 @@ class SpecialistRuntime:
                 raise ValueError(f"Empty provider assignment for role: {role}")
             # Parse before persisting a task so malformed specs fail closed.
             parse_member_spec(provider_specs[role])
+
+        if math_requests and task.domain.value not in {
+            "mathematics", "formal_reasoning", "scientific_computing"
+        }:
+            raise ValueError(
+                "Symbolic math requests require a math, formal-reasoning, "
+                "or scientific-computing task."
+            )
+        math_adapter = None
+        if math_requests:
+            math_adapter = self.symbolic_math_adapter or SymbolicMathAdapter()
 
         task_id = self.memory.start_task(
             project_id=project_id, objective=task.objective
@@ -241,6 +343,24 @@ class SpecialistRuntime:
             state="completed",
             notes={"memory_ids": [item["memory_id"] for item in memories]},
         )
+        tool_observations = tuple(
+            self._run_math_tool(request, math_adapter)
+            for request in math_requests
+        ) if math_adapter is not None else ()
+        if math_requests:
+            self.memory.checkpoint(
+                task_id=task_id, project_id=project_id, stage="tool_execution",
+                state=(
+                    "completed"
+                    if all(item.status == "completed" for item in tool_observations)
+                    else "needs_review"
+                ),
+                notes={
+                    "observations": [
+                        item.model_dump(mode="json") for item in tool_observations
+                    ]
+                },
+            )
 
         reviewer = ExpertRole.INDEPENDENT_REVIEWER
         producers = tuple(role for role in plan.experts if role != reviewer)
@@ -249,7 +369,12 @@ class SpecialistRuntime:
         )
         futures = {
             pool.submit(
-                self._invoke, role, provider_specs[role.value], task, memories
+                self._invoke,
+                role,
+                provider_specs[role.value],
+                task,
+                memories,
+                tool_observations=tool_observations,
             ): role for role in producers
         }
         done, pending = wait(futures, timeout=self.timeout)
@@ -272,7 +397,13 @@ class SpecialistRuntime:
         reviewer_spec = provider_specs[reviewer.value]
         reviewer_pool = ThreadPoolExecutor(max_workers=1)
         reviewer_future = reviewer_pool.submit(
-            self._invoke, reviewer, reviewer_spec, task, memories, producer_outputs
+            self._invoke,
+            reviewer,
+            reviewer_spec,
+            task,
+            memories,
+            producer_outputs,
+            tool_observations,
         )
         try:
             reviewer_result = reviewer_future.result(timeout=self.timeout)
@@ -307,11 +438,17 @@ class SpecialistRuntime:
             )
 
         failures = [item for item in results if item.status != "completed"]
+        tool_failures = [
+            item for item in tool_observations if item.status != "completed"
+        ]
         status = "completed" if not failures else (
             "partial" if any(item.status == "completed" for item in results)
             else "failed"
         )
-        if failures or warnings or task.risk.value in {"high", "critical"}:
+        if (
+            failures or tool_failures or warnings
+            or task.risk.value in {"high", "critical"}
+        ):
             status = "needs_review" if status != "failed" else status
         if reviewer_result.status != "completed":
             warnings.append(
@@ -323,6 +460,9 @@ class SpecialistRuntime:
         payload = {
             "status": status,
             "specialists": [item.model_dump(mode="json") for item in results],
+            "tool_observations": [
+                item.model_dump(mode="json") for item in tool_observations
+            ],
             "independence_warnings": warnings,
             "human_gate_required": plan.human_gate_required,
         }
@@ -338,6 +478,10 @@ class SpecialistRuntime:
                      "error_type": item.error_type}
                     for item in failures
                 ],
+                "tool_failures": [
+                    {"operation": item.operation, "error_type": item.error_type}
+                    for item in tool_failures
+                ],
             },
         )
         self.memory.finish_task(
@@ -350,6 +494,7 @@ class SpecialistRuntime:
             task_id=task_id, project_id=project_id, plan=plan,
             specialists=tuple(results),
             memory_refs=tuple(item["memory_id"] for item in memories),
+            tool_observations=tool_observations,
             independence_warnings=tuple(warnings),
             status=status,
             human_gate_required=plan.human_gate_required,
