@@ -102,8 +102,8 @@ def setup_case(tmp_path):
     pack, task = make_pack(registry)
     trust, replay, attestations = setup_review(pack, task, tmp_path)
     pair = {
-        "left": run(task, pack, label="A", run_id="run-A"),
-        "right": run(task, pack, label="B", run_id="run-B"),
+        "left": run(task, pack, label="A", run_id="run-A-0001"),
+        "right": run(task, pack, label="B", run_id="run-B-0002"),
         "task_pack": pack,
         "attestations": attestations,
     }
