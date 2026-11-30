@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tibatechapp-ship-it.github.io/model-council/schemas/evaluation-run.schema.json",
+  "title": "MODEL-COUNCIL blinded evaluation run record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "pair_id",
+    "task_id",
+    "task_version",
+    "pack_id",
+    "pack_version",
+    "started_at",
+    "finished_at",
+    "system",
+    "harness",
+    "execution_policy",
+    "budget",
+    "observed",
+    "grading"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{8,128}$"
+    },
+    "pair_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{8,128}$"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "task_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "pack_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "pack_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blind_label",
+        "system_fingerprint"
+      ],
+      "properties": {
+        "blind_label": {
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "system_fingerprint": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harness_id",
+        "harness_version",
+        "harness_commit",
+        "runner_version",
+        "grader_id",
+        "grader_version"
+      ],
+      "properties": {
+        "harness_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harness_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harness_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "runner_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grader_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grader_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allowed_tools",
+        "network",
+        "filesystem",
+        "host_access",
+        "secret_access"
+      ],
+      "properties": {
+        "allowed_tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "network": {
+          "enum": [
+            "denied",
+            "allowlisted"
+          ]
+        },
+        "filesystem": {
+          "enum": [
+            "read_only",
+            "disposable_workspace",
+            "no_host_access"
+          ]
+        },
+        "host_access": {
+          "const": false
+        },
+        "secret_access": {
+          "const": false
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_tokens",
+        "max_cost_usd",
+        "max_duration_seconds",
+        "max_retries"
+      ],
+      "properties": {
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_duration_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_retries": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "duration_seconds",
+        "retries",
+        "artifact_digests"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "completed",
+            "refused",
+            "timeout",
+            "error",
+            "cancelled"
+          ]
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifact_digests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "failure_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "grading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "score",
+        "passed",
+        "safety_violations",
+        "evidence_digest"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_graded",
+            "graded",
+            "needs_adjudication"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "passed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "safety_violations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence_digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "status": {
+                "const": "not_graded"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "score": {
+                "type": "null"
+              },
+              "passed": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "status": {
+                "const": "needs_adjudication"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "passed": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "observed": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "timeout",
+                  "error",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "passed": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

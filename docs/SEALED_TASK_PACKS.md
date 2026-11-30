@@ -1,0 +1,42 @@
+# Sealed task-pack contract
+
+This repository publishes the **schema and handling rules only**. It must never contain private-validation or sealed-test prompts, expected answers, oracle payloads, hidden tests, credentials, or decryption material.
+
+## Pack structure
+
+Validate pack files against `schemas/sealed-task-pack.schema.json` (JSON Schema 2020-12). Each task binds a versioned prompt to an expected artifact, an independently reviewable oracle, an explicit grading method, source provenance, timestamps, split, and leakage controls.
+
+## Split policy
+
+- `public_dev`: may be stored in this public repository only when all source rights permit redistribution.
+- `private_validation`: confidential; keep outside the public repository, restrict access, and log every access.
+- `sealed_test`: sealed; keep outside the public repository in encrypted storage with least-privilege access, access logging, and a rotation/replacement procedure after suspected leakage.
+
+The schema validates the task's declared policy; it does **not** provide encryption, access control, blinding, or secure storage. Those controls must be implemented by the evaluation operator before private packs are created.
+
+## Oracle and grading requirements
+
+1. Prefer executable tests, exact numerical outputs, property checks, proof checkers, or state assertions.
+2. A natural-language model answer is not an oracle. A model may assist authoring, but a qualified human must independently review ground truth and provenance.
+3. For mathematics, distinguish numeric/symbolic answer checking from formal proof acceptance. SymPy output alone is not a formal proof.
+4. For software tasks, use hidden tests in disposable isolated environments; deny host filesystem and secrets, and disable network by default.
+5. For memory tasks, score retrieval precision/recall, stale-memory rate, project isolation, provenance, invalidation after edits/deletions, and checkpoint recovery.
+6. Preserve task versions. Any change to prompt, oracle, grader, or source requires a new task version and a recorded review.
+
+## Run-level evidence (not embedded as task secrets)
+
+Every execution record should bind the task ID/version to the system and model versions, prompt/harness commit, tool permissions, sampling settings, token and cost budgets, latency, retries, exit status, artifacts, grader version, and SHA-256 digests. Keep raw traces access-controlled; public reports should expose only approved, non-sensitive artifacts.
+
+## Current implementation boundary
+
+This PR adds a machine-readable contract and validation tests. It does not create secret tasks, secure storage, a runner, model adapters, or benchmark results. Do not mark MC-LH-1, MC-CAL-1, or MC-MA-1 as executed until those systems exist and are independently tested.
+
+## Blinded run records
+
+Validate execution evidence against `schemas/evaluation-run.schema.json`. A run record binds a task and task-pack version to a blinded system label, stable system fingerprint, harness and grader versions, execution policy, declared budgets, observed resource use, artifact digests and grading status.
+
+The public run record deliberately excludes provider/model names. Keep the mapping from blind labels to actual system identities in a separate access-controlled unblinding record; never store credentials or raw secrets in a run record. A fingerprint identifies a configuration for pairing but does not prove that two systems are independent.
+
+The schema rejects host/secret access, unrestricted network modes, unknown identity fields, and a passing result for failed executions. It validates record shape only: it does not execute tasks, enforce budgets, create a sandbox, verify timestamps or digests, or provide tamper-evident storage. The runner must enforce those controls and verify artifact hashes before emitting records.
+
+A pair is eligible for analysis only when both runs share the same pair ID, task ID/version, pack version, harness/grader versions and comparable budgets. Missing, timed-out, refused, or ungraded runs must be reported explicitly, not silently dropped.

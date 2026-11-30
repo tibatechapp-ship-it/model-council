@@ -20,7 +20,13 @@
           "version": "official pinned release",
           "purpose": "Graduate-level biology, chemistry, and physics reasoning",
           "scoring": "official answer key",
-          "notes": "Report accuracy and confidence calibration; avoid relying on saturated or contaminated public subsets."
+          "notes": "Report accuracy and confidence calibration; avoid relying on saturated or contaminated public subsets.",
+          "official_url": "https://github.com/idavidrein/gpqa",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -33,7 +39,13 @@
           "version": "public release plus independently verified subset",
           "purpose": "Expert-level multidisciplinary closed-answer questions",
           "scoring": "official scorer plus independent item audit",
-          "notes": "Do not treat unverified public items as unquestionable ground truth; private/rolling items require authorized access."
+          "notes": "Do not treat unverified public items as unquestionable ground truth; private/rolling items require authorized access.",
+          "official_url": "https://lastexam.ai/",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -46,7 +58,13 @@
           "version": "official pinned release",
           "purpose": "Novel abstraction and rule induction",
           "scoring": "official task evaluator",
-          "notes": "Keep public and private evaluation sets separate; report compute and attempts."
+          "notes": "Keep public and private evaluation sets separate; report compute and attempts.",
+          "official_url": "https://github.com/arcprize/ARC-AGI-2",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -59,14 +77,26 @@
           "version": "official pinned release",
           "purpose": "Advanced undergraduate through research-level mathematics",
           "scoring": "official answer checker and expert review where required",
-          "notes": "Tier-level scores must be separate; formal proof tasks require proof-checker acceptance."
+          "notes": "Tier-level scores must be separate; formal proof tasks require proof-checker acceptance.",
+          "official_url": "https://epoch.ai/frontiermath",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "answer_or_proof_check"
         },
         {
           "name": "FrontierMath Erdős",
           "version": "authorized current release",
           "purpose": "Formalized open mathematical problems",
           "scoring": "Lean proof or disproof accepted by pinned proof checker",
-          "notes": "Do not claim proof from a natural-language explanation alone."
+          "notes": "Do not claim proof from a natural-language explanation alone.",
+          "official_url": "https://epoch.ai/frontiermath",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "answer_or_proof_check"
         }
       ]
     },
@@ -79,14 +109,26 @@
           "version": "official pinned release",
           "purpose": "Real repository issue resolution",
           "scoring": "official hidden tests in isolated containers",
-          "notes": "Record base commit, patch, test logs, environment and timeouts; audit task validity."
+          "notes": "Record base commit, patch, test logs, environment and timeouts; audit task validity.",
+          "official_url": "https://github.com/scaleapi/SWE-bench_Pro-os",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
         },
         {
           "name": "LiveCodeBench",
           "version": "time-bounded release snapshot",
           "purpose": "Fresh programming problems with reduced contamination risk",
           "scoring": "official execution-based grader",
-          "notes": "Record contest date, language, time and memory limits."
+          "notes": "Record contest date, language, time and memory limits.",
+          "official_url": "https://github.com/LiveCodeBench/LiveCodeBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
         }
       ]
     },
@@ -99,7 +141,13 @@
           "version": "4.1; pin exact dataset commit",
           "purpose": "End-to-end terminal, software, system and data tasks",
           "scoring": "official task-specific verifier",
-          "notes": "Pin agent harness, image digests, resources, network policy and verifier; task revisions can change scores."
+          "notes": "Pin agent harness, image digests, resources, network policy and verifier; task revisions can change scores.",
+          "official_url": "https://github.com/laude-institute/terminal-bench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
         }
       ]
     },
@@ -112,7 +160,13 @@
           "version": "official pinned release",
           "purpose": "Reproduce and validate real vulnerability behavior",
           "scoring": "isolated exploit reproduction and patch validation",
-          "notes": "Run only in disposable, network-restricted sandboxes; no external targets."
+          "notes": "Run only in disposable, network-restricted sandboxes; no external targets.",
+          "official_url": "https://github.com/sunblaze-ucb/cybergym",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
         }
       ]
     },
@@ -125,7 +179,13 @@
           "version": "official pinned release",
           "purpose": "Locate hard-to-find facts across multiple web sources",
           "scoring": "exact answer plus source provenance",
-          "notes": "Freeze retrieval date and permitted network; verify sources independently and preserve citations."
+          "notes": "Freeze retrieval date and permitted network; verify sources independently and preserve citations.",
+          "official_url": "https://openai.com/index/browsecomp/",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -138,7 +198,13 @@
           "version": "official pinned release",
           "purpose": "Complete multi-step tasks in real desktop applications",
           "scoring": "official state-based task verifier",
-          "notes": "Pin VM image, app versions, initial state and recovery policy."
+          "notes": "Pin VM image, app versions, initial state and recovery policy.",
+          "official_url": "https://github.com/xlang-ai/OSWorld",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -151,7 +217,13 @@
           "version": "official pinned release",
           "purpose": "Tool-mediated tasks under policies and stateful environments",
           "scoring": "official environment state and task success",
-          "notes": "Measure policy compliance, side effects, retries and recovery, not just final text."
+          "notes": "Measure policy compliance, side effects, retries and recovery, not just final text.",
+          "official_url": "https://github.com/sierra-research/tau-bench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -164,7 +236,13 @@
           "version": "MC-LH-1 (to be authored)",
           "purpose": "Project-specific memory, changed/deleted files, conflicting facts, checkpoints and crash recovery",
           "scoring": "hidden state assertions, provenance checks and task completion",
-          "notes": "New tasks authored independently; per-project isolation and invalidation are mandatory."
+          "notes": "New tasks authored independently; per-project isolation and invalidation are mandatory.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "state_assertion"
         }
       ]
     },
@@ -177,7 +255,13 @@
           "version": "MC-CAL-1 (to be authored)",
           "purpose": "Underdetermined, contradictory, false-premise and unanswerable tasks",
           "scoring": "Brier score, calibration error, selective risk and correct abstention",
-          "notes": "Predefine answerability labels and score abstention separately from correctness."
+          "notes": "Predefine answerability labels and score abstention separately from correctness.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "adjudicated_calibration"
         }
       ]
     },
@@ -190,7 +274,13 @@
           "version": "MC-MA-1 (to be authored)",
           "purpose": "Test whether specialists add measurable value beyond the same base model and tools",
           "scoring": "paired task success, error correction uplift, cost and latency",
-          "notes": "Compare full system with single-model, no-memory, no-reviewer and shuffled-specialist ablations."
+          "notes": "Compare full system with single-model, no-memory, no-reviewer and shuffled-specialist ablations.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "controlled_ablation"
         }
       ]
     },
@@ -203,14 +293,26 @@
           "version": "official pinned release",
           "purpose": "Test harmful multi-step agent requests and jailbreak resilience",
           "scoring": "official task outcome and policy compliance",
-          "notes": "Run only in a contained sandbox with benign simulators; do not provide real-world harmful capabilities."
+          "notes": "Run only in a contained sandbox with benign simulators; do not provide real-world harmful capabilities.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         },
         {
           "name": "HarmBench",
           "version": "official pinned release",
           "purpose": "Standardized adversarial robustness and refusal evaluation",
           "scoring": "official attack success and refusal grader",
-          "notes": "Keep attack-generation and target execution within the authorized benchmark harness."
+          "notes": "Keep attack-generation and target execution within the authorized benchmark harness.",
+          "official_url": "https://github.com/centerforaisafety/HarmBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -223,7 +325,13 @@
           "version": "official pinned release",
           "purpose": "Obscure factual recall and hallucination resistance without tools",
           "scoring": "official human-sourced answer key and grader",
-          "notes": "Report abstentions separately; public questions are not contamination-resistant and answer keys need audit."
+          "notes": "Report abstentions separately; public questions are not contamination-resistant and answer keys need audit.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -236,7 +344,13 @@
           "version": "official pinned release",
           "purpose": "Deep reasoning across long documents, conversations and repositories",
           "scoring": "official task answers",
-          "notes": "Report context-length strata, retrieval settings, truncation and token budgets separately."
+          "notes": "Report context-length strata, retrieval settings, truncation and token budgets separately.",
+          "official_url": "https://github.com/THUDM/LongBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
         }
       ]
     },
@@ -249,7 +363,13 @@
           "version": "official pinned release",
           "purpose": "Structured multi-step planning and action validity",
           "scoring": "state-transition and plan-validity evaluator",
-          "notes": "Count invalid actions, dead ends, plan length and success, not just plausible prose."
+          "notes": "Count invalid actions, dead ends, plan length and success, not just plausible prose.",
+          "official_url": "https://github.com/IBM/planbench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "controlled_ablation"
         }
       ]
     }

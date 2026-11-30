@@ -151,6 +151,12 @@ def test_frontier_suite_catalogue_is_well_formed_and_uses_supported_domains():
             assert benchmark["version"]
             assert benchmark["purpose"]
             assert benchmark["scoring"]
+            assert "official_url" in benchmark
+            assert "paper_url" in benchmark
+            assert benchmark["license_status"] in {"verified", "needs_verification"}
+            assert benchmark["dataset_access"] in {"verified", "needs_verification"}
+            assert benchmark["runner_version"]
+            assert benchmark["evaluation_mode"]
 
 
 def test_overall_win_requires_every_required_domain_to_be_covered():
