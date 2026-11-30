@@ -274,10 +274,9 @@ def find_finite_first_order_model(
         chosen_predicates: dict[tuple[str, int], tuple[bool, ...]] = {}
         found: FiniteModelCertificate | None = None
         exhausted = False
-        checked_assignments = 0
 
         def visit(position: int) -> None:
-            nonlocal candidates_checked, found, exhausted, checked_assignments
+            nonlocal candidates_checked, found, exhausted
             if found is not None or exhausted:
                 return
             if position == len(descriptors):
@@ -288,7 +287,6 @@ def find_finite_first_order_model(
                 holds, count = _clauses_hold(
                     clauses, chosen_functions, chosen_predicates, domain_size
                 )
-                checked_assignments += count
                 if holds:
                     found = FiniteModelCertificate(
                         input_digest=digest,
