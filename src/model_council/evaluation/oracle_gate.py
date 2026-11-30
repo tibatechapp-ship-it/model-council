@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+import sqlite3
 from typing import Any
 
 from model_council.evaluation.artifact_validation import (
@@ -115,6 +116,11 @@ def evaluate_oracle_gate(
     except AttestationError:
         return OracleGateDecision(
             False, "rejected", "review_attestation_invalid", **base,
+            evidence_digest=evidence_digest,
+        )
+    except sqlite3.Error:
+        return OracleGateDecision(
+            False, "rejected", "trust_or_replay_store_unavailable", **base,
             evidence_digest=evidence_digest,
         )
 
