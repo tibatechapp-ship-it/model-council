@@ -5,7 +5,7 @@
 MODEL-COUNCIL routes one question through a council of independent AI models and returns something far more useful than a single chat completion: a fully auditable deliberation record with preserved original answers, structured disagreement analysis, explicit uncertainty, and a transparent, weighted verdict.
 
 [![CI](https://github.com/tibatechapp-ship-it/model-council/actions/workflows/ci.yml/badge.svg)](https://github.com/tibatechapp-ship-it/model-council/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Version](https://img.shields.io/badge/version-20.0.0-blueviolet)
 
@@ -37,14 +37,14 @@ The 0.1.0 foundation (Pydantic domain models + CLI skeleton) is now a complete d
 - **Six providers** - OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama (local), plus the deterministic offline Echo council (no API keys needed, ever).
 - **REST API** - FastAPI service with OpenAPI docs, bounded in-memory store, Markdown transcript endpoint.
 - **Full CLI** - `providers`, `ask`, `deliberate`, `demo`, `serve` with JSON mode and transcript export.
-- **69 tests, ruff-clean, CI across Python 3.10-3.13.**
+- **117 tests, Ruff-clean, CI across Python 3.11-3.15.**
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
 ## Quick start (no API keys required)
 
 ```bash
-python -m pip install -e ".[dev]"
+uv sync --locked --extra dev
 
 # The offline demo council - Optimist, Skeptic, Pragmatist personas
 model-council demo
