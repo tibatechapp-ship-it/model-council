@@ -11,6 +11,7 @@ from model_council.evaluation.paired import (
     DIMENSION_WEIGHTS,
     DOMAINS,
     EvaluationError,
+    evaluate_jsonl,
     evaluate_records,
 )
 
@@ -186,3 +187,21 @@ def test_rejects_empty_or_unknown_required_domain_set():
         evaluate_records(paired(40, 4, 1), required_domains=set())
     with pytest.raises(EvaluationError, match="required_domains"):
         evaluate_records(paired(40, 4, 1), required_domains={"unknown"})
+
+
+def test_jsonl_rejects_duplicate_object_keys_at_any_depth(tmp_path):
+    path = tmp_path / "ambiguous.jsonl"
+    path.write_text(
+        '{"task_id":"first","task_id":"shadowed"}\\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(EvaluationError, match="duplicate JSON object key"):
+        evaluate_jsonl(path, required_domains={"mathematics"})
+
+    nested = tmp_path / "ambiguous-nested.jsonl"
+    nested.write_text(
+        '{"task_id":"first","scores":{"correctness":4,"correctness":0}}\\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(EvaluationError, match="duplicate JSON object key"):
+        evaluate_jsonl(nested, required_domains={"mathematics"})

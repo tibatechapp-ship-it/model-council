@@ -46,6 +46,16 @@ class EvaluationError(ValueError):
     """Raised when benchmark records are incomplete or invalid."""
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject ambiguous JSON objects instead of silently keeping the last key."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise EvaluationError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _finite_number(value: Any, field: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise EvaluationError(f"{field} must be a number.")
@@ -362,7 +372,7 @@ def evaluate_jsonl(
             if not line.strip():
                 continue
             try:
-                records.append(json.loads(line))
+                records.append(json.loads(line, object_pairs_hook=_reject_duplicate_json_keys))
             except json.JSONDecodeError as exc:
                 raise EvaluationError(
                     f"Invalid JSON on line {line_number}: {exc.msg}"
