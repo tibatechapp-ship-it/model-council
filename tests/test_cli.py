@@ -113,7 +113,9 @@ def test_transcript_flag(capsys):
     assert "FULL TRANSCRIPT" in out
 
 
-def test_agent_command_runs_specialist_runtime_with_offline_test_double(tmp_path, capsys):
+def test_agent_command_runs_specialist_runtime_with_offline_test_double(
+    tmp_path, capsys
+):
     providers = {
         "problem_decomposer": "echo:generalist",
         "mathematics_expert": "echo:generalist",
