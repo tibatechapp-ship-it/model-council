@@ -39,14 +39,15 @@ to silently change production behavior.
 - A passing experiment is only eligible for review; it is not automatically
   promoted or deployed.
 - Failed and inconclusive runs remain evidence and must not be silently erased.
-- This module records governance decisions; it does not implement an agent
-  self-modification loop, sandbox runner, or autonomous production deployment.
+- The research controller coordinates injected proposal and runner adapters; it
+  does not itself implement model-backed proposal generation, a sandbox runner,
+  durable experiment storage, or autonomous production deployment.
 
 ## Current limitations
 
 The current version evaluates declared numeric metrics using simple
-maximize/minimize comparisons. It does not yet provide statistical
-significance testing, confidence intervals, multi-objective Pareto analysis,
-benchmark dataset management, durable storage, or reviewer authentication.
+maximize/minimize comparisons and deterministic Pareto dominance. It does not
+yet provide statistical significance testing, confidence intervals, benchmark
+dataset management, durable append-only storage, or reviewer authentication.
 Those belong in separately tested components; `reviewer_id` is an audit
 field and must be supplied by an authenticated caller.
