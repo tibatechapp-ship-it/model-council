@@ -68,7 +68,7 @@ Run the local stdio server:
 uv run --locked --extra mcp --extra tooling python -m model_council.mcp_server
 ~~~
 
-To register it in an MCP Hub or desktop host that supports stdio, configure:
+For a generic MCP host or desktop application that supports stdio, configure:
 - command: uv
 - arguments: run, --locked, --extra, mcp, --extra, tooling, python, -m, model_council.mcp_server
 - working directory: the absolute path to this repository
@@ -78,6 +78,13 @@ The host launches the process locally; no HTTP endpoint or credentials are
 needed for this read-only validator. The exact configuration-file shape varies
 between MCP hosts, so map these command, arguments, working-directory, and
 transport fields into that host's schema.
+
+Important: the user's existing MCP Hub v0.1.0 is a read-only registry/catalog
+with discovery and diagnostic tools; it is not currently a generic subprocess
+runner for arbitrary indexed MCP servers. This PR therefore provides a
+standards-based stdio server and host configuration, but does not claim a live
+connection or execution through that MCP Hub. A catalog registration can be
+added after reviewing the Hub repository and its actual registration API.
 
 The server exposes two read-only tools:
 
