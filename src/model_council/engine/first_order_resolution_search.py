@@ -22,6 +22,11 @@ from model_council.engine.first_order_logic import (
 from model_council.engine.first_order_resolution_verifier import (
     verify_first_order_resolution_inference,
 )
+from model_council.engine.first_order_factoring import (
+    FactoringInference,
+    factor_first_order_clause,
+    verify_first_order_factoring_inference,
+)
 
 
 Clause = tuple[FirstOrderLiteral, ...]
@@ -33,7 +38,7 @@ class FirstOrderResolutionStep(BaseModel):
     step_id: str = Field(pattern=r"^f[0-9]{6}$")
     left_parent: str = Field(min_length=2, max_length=32)
     right_parent: str = Field(min_length=2, max_length=32)
-    inference: ResolutionInference
+    inference: ResolutionInference | FactoringInference
 
 
 class FirstOrderResolutionCertificate(BaseModel):
@@ -188,6 +193,46 @@ def build_first_order_resolution_refutation(
     pruned = False
     while index < len(records):
         right_clause, right_id = records[index]
+        for inference in factor_first_order_clause(right_clause):
+            resolvent = inference.resolvent
+            if not _clause_within_bounds(
+                resolvent,
+                max_term_depth=max_term_depth,
+                max_literals=max_literals_per_clause,
+            ):
+                pruned = True
+                continue
+            key = _clause_key(resolvent)
+            if key in known:
+                continue
+            if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                return FirstOrderResolutionSearchResult(
+                    status="unknown",
+                    generated_steps=len(steps),
+                    assurance="resource_budget_or_term_bound_reached",
+                )
+            step_id = f"f{len(steps):06d}"
+            steps.append(FirstOrderResolutionStep(
+                step_id=step_id,
+                left_parent=right_id,
+                right_parent=right_id,
+                inference=inference,
+            ))
+            known[key] = step_id
+            records.append((resolvent, step_id))
+            if not resolvent:
+                certificate = FirstOrderResolutionCertificate(
+                    input_digest=digest,
+                    steps=tuple(steps),
+                    empty_clause_id=step_id,
+                )
+                return FirstOrderResolutionSearchResult(
+                    status="refutation_found",
+                    certificate=certificate,
+                    generated_steps=len(steps),
+                    assurance="certificate_generated_not_yet_verified",
+                )
+
         for left_index in range(index):
             left_clause, left_id = records[left_index]
             for inference in resolve_first_order_clauses(left_clause, right_clause):
@@ -276,7 +321,16 @@ def verify_first_order_resolution_refutation(
                 checked_steps=index,
                 reason="A parent is missing or appears after its child.",
             )
-        if not verify_first_order_resolution_inference(
+        if isinstance(step.inference, FactoringInference):
+            if step.left_parent != step.right_parent or not verify_first_order_factoring_inference(
+                left, step.inference
+            ):
+                return FirstOrderResolutionVerification(
+                    valid=False,
+                    checked_steps=index,
+                    reason="Independent checker rejected a factoring inference.",
+                )
+        elif not verify_first_order_resolution_inference(
             left, right, step.inference
         ):
             return FirstOrderResolutionVerification(
