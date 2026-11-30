@@ -6,6 +6,7 @@ from model_council.evaluation.evidence_registry import (
     EvidenceRegistryError,
     LocalEvidenceRegistry,
 )
+from model_council.evaluation.oracle_gate import OracleGateDecision, evaluate_oracle_gate
 from model_council.evaluation.paired import (
     EvaluationError,
     evaluate_jsonl,
@@ -31,6 +32,7 @@ __all__ = [
     "EvidenceNotFoundError",
     "EvidenceRegistryError",
     "LocalEvidenceRegistry",
+    "OracleGateDecision",
     "ReviewerKey",
     "ReviewerTrustStore",
     "SQLiteReplayStore",
@@ -40,6 +42,7 @@ __all__ = [
     "sign_review_attestation",
     "verify_review_attestation",
     "verify_task_review_attestations",
+    "evaluate_oracle_gate",
     "evaluate_jsonl",
     "evaluate_records",
 ]
