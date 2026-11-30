@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import copy
 import hashlib
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import pytest
 from admission_evidence_helpers import bind_run
@@ -15,6 +18,7 @@ from model_council.evaluation.benchmark_admission import (
     evaluate_admitted_benchmark,
 )
 from model_council.evaluation.evidence_registry import LocalEvidenceRegistry
+from model_council.evaluation.reviewer_attestations import sign_review_attestation
 
 
 def run(task, pack, *, label: str, run_id: str) -> dict:
@@ -216,3 +220,54 @@ def test_unavailable_runtime_measurements_block_oracle_admission_before_nonce(tm
             required_domains={"mathematics"},
         )
     assert replay.contains("oracle-review-nonce-00000001") is False
+
+
+def test_late_campaign_failure_does_not_consume_any_pair_nonce(tmp_path):
+    registry, trust, replay, first_pair, first_task = setup_case(tmp_path)
+    pack = first_pair["task_pack"]
+    second_task = copy.deepcopy(first_task)
+    second_task["task_id"] = "oracle-math-002"
+    second_task["prompt"] = "Prove a second independent identity."
+    pack["tasks"].append(second_task)
+
+    private = Ed25519PrivateKey.generate()
+    trust.register("reviewer-key-02", "reviewer-a", private.public_key())
+    second_attestation = sign_review_attestation(
+        private_key=private,
+        key_id="reviewer-key-02",
+        pack_id=pack["pack_id"],
+        pack_version=pack["pack_version"],
+        task=second_task,
+        reviewer_id="reviewer-a",
+        nonce="oracle-review-nonce-00000002",
+    )
+    second_left, second_left_evidence = bind_run(
+        run(second_task, pack, label="A", run_id="run-A-0003")
+    )
+    second_right, second_right_evidence = bind_run(
+        run(second_task, pack, label="B", run_id="run-B-0004")
+    )
+    second_pair = {
+        "left": second_left,
+        "right": second_right,
+        "left_protocol_evidence": {"malformed": True},
+        "right_protocol_evidence": second_right_evidence,
+        "task_pack": pack,
+        "attestations": [second_attestation],
+    }
+    first_pair["task_pack"] = pack
+
+    with pytest.raises(Exception, match="run-bound protocol evidence rejected"):
+        evaluate_admitted_benchmark(
+            score_records(first_task["task_id"]) + score_records(second_task["task_id"]),
+            [first_pair, second_pair],
+            evidence_registry=registry,
+            trust_store=trust,
+            replay_store=replay,
+            minimum_pairs=1,
+            minimum_pairs_per_domain=1,
+            required_domains={"mathematics"},
+        )
+
+    assert replay.contains("oracle-review-nonce-00000001") is False
+    assert replay.contains("oracle-review-nonce-00000002") is False
