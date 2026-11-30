@@ -1,4 +1,5 @@
 """Narrow, read-only MCP tools for validating supplied evaluation JSON."""
+
 from __future__ import annotations
 
 import json
@@ -31,9 +32,7 @@ def build_server() -> MCPServer:
         return _json_result(lambda: validate_task_pack_json(payload_json))
 
     @server.tool()
-    def validate_run_pair(
-        left_run_json: str, right_run_json: str, task_pack_json: str = ""
-    ) -> str:
+    def validate_run_pair(left_run_json: str, right_run_json: str, task_pack_json: str = "") -> str:
         """Validate a blinded A/B run pair and optional task-pack linkage."""
         pack = task_pack_json if task_pack_json else None
         return _json_result(lambda: validate_run_pair_json(left_run_json, right_run_json, pack))

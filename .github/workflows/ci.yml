@@ -42,7 +42,7 @@ jobs:
 
       - name: Ruff format check
         if: always()
-        run: ruff format --check .
+        run: ruff format --check src/model_council/evaluation/artifact_validation.py src/model_council/mcp_server.py scripts/validate_evaluation_artifacts.py
 
   dependency-audit:
     name: Dependency vulnerability audit

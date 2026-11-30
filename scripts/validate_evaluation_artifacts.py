@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate MODEL-COUNCIL task packs and blinded run pairs."""
+
 from __future__ import annotations
 
 import argparse

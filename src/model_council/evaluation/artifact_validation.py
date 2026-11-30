@@ -1,4 +1,5 @@
 """Strict validation for MODEL-COUNCIL evaluation artifacts."""
+
 from __future__ import annotations
 
 import json
@@ -55,9 +56,7 @@ def _schema_errors(value: dict[str, Any], schema_name: str, *, label: str) -> No
             details.append(f"{location}: {error.message}")
         if len(errors) > 20:
             details.append(f"... and {len(errors) - 20} more schema errors")
-        raise ArtifactValidationError(
-            f"{label} failed schema validation: " + "; ".join(details)
-        )
+        raise ArtifactValidationError(f"{label} failed schema validation: " + "; ".join(details))
 
 
 def validate_task_pack_data(pack: dict[str, Any]) -> dict[str, Any]:
@@ -156,9 +155,7 @@ def validate_run_pair_data(
     }
 
 
-def validate_run_pair_json(
-    left_json: str, right_json: str, task_pack_json: str | None = None
-) -> dict[str, Any]:
+def validate_run_pair_json(left_json: str, right_json: str, task_pack_json: str | None = None) -> dict[str, Any]:
     left = parse_json_document(left_json, label="left run")
     right = parse_json_document(right_json, label="right run")
     pack = parse_json_document(task_pack_json, label="task pack") if task_pack_json else None

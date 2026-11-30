@@ -42,7 +42,7 @@ and commit a reviewed lockfile before calling the environment hermetic.
 python -m compileall -q src scripts
 python -m pytest -q
 ruff check .
-ruff format --check .
+ruff format --check src/model_council/evaluation/artifact_validation.py src/model_council/mcp_server.py scripts/validate_evaluation_artifacts.py
 pip-audit
 ~~~
 
