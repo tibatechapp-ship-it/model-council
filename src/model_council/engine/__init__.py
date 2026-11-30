@@ -41,20 +41,6 @@ from model_council.engine.orchestration import (
     validate_management_plan,
 )
 from model_council.engine.planning import propose_management_plan
-from model_council.engine.mathematical_reasoning import (
-    MathematicalFrame,
-    ProofObligation,
-    ProofObligationGraph,
-    ReasoningPlan,
-    Strategy,
-    StrategyProposal,
-    TheoremMatch,
-    TheoremRecord,
-    build_proof_obligation_graph,
-    build_reasoning_plan,
-    match_theorems,
-    propose_strategies,
-)
 from model_council.engine.mathematical_logic import (
     EntailmentResult,
     LogicFormula,
@@ -70,6 +56,20 @@ from model_council.engine.mathematical_logic import (
     implies,
     negate,
     truth_table,
+)
+from model_council.engine.mathematical_reasoning import (
+    MathematicalFrame,
+    ProofObligation,
+    ProofObligationGraph,
+    ReasoningPlan,
+    Strategy,
+    StrategyProposal,
+    TheoremMatch,
+    TheoremRecord,
+    build_proof_obligation_graph,
+    build_reasoning_plan,
+    match_theorems,
+    propose_strategies,
 )
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import (
