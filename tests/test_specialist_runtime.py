@@ -150,15 +150,22 @@ def test_runtime_executes_explicit_symbolic_request_and_supplies_evidence(tmp_pa
     )
     assert result.tool_observations[0].status == "completed"
     assert result.tool_observations[0].output == "x + 1"
-    assert result.tool_observations[0].assurance == (
-        "symbolic_computation_not_formal_proof"
-    )
+    observation = result.tool_observations[0]
+    assert observation.assurance == "symbolic_computation_not_formal_proof"
+    assert observation.tool_name == "sympy"
+    assert observation.tool_version
+    assert observation.input_sha256
+    assert observation.output_sha256
+    assert '"expressions":["(x**2 - 1) / (x - 1)"]' in observation.request_json
     assert all(
         "DETERMINISTIC TOOL OBSERVATIONS" in call.user
         and "x + 1" in call.user
         for call in FakeProvider.calls
     )
     stored = memory.get_task(task_id=result.task_id, project_id="math-project")
+    persisted = stored["result"]["tool_observations"][0]
+    assert persisted["input_sha256"] == observation.input_sha256
+    assert persisted["output_sha256"] == observation.output_sha256
     assert "tool_execution" in {
         checkpoint["stage"] for checkpoint in stored["checkpoints"]
     }
@@ -183,6 +190,8 @@ def test_failed_symbolic_request_forces_review_and_is_not_hidden(tmp_path):
     )
     assert result.tool_observations[0].status == "failed"
     assert result.tool_observations[0].error_type == "SymbolicMathError"
+    assert result.tool_observations[0].input_sha256
+    assert result.tool_observations[0].output_sha256
     assert result.status == "needs_review"
 
 
@@ -222,3 +231,88 @@ def test_runtime_bounds_symbolic_tool_request_batch(tmp_path):
         assert "At most 8" in str(exc)
     else:
         raise AssertionError("Oversized math request batch was accepted.")
+
+
+def test_tool_observation_rejects_tampered_output_provenance(tmp_path):
+    from hashlib import sha256
+
+    from model_council.engine.specialist_runtime import ToolObservation
+
+    request_json = '{"expressions":["x + 1"],"operation":"simplify"}'
+    output = "x + 1"
+    observation = ToolObservation(
+        operation="simplify",
+        status="completed",
+        tool_version="1.0",
+        request_json=request_json,
+        input_sha256=sha256(request_json.encode()).hexdigest(),
+        output=output,
+        output_sha256=sha256(output.encode()).hexdigest(),
+    )
+    assert observation.output == output
+    payload = observation.model_dump()
+    payload["output"] = "tampered"
+    try:
+        ToolObservation(**payload)
+    except ValueError as exc:
+        assert "output_sha256 does not match output" in str(exc)
+    else:
+        raise AssertionError("Tampered tool output was accepted.")
+
+
+
+def test_symbolic_request_rejects_nonfinite_or_boolean_substitutions():
+    for value in (float("nan"), float("inf"), float("-inf"), True):
+        try:
+            SymbolicMathRequest(
+                operation="evaluate",
+                expressions=("x",),
+                symbols=("x",),
+                substitutions={"x": value},
+            )
+        except ValueError:
+            continue
+        raise AssertionError(f"Invalid substitution was accepted: {value!r}")
+
+
+def test_tool_observation_rejects_nonstandard_json_constants():
+    from hashlib import sha256
+
+    from model_council.engine.specialist_runtime import ToolObservation
+
+    request_json = '{"expressions":["x"],"operation":"simplify","value":NaN}'
+    try:
+        ToolObservation(
+            operation="simplify",
+            status="completed",
+            tool_version="1.0",
+            request_json=request_json,
+            input_sha256=sha256(request_json.encode()).hexdigest(),
+            output="x",
+            output_sha256=sha256(b"x").hexdigest(),
+        )
+    except ValueError as exc:
+        assert "strict JSON" in str(exc)
+    else:
+        raise AssertionError("Non-standard JSON constant was accepted.")
+
+def test_tool_observation_rejects_noncanonical_request_json():
+    from hashlib import sha256
+
+    from model_council.engine.specialist_runtime import ToolObservation
+
+    request_json = '{"operation": "simplify", "expressions": ["x"]}'
+    try:
+        ToolObservation(
+            operation="simplify",
+            status="completed",
+            tool_version="1.0",
+            request_json=request_json,
+            input_sha256=sha256(request_json.encode()).hexdigest(),
+            output="x",
+            output_sha256=sha256(b"x").hexdigest(),
+        )
+    except ValueError as exc:
+        assert "canonical JSON" in str(exc)
+    else:
+        raise AssertionError("Noncanonical request JSON was accepted.")

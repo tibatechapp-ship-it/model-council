@@ -21,3 +21,19 @@ sandbox, CPU/memory quotas, or forcible cancellation of symbolic computations.
 Keep the tool interface private to trusted host code until those controls are
 implemented. No shell, filesystem, network, or arbitrary Python execution is
 provided by this integration.
+
+
+## Reproducibility metadata
+
+Every symbolic tool observation now carries:
+- The tool name and exact SymPy version.
+- Canonical JSON for the validated request, including expressions, declared
+  symbols, operation, variable, and substitutions.
+- SHA-256 of that canonical request and SHA-256 of the exact output string.
+- The assurance label and completion/failure status.
+
+The same metadata is persisted in the task's tool-execution checkpoint and
+terminal result. Hashes detect accidental changes when records are compared;
+they do not authenticate the caller, sign the record, or make the SQLite
+database tamper-proof. Preserve the original request and output alongside
+hashes. A hash alone is not a reproducible evidence artifact. Keep the exact request and output bytes available for later comparison. The runtime also validates canonical request encoding and recomputes both hashes when each observation is constructed; internally inconsistent records are rejected before persistence.

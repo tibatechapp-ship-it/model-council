@@ -5,11 +5,21 @@ execute shell commands, run code, or certify model-generated claims.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import math
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError, wait
 from time import monotonic
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    model_validator,
+)
 
 from model_council.engine.intelligence import (
     ExpertRole,
@@ -91,7 +101,9 @@ class SymbolicMathRequest(BaseModel):
     expressions: tuple[str, ...] = Field(min_length=1, max_length=2)
     symbols: tuple[str, ...] = Field(default=(), max_length=40)
     variable: str | None = Field(default=None, max_length=80)
-    substitutions: dict[str, int | float] = Field(default_factory=dict, max_length=40)
+    substitutions: dict[str, StrictInt | StrictFloat] = Field(
+        default_factory=dict, max_length=40
+    )
 
     @model_validator(mode="after")
     def validate_operation_arguments(self) -> SymbolicMathRequest:
@@ -107,7 +119,16 @@ class SymbolicMathRequest(BaseModel):
             raise ValueError("evaluate requires at least one substitution.")
         if self.operation != "evaluate" and self.substitutions:
             raise ValueError("Substitutions are only valid for evaluate.")
+        if any(
+            isinstance(value, float) and not math.isfinite(value)
+            for value in self.substitutions.values()
+        ):
+            raise ValueError("Substitution values must be finite numbers.")
         return self
+
+
+def _reject_nonstandard_json_constant(value: str) -> Any:
+    raise ValueError(f"Non-standard JSON constant is not allowed: {value}")
 
 
 class ToolObservation(BaseModel):
@@ -115,9 +136,48 @@ class ToolObservation(BaseModel):
 
     operation: str
     status: str
+    tool_name: str = "sympy"
+    tool_version: str
+    request_json: str
+    input_sha256: str
     output: str = ""
+    output_sha256: str
     assurance: str = "symbolic_computation_not_formal_proof"
     error_type: str | None = None
+
+    @model_validator(mode="after")
+    def validate_provenance(self) -> ToolObservation:
+        """Reject internally inconsistent provenance records."""
+        try:
+            request = json.loads(
+                self.request_json, parse_constant=_reject_nonstandard_json_constant
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("request_json must contain valid strict JSON.") from exc
+        canonical = json.dumps(
+            request,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        if canonical != self.request_json:
+            raise ValueError("request_json must use canonical JSON encoding.")
+        expected_input = hashlib.sha256(
+            self.request_json.encode("utf-8")
+        ).hexdigest()
+        if self.input_sha256 != expected_input:
+            raise ValueError("input_sha256 does not match request_json.")
+        expected_output = hashlib.sha256(self.output.encode("utf-8")).hexdigest()
+        if self.output_sha256 != expected_output:
+            raise ValueError("output_sha256 does not match output.")
+        if self.status not in {"completed", "failed"}:
+            raise ValueError("Tool observation status must be completed or failed.")
+        if self.status == "failed" and not self.error_type:
+            raise ValueError("Failed tool observations require an error_type.")
+        if self.status == "completed" and self.error_type is not None:
+            raise ValueError("Completed tool observations cannot carry error_type.")
+        return self
 
 
 class SpecialistResult(BaseModel):
@@ -171,6 +231,14 @@ class SpecialistRuntime:
     def _run_math_tool(
         self, request: SymbolicMathRequest, adapter: SymbolicMathAdapter
     ) -> ToolObservation:
+        request_json = json.dumps(
+            request.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        input_digest = hashlib.sha256(request_json.encode("utf-8")).hexdigest()
         try:
             if request.operation == "simplify":
                 result = adapter.simplify(
@@ -200,16 +268,27 @@ class SpecialistRuntime:
                     symbols=request.symbols,
                     substitutions=request.substitutions,
                 )
+            output = result.output
             return ToolObservation(
                 operation=result.operation,
                 status="completed",
-                output=result.output,
+                tool_version=adapter.version,
+                request_json=request_json,
+                input_sha256=input_digest,
+                output=output,
+                output_sha256=hashlib.sha256(
+                    output.encode("utf-8")
+                ).hexdigest(),
                 assurance=result.assurance,
             )
         except Exception as exc:  # noqa: BLE001 - tool boundary
             return ToolObservation(
                 operation=request.operation,
                 status="failed",
+                tool_version=adapter.version,
+                request_json=request_json,
+                input_sha256=input_digest,
+                output_sha256=hashlib.sha256(b"").hexdigest(),
                 error_type=type(exc).__name__,
             )
 

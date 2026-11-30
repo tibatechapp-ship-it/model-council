@@ -71,6 +71,11 @@ class SymbolicMathAdapter:
             "abs": sp.Abs,
         }
 
+    @property
+    def version(self) -> str:
+        """Return the exact SymPy version used for this computation."""
+        return str(self._sp.__version__)
+
     def _symbols(self, names: tuple[str, ...]) -> dict[str, Any]:
         if len(names) > 40 or len(set(names)) != len(names):
             raise SymbolicMathError("Declare at most 40 unique symbol names.")
