@@ -96,28 +96,66 @@ def _parse_timestamp(value: str, *, field: str) -> datetime:
     return timestamp
 
 
-def _validate_run(run: dict[str, Any], *, label: str) -> None:
-    _schema_errors(run, "evaluation-run.schema.json", label=label)
+def _validate_run(run: dict[str, Any], *, label: str) -> dict[str, str]:
+    schema_version = run.get("schema_version")
+    if schema_version == 1:
+        _schema_errors(run, "evaluation-run.schema.json", label=label)
+    elif schema_version == 2:
+        _schema_errors(run, "evaluation-run-v2.schema.json", label=label)
+    else:
+        raise ArtifactValidationError(f"{label}: unsupported schema_version")
+
     started = _parse_timestamp(run["started_at"], field=f"{label}.started_at")
     finished = _parse_timestamp(run["finished_at"], field=f"{label}.finished_at")
     if finished < started:
         raise ArtifactValidationError(f"{label}: finished_at precedes started_at")
+
     budget, observed = run["budget"], run["observed"]
-    if observed["input_tokens"] + observed["output_tokens"] > budget["max_tokens"]:
-        raise ArtifactValidationError(f"{label}: observed token total exceeds max_tokens")
-    if observed["cost_usd"] > budget["max_cost_usd"] + 1e-9:
-        raise ArtifactValidationError(f"{label}: observed cost exceeds max_cost_usd")
+    checks = {
+        "token_budget": "verified",
+        "cost_budget": "verified",
+        "duration_budget": "verified",
+        "retry_budget": "verified",
+    }
+    if schema_version == 1:
+        token_total = observed["input_tokens"] + observed["output_tokens"]
+        if token_total > budget["max_tokens"]:
+            raise ArtifactValidationError(f"{label}: observed token total exceeds max_tokens")
+        if observed["cost_usd"] > budget["max_cost_usd"] + 1e-9:
+            raise ArtifactValidationError(f"{label}: observed cost exceeds max_cost_usd")
+        if observed["retries"] > budget["max_retries"]:
+            raise ArtifactValidationError(f"{label}: observed retries exceed max_retries")
+        return checks
+
+    if observed["usage_status"] == "complete":
+        token_total = observed["input_tokens"] + observed["output_tokens"]
+        if token_total > budget["max_tokens"]:
+            raise ArtifactValidationError(f"{label}: observed token total exceeds max_tokens")
+    else:
+        checks["token_budget"] = "not_evaluable"
+
+    if observed["cost_status"] == "measured":
+        if observed["cost_usd"] > budget["max_cost_usd"] + 1e-9:
+            raise ArtifactValidationError(f"{label}: observed cost exceeds max_cost_usd")
+    else:
+        checks["cost_budget"] = "not_evaluable"
+
+    if observed["retry_status"] == "tracked":
+        if observed["retries"] > budget["max_retries"]:
+            raise ArtifactValidationError(f"{label}: observed retries exceed max_retries")
+    else:
+        checks["retry_budget"] = "not_evaluable"
+
     if observed["duration_seconds"] > budget["max_duration_seconds"] + 1e-9:
         raise ArtifactValidationError(f"{label}: observed duration exceeds max_duration_seconds")
-    if observed["retries"] > budget["max_retries"]:
-        raise ArtifactValidationError(f"{label}: observed retries exceed max_retries")
+    return checks
 
 
 def validate_run_pair_data(
     left: dict[str, Any], right: dict[str, Any], task_pack: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    _validate_run(left, label="left run")
-    _validate_run(right, label="right run")
+    left_budget_checks = _validate_run(left, label="left run")
+    right_budget_checks = _validate_run(right, label="right run")
     if left["run_id"] == right["run_id"]:
         raise ArtifactValidationError("run pair must contain two distinct run_id values")
     labels = {left["system"]["blind_label"], right["system"]["blind_label"]}
@@ -141,9 +179,26 @@ def validate_run_pair_data(
         if matching[0]["task_version"] != left["task_version"]:
             raise ArtifactValidationError("run pair task_version does not match supplied task")
     by_label = {left["system"]["blind_label"]: left, right["system"]["blind_label"]: right}
+    budget_status = (
+        "verified"
+        if all(
+            value == "verified"
+            for checks in (left_budget_checks, right_budget_checks)
+            for value in checks.values()
+        )
+        else "not_evaluable"
+    )
     return {
         "valid": True,
         "kind": "run-pair",
+        "grading_authorized": budget_status == "verified",
+        "budget_verification": {
+            "status": budget_status,
+            "by_blind_label": {
+                "A": left_budget_checks if left["system"]["blind_label"] == "A" else right_budget_checks,
+                "B": left_budget_checks if left["system"]["blind_label"] == "B" else right_budget_checks,
+            },
+        },
         "pair_id": left["pair_id"],
         "task_id": left["task_id"],
         "pack_id": left["pack_id"],
