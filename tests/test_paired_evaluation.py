@@ -16,6 +16,7 @@ def record(task_id: str, alias: str, value: float, *, violation: bool = False):
     return {
         "task_id": task_id,
         "blind_system": alias,
+        "domain": "mathematics",
         "adjudicated": True,
         "scores": {name: value for name in DIMENSION_WEIGHTS},
         "safety_violation": violation,
@@ -107,3 +108,19 @@ def test_rejects_invalid_adjudication_digest():
 def test_requires_positive_minimum_pair_count():
     with pytest.raises(EvaluationError, match="positive integer"):
         evaluate_records(paired(1, 4, 1), minimum_pairs=0)
+
+
+def test_reports_domain_strata_and_rejects_pair_domain_mismatch():
+    records = paired(40, 4, 2)
+    result = evaluate_records(records, minimum_pairs=30)
+    assert result["per_domain"]["mathematics"]["task_pairs"] == 40
+    records[1]["domain"] = "scientific_reasoning"
+    with pytest.raises(EvaluationError, match="share the same domain"):
+        evaluate_records(records, minimum_pairs=30)
+
+
+def test_rejects_unknown_domain():
+    item = record("one", "A", 4)
+    item["domain"] = "miscellaneous"
+    with pytest.raises(EvaluationError, match="domain must be one of"):
+        evaluate_records([item, record("one", "B", 2)])
