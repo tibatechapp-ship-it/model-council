@@ -34,6 +34,13 @@ jobs:
       - name: Compile source
         run: python -m compileall -q src scripts
 
+      - name: Audit development environment
+        run: python scripts/check_development_environment.py --require-mcp
+
+      - name: Verify latest stable Python baseline
+        if: matrix.python-version == '3.15'
+        run: python scripts/check_development_environment.py --require-mcp --strict-latest
+
       - name: Run tests
         run: python -m pytest -q
 
