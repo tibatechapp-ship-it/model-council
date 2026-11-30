@@ -18,11 +18,16 @@ def test_mcp_server_tools_over_in_memory_transport():
                 "validate_task_pack", "validate_run_pair"
             }
             task = {
-                "task_id": "mc-math-0001", "domain": "mathematics",
+                "task_id": "mc-math-0001", "author_id": "author-opaque-1",
+                "domain": "mathematics",
                 "task_version": "1.0.0", "prompt": "Compute 2 + 2.",
                 "expected_artifact": {"answer": "4"},
                 "oracle": {"kind": "exact_reference", "review_status": "human_verified",
-                           "description": "Exact reference.", "evidence_ref": None},
+                           "description": "Exact reference.", "evidence_ref": None,
+                           "reviewer_ids": ["reviewer-opaque-2"],
+                           "reviewed_at": "2026-11-30T00:10:00Z",
+                           "review_method": "exact_recomputation",
+                           "review_evidence_digest": "sha256:" + "c" * 64},
                 "grading_method": {"type": "exact_match", "grader_ref": None,
                                    "parameters": {}},
                 "difficulty": "introductory",
