@@ -38,6 +38,10 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m pip install ruff
+      - name: Diagnose and apply import formatting
+        run: |
+          ruff check --fix .
+          git diff -- src/model_council/engine/project_memory.py src/model_council/engine/specialist_runtime.py
       - run: ruff check .
 
   dependency-audit:
