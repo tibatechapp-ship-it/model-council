@@ -10,6 +10,7 @@ from model_council.providers.http import ProviderHTTPResponse
 
 
 
+
 REQUEST = CompletionRequest(task=TaskKind.POSITION, user="test prompt")
 
 
