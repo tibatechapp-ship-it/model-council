@@ -81,3 +81,18 @@ request validation or the estimated token ceiling failed.
 - Provider credentials are read from the server environment only.
 - Provider errors do not include raw endpoint URLs or response bodies.
 - The rate limiter and concurrency limit are process-local, not distributed.
+
+
+## Whole-session deadline
+
+The request field `max_duration_seconds` sets a wall-clock deadline for the
+complete deliberation (API maximum: 180 seconds; engine maximum: 900 seconds).
+The runner stops waiting for unfinished provider calls when the deadline is
+reached, discards late results, and reports `deadline_exceeded=true` with a
+partial result when earlier phases produced usable answers. Built-in HTTP
+providers also receive the remaining time as their per-call timeout.
+
+This is a **soft execution deadline**, not a hard thread-kill guarantee:
+Python cannot forcibly terminate a running custom provider thread. A custom
+provider that ignores its timeout may continue in the background until it
+returns. Production custom providers must implement their own bounded I/O.
