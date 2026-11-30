@@ -98,3 +98,14 @@ threadpool; the store is `threading.Lock`-protected.
   a private method with a single responsibility.
 - **Alternative aggregation**: `tally_votes` is a pure function; swap it
   for approval voting or Condorcet without touching the protocol.
+
+
+## Runtime budget enforcement
+
+Each deliberation has both a per-provider-call timeout and a whole-session
+wall-clock deadline. The remaining session budget is propagated to built-in
+provider timeout settings. Unfinished calls are marked failed and their late
+outputs are discarded; completed outputs remain available. The runner does
+not wait for custom provider threads that ignore their timeout, because Python
+cannot safely kill an executing thread. Such providers must enforce bounded
+network and compute operations internally.
