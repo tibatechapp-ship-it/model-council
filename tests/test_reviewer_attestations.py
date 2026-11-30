@@ -295,6 +295,8 @@ def test_sqlite_replay_store_is_durable_and_atomic(tmp_path):
 
 def test_task_verification_uses_persistent_nonce_store(review_context, tmp_path):
     private, public, task, _ = review_context
+    task = copy.deepcopy(task)
+    task["oracle"]["reviewer_ids"] = ["reviewer-a"]
     trust = SQLiteReviewerTrustStore(tmp_path / "reviewers.sqlite3")
     trust.register("reviewer-key-a", "reviewer-a", public)
     attestation = make_attestation(private, task)
