@@ -201,7 +201,11 @@ def superpose_first_order_clauses(
     standardized = _standardize_target(source, target)
     results: list[SuperpositionInference] = []
     for eq_index, equality in enumerate(source):
-        if equality.predicate != EQUALITY or equality.negated or len(equality.arguments) != 2:
+        if (
+            equality.predicate != EQUALITY
+            or equality.negated
+            or len(equality.arguments) != 2
+        ):
             continue
         for side in (0, 1):
             lhs, rhs = equality.arguments[side], equality.arguments[1 - side]
@@ -353,7 +357,11 @@ def verify_equality_resolution(
         if i >= len(clause):
             return False
         equality = clause[i]
-        if equality.predicate != EQUALITY or not equality.negated or len(equality.arguments) != 2:
+        if (
+            equality.predicate != EQUALITY
+            or not equality.negated
+            or len(equality.arguments) != 2
+        ):
             return False
         if not _independent_unifies(
             ((equality.arguments[0], equality.arguments[1]),),
