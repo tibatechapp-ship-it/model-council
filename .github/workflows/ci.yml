@@ -41,6 +41,14 @@ jobs:
         if: matrix.python-version == '3.15'
         run: python scripts/check_development_environment.py --require-mcp --full-toolchain --strict-latest
 
+      - name: Resolve and emit universal dependency lock
+        if: matrix.python-version == '3.15'
+        run: |
+          uv lock --all-extras
+          echo BEGIN_UV_LOCK
+          cat uv.lock
+          echo END_UV_LOCK
+
       - name: Run tests
         run: python -m pytest -q
 
