@@ -107,13 +107,10 @@ def test_binding_requires_its_digest_to_be_listed_in_run_artifacts():
 
 
 def test_binding_rejects_duplicate_attachment():
-    attached = attach_protocol_evidence_to_run(
-        _run(), serialize_protocol_evidence(_result())
-    )
+    document = serialize_protocol_evidence(_result())
+    attached = attach_protocol_evidence_to_run(_run(), document)
     with pytest.raises(ProtocolRunBindingError, match="already attached"):
-        attach_protocol_evidence_to_run(
-            attached["run_record"], serialize_protocol_evidence(_result())
-        )
+        attach_protocol_evidence_to_run(attached["run_record"], document)
 
 
 def test_binding_requires_v2_run_identity():
@@ -129,5 +126,5 @@ def test_run_binding_rejects_duplicate_keys_in_protocol_json():
         + "0" * 64
         + '"}'
     )
-    with pytest.raises(ProtocolRunBindingError, match="duplicate JSON object key"):
+    with pytest.raises(ProtocolRunBindingError, match="duplicate JSON key"):
         create_run_bound_protocol_evidence(duplicate_document, _run())
