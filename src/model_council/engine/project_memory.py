@@ -109,7 +109,9 @@ class ProjectMemoryStore:
                     relation_type TEXT NOT NULL,
                     metadata_json TEXT NOT NULL,
                     created_at REAL NOT NULL,
-                    UNIQUE(project_id, source_memory_id, target_memory_id, relation_type),
+                    UNIQUE(
+                        project_id, source_memory_id, target_memory_id, relation_type
+                    ),
                     CHECK(source_memory_id != target_memory_id)
                 );
                 CREATE INDEX IF NOT EXISTS idx_memory_relations_source
