@@ -57,3 +57,10 @@ The public run record deliberately excludes provider/model names. Keep the mappi
 The schema rejects host/secret access, unrestricted network modes, unknown identity fields, and any numeric grade or pass result on timed-out, errored, or cancelled executions. Such records may remain ungraded or be marked for adjudication without a score. It validates record shape only: it does not execute tasks, enforce budgets, create a sandbox, verify timestamps or digests, or provide tamper-evident storage. The runner must enforce those controls and verify artifact hashes before emitting records.
 
 A pair is eligible for analysis only when both runs share the same pair ID, task ID/version, pack version, harness/grader versions and comparable budgets. Missing, timed-out, refused, or ungraded runs must be reported explicitly, not silently dropped.
+
+
+## Cryptographic reviewer attestations
+
+The `reviewer_attestations` module supports Ed25519 signatures over a canonical, domain-separated payload containing the pack ID/version, task ID/version, author, reviewer, review timestamp/method, evidence reference/digest, and a unique nonce. Verification requires an operator-supplied `ReviewerTrustStore` mapping key IDs to reviewer IDs and public keys; unknown and revoked keys are rejected.
+
+For a task marked `dual_verified`, use `verify_task_review_attestations` rather than verifying one signature at a time. It requires one valid signature from every declared reviewer and rejects duplicate reviewer IDs and duplicate nonces within the batch. Supply a persistent nonce set backed by a transactional database in production; the in-memory default only detects duplicates within one call. Key registration, identity proofing, secure private-key custody, key rotation, and revocation distribution remain operator responsibilities. A valid signature proves possession of an allow-listed key, not reviewer competence or honesty.
