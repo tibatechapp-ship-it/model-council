@@ -69,3 +69,10 @@ For a task marked `dual_verified`, use `verify_task_review_attestations` rather 
 ### Persistent trust and replay state
 
 For a single-host operator deployment, `SQLiteReviewerTrustStore` persists reviewer public keys and revocation state, while `SQLiteReplayStore` atomically records consumed nonces. Register public keys only after an out-of-band identity-proofing ceremony; use a new key ID for rotation and revoke compromised keys. Pass the same persistent replay store to `verify_task_review_attestations(..., used_nonces=replay_store)`. Keep both SQLite databases on a protected local filesystem, include them in access-controlled backups, and do not place them in the public repository. SQLite persistence is not a substitute for multi-host consensus, HSM custody, or an independently administered identity provider.
+
+
+## Oracle Gate
+
+Use `evaluate_oracle_gate` as the fail-closed admission check before a task's oracle is used for benchmark grading. The gate validates the complete task-pack schema and consistency rules, resolves the exact task, reads the referenced evidence bytes from `LocalEvidenceRegistry` and verifies their SHA-256 digest, then verifies the complete declared reviewer signature set against the trust store and atomically consumes the signature nonces in the persistent replay store.
+
+A decision with `approved=true` and status `approved_for_evaluation` means only that the declared evidence artifact is present and integrity-matched and that the required trusted keys signed the review record for this exact pack/task/version. It does **not** establish that the reference answer is objectively correct, that a proof checker is sound, or that reviewers are competent or independent. Those properties require separate review and benchmark controls. Any malformed pack, missing/tampered evidence, unknown task, invalid/replayed signature, or trust-store failure must block admission. The gate does not execute candidate submissions or grade model outputs.
