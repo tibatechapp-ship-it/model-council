@@ -41,6 +41,12 @@ natural-language formalization layer. Because factoring is required for full
 first-order resolution completeness, absence of a refutation must never be
 reported as satisfiability or non-entailment.
 
+## Regression coverage
+
+The automated suite covers simple and multi-step refutations, certificate replay,
+forged resolvents, digest mismatch, term-depth pruning, resource cutoffs, and
+the rule that search exhaustion is not reported as a model.
+
 ## Verification boundary
 
 The proof checker replays the exact certificate and checks every inference.
