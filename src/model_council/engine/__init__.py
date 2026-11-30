@@ -14,7 +14,7 @@ from model_council.engine.orchestration import (
     build_council_from_plan,
     validate_management_plan,
 )
-from model_council.engine.results import (
+from model_council.engine.planning import propose_management_plan\nfrom model_council.engine.results import (
     CritiqueTurn,
     DeliberationResult,
     MemberError,
