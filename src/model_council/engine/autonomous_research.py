@@ -12,7 +12,6 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.creative_research import (
     ExperimentAssessment,
     ExperimentEvidence,
@@ -21,6 +20,7 @@ from model_council.engine.creative_research import (
     assess_experiment,
     rank_experiment_portfolio,
 )
+from model_council.engine.project_memory import ProjectMemoryStore
 
 
 class ProposalGenerator(Protocol):
@@ -99,6 +99,7 @@ class AutonomousResearchEngine:
             if self.memory is not None and project_id is not None
             else None
         )
+
         def close_failed_task(stage: str, error_type: str) -> None:
             if self.memory is not None and project_id is not None and task_id:
                 self.memory.finish_task(
