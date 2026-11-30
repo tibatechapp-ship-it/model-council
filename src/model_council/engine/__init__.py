@@ -3,6 +3,14 @@
 from model_council.engine.agents import AgentManager, GovernanceReport
 from model_council.engine.config import DeliberationConfig
 from model_council.engine.council import Council, CouncilMember
+from model_council.engine.dpll_search import (
+    CNFProblem,
+    LogicClause,
+    LogicLiteral,
+    SATSearchResult,
+    SearchEvent,
+    solve_cnf,
+)
 from model_council.engine.execution import (
     ExecutionLedger,
     ExecutionSnapshot,
@@ -88,6 +96,12 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "CNFProblem",
+    "LogicClause",
+    "LogicLiteral",
+    "SATSearchResult",
+    "SearchEvent",
+    "solve_cnf",
     "EntailmentResult",
     "LogicFormula",
     "TruthRow",
