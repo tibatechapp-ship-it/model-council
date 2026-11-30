@@ -90,6 +90,6 @@ class OllamaProvider(ModelProvider):
             text=str(content or "").strip(),
             input_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
-            request_id=data.get("created_at"),
+            request_id=None,
             finish_reason=data.get("done_reason"),
         )
