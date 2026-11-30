@@ -7,7 +7,7 @@ import binascii
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -230,3 +230,52 @@ def public_key_fingerprint(public_key: Ed25519PublicKey) -> str:
         format=serialization.PublicFormat.Raw,
     )
     return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+
+def verify_task_review_attestations(
+    attestations: Sequence[Mapping[str, Any]],
+    *,
+    trust_store: ReviewerTrustStore,
+    pack_id: str,
+    pack_version: str,
+    task: Mapping[str, Any],
+    used_nonces: set[str] | None = None,
+) -> list[dict[str, str]]:
+    """Verify the complete reviewer set required by a task's oracle review status."""
+    oracle = task.get("oracle")
+    if not isinstance(oracle, Mapping):
+        raise AttestationError("task oracle metadata is required")
+    declared = oracle.get("reviewer_ids")
+    if not isinstance(declared, list) or not declared:
+        raise AttestationError("task must declare at least one reviewer")
+    required_count = 2 if oracle.get("review_status") == "dual_verified" else 1
+    if len(declared) < required_count:
+        raise AttestationError("oracle review status requires more distinct reviewers")
+    if not isinstance(attestations, Sequence) or isinstance(attestations, (str, bytes)):
+        raise AttestationError("attestations must be a sequence")
+    if len(attestations) != len(declared):
+        raise AttestationError("every declared reviewer must provide exactly one attestation")
+
+    verified: list[dict[str, str]] = []
+    reviewers: set[str] = set()
+    for attestation in attestations:
+        payload = verify_review_attestation(
+            attestation,
+            trust_store=trust_store,
+            pack_id=pack_id,
+            pack_version=pack_version,
+            task=task,
+            used_nonces=used_nonces,
+        )
+        reviewer_id = payload["reviewer_id"]
+        if reviewer_id in reviewers:
+            raise AttestationError("duplicate reviewer attestation")
+        reviewers.add(reviewer_id)
+        verified.append(payload)
+
+    if reviewers != set(declared):
+        raise AttestationError("attestations do not cover the exact declared reviewer set")
+    if len(reviewers) < required_count:
+        raise AttestationError("insufficient distinct reviewer attestations")
+    return verified
