@@ -9,6 +9,8 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import contextmanager
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -44,6 +46,20 @@ class SQLiteExecutionStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        connection = self._connect()
+        try:
+            yield connection
+            if connection.in_transaction:
+                connection.commit()
+        except Exception:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(
             self.path, timeout=10.0, isolation_level=None
@@ -54,7 +70,7 @@ class SQLiteExecutionStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -114,7 +130,11 @@ class SQLiteExecutionStore:
     def _validate_metadata(plan_hash: str, plan_version: int) -> None:
         if not _HASH_RE.fullmatch(plan_hash):
             raise ValueError("plan_hash must be a lowercase SHA-256 hex digest.")
-        if isinstance(plan_version, bool) or plan_version < 1:
+        if (
+            isinstance(plan_version, bool)
+            or not isinstance(plan_version, int)
+            or plan_version < 1
+        ):
             raise ValueError("plan_version must be a positive integer.")
 
     @staticmethod
@@ -136,11 +156,13 @@ class SQLiteExecutionStore:
         """Create an execution once, or return the prior result for a matching key."""
         self._validate_metadata(plan_hash, plan_version)
         self._validate_events(snapshot)
-        if idempotency_key is not None and not idempotency_key.strip():
-            raise ValueError("idempotency_key cannot be blank.")
+        if idempotency_key is not None and (
+            not idempotency_key.strip() or len(idempotency_key) > 256
+        ):
+            raise ValueError("idempotency_key must contain 1 to 256 characters.")
         now = datetime.now(timezone.utc).isoformat()
         snapshot_json = self._json(snapshot)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             if idempotency_key is not None:
                 existing = connection.execute(
@@ -202,7 +224,7 @@ class SQLiteExecutionStore:
         self._validate_metadata(plan_hash, plan_version)
         self._validate_events(snapshot)
         now = datetime.now(timezone.utc).isoformat()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT * FROM executions WHERE execution_id = ?",
@@ -245,7 +267,11 @@ class SQLiteExecutionStore:
                     for event in new_events
                 ],
             )
-            if new_events or row["snapshot_json"] != self._json(snapshot):
+            if not new_events and row["snapshot_json"] != self._json(snapshot):
+                raise ExecutionStoreError(
+                    "Snapshot projection cannot change without a new event."
+                )
+            if new_events:
                 connection.execute(
                     """
                     UPDATE executions
@@ -262,7 +288,7 @@ class SQLiteExecutionStore:
 
     def get(self, execution_id: str) -> ExecutionSnapshot | None:
         """Load the latest committed snapshot for an execution."""
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT snapshot_json FROM executions WHERE execution_id = ?",
                 (execution_id,),
@@ -279,7 +305,7 @@ class SQLiteExecutionStore:
         """
         recovered: list[ExecutionSnapshot] = []
         now = datetime.now(timezone.utc)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             rows = connection.execute(
                 "SELECT execution_id, snapshot_json FROM executions WHERE status = ?",
