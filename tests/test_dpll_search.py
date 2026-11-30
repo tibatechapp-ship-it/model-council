@@ -2,6 +2,7 @@
 
 import pytest
 
+from model_council.engine.mathematical_logic import evaluate_formula
 from model_council.engine.dpll_search import (
     CNFProblem,
     LogicClause,
@@ -167,3 +168,40 @@ def test_formula_entailment_propagates_search_budget_as_unknown():
     )
     assert result.status == "unknown"
     assert result.assurance == "search_limit_reached"
+
+
+def test_tseitin_and_dpll_agree_with_exhaustive_truth_tables():
+    from model_council.engine.dpll_search import check_formula_entailment
+    from model_council.engine.mathematical_logic import (
+        atom,
+        check_entailment,
+        conjunction,
+        disjunction,
+        iff,
+        implies,
+        negate,
+    )
+
+    p, q = atom("P"), atom("Q")
+    formulas = (
+        p,
+        q,
+        negate(p),
+        negate(q),
+        conjunction(p, q),
+        disjunction(p, q),
+        implies(p, q),
+        implies(q, p),
+        iff(p, q),
+        negate(conjunction(p, q)),
+        disjunction(p, negate(q)),
+    )
+    for premise in formulas:
+        for conclusion in formulas:
+            expected = check_entailment((premise,), conclusion)
+            actual = check_formula_entailment((premise,), conclusion)
+            assert (actual.status == "entailed") is expected.valid
+            if actual.status == "counterexample_found":
+                assert actual.countermodel is not None
+                assert evaluate_formula(premise, actual.countermodel)
+                assert not evaluate_formula(conclusion, actual.countermodel)
