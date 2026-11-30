@@ -176,7 +176,9 @@ class PlaybookVersion(BaseModel):
                 "Playbook versions require an accepted evidence assessment."
             )
         if self.assessment.evidence_run_id not in self.source_run_ids:
-            raise ValueError("Playbook source runs must include its assessed evidence run.")
+            raise ValueError(
+                "Playbook source runs must include its assessed evidence run."
+            )
         if self.human_approved != bool(self.approved_by):
             raise ValueError("Approval state and reviewer identity must agree.")
         return self
@@ -249,8 +251,16 @@ def rank_experiment_portfolio(
         for name in dimensions:
             a = metric_map[left.run_id][name]
             b = metric_map[right.run_id][name]
-            a_value = a.candidate if a.direction == MetricDirection.MAXIMIZE else -a.candidate
-            b_value = b.candidate if b.direction == MetricDirection.MAXIMIZE else -b.candidate
+            a_value = (
+                a.candidate
+                if a.direction == MetricDirection.MAXIMIZE
+                else -a.candidate
+            )
+            b_value = (
+                b.candidate
+                if b.direction == MetricDirection.MAXIMIZE
+                else -b.candidate
+            )
             if a_value < b_value:
                 return False
             if a_value > b_value:
