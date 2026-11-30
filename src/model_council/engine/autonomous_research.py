@@ -250,6 +250,19 @@ class AutonomousResearchEngine:
                         memory_context=memory_context,
                     )
                 )
+                if self.memory is not None and project_id is not None and task_id:
+                    self.memory.checkpoint(
+                        task_id=task_id,
+                        project_id=project_id,
+                        stage="experiment_runner_failure",
+                        state="failed",
+                        notes={
+                            "iteration": iteration,
+                            "proposal_id": proposal.proposal_id,
+                            "error_type": type(exc).__name__,
+                            "automatic_replay": False,
+                        },
+                    )
                 stop_reason = "experiment_runner_failed"
                 break
 
