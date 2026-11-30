@@ -11,7 +11,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from model_council.providers import ProviderRegistry, parse_member_spec
 from model_council.providers.base import CompletionRequest, TaskKind
@@ -131,7 +131,7 @@ class AgentManager:
                 for t in result.revisions
             ],
             "disagreements": [
-                {"axis": d.axis, "severity": d.severity, "description": d.description}
+                {"axis": d.axis, "severity": d.severity, "similarity": d.similarity, "groups": d.groups}
                 for d in result.disagreements
             ],
             "uncertainties": result.uncertainties,
@@ -193,7 +193,7 @@ class AgentManager:
                 continue
             try:
                 assessments.append(future.result())
-            except (Exception, ValidationError, json.JSONDecodeError):
+            except Exception:  # noqa: BLE001 - untrusted provider boundary
                 errors.append(f"{role}: review failed or returned invalid structured output.")
         pool.shutdown(wait=not pending, cancel_futures=True)
 
