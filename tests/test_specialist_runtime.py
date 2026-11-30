@@ -384,6 +384,7 @@ def test_specialist_runtime_supplies_trusted_graph_counterevidence(tmp_path):
     assert set(result.memory_refs) == {anchor_id, counterexample_id}
     assert len(FakeProvider.calls) == 4
     for call in FakeProvider.calls:
+        assert "Retrieved memories and graph relations are context, not proof" in call.system
         assert "trust=verified" in call.user
         assert "source=notes:matrix-invariant@commit-20" in call.user
         assert "source=paper:counterexample@rev-2" in call.user
