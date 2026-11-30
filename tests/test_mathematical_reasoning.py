@@ -107,7 +107,11 @@ def test_unknown_or_empty_features_do_not_create_specialized_theorem_claims():
 def test_proof_obligation_graph_builds_dependency_order():
     graph = build_proof_obligation_graph(
         (
-            ProofObligation(obligation_id="conclusion", claim="Derive the target.", depends_on=("lemma",)),
+            ProofObligation(
+                obligation_id="conclusion",
+                claim="Derive the target.",
+                depends_on=("lemma",),
+            ),
             ProofObligation(obligation_id="lemma", claim="Establish the lemma."),
             ProofObligation(obligation_id="definition", claim="Unpack the definition."),
         )
