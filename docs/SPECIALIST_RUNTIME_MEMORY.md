@@ -8,10 +8,13 @@ specialists, and then invokes the independent-review role with the other
 specialists' outputs. Provider assignments are explicit per role. The runtime
 uses the existing provider adapters and a dedicated `INTELLIGENCE` task kind.
 
-The runtime does not run shell commands, execute generated code, browse the
-network, or certify correctness. Provider completion means only that a model
-returned text. The independent reviewer is still a model-based reviewer, not
-a proof checker.
+The runtime can execute explicitly requested, allowlisted symbolic operations
+through the bounded SymPy adapter and records their inputs, outputs, hashes,
+and assurance labels. This is symbolic computation, not a formal proof. The
+runtime does not run shell commands, execute generated code, browse the network,
+or certify model-generated correctness. Provider completion means only that a
+model returned text. The independent reviewer is still a model-based reviewer,
+not a proof checker.
 
 ## Project memory
 
@@ -25,9 +28,15 @@ a proof checker.
 - schema versioning and safe rejection of newer unknown schemas;\n- task records and ordered checkpoints;\n- explicit interrupted-task recovery that marks abandoned work `needs_review` and never replays provider calls.
 
 Only `user_confirmed` and `verified` memories enter trusted retrieval by
-default. Model-generated specialist outputs are stored in the task trace, not
-automatically promoted to trusted memory. Callers must explicitly add
-approved memories through `remember`.
+default. The live specialist runtime now expands relevant search results by one
+bounded graph hop, so trusted supporting, contradictory, and refuting records
+can reach the provider prompts. Every supplied record retains its trust level,
+source reference/version, retrieval origin, matched terms, and graph-edge
+direction/metadata. Retrieved records are attached to the task as context
+without changing trust. The retrieval checkpoint stores the provenance needed
+to audit what the specialists received. Model-generated specialist outputs are
+stored in the task trace, not automatically promoted to trusted memory. Callers
+must explicitly add approved memories through `remember`.
 
 SQLite provides local persistence, not encryption, distributed coordination,
 tamper resistance, or multi-host guarantees. Protect the database file using
@@ -51,9 +60,10 @@ separate human approval path.
 
 ## Remaining capability work
 
-- tool adapters for symbolic/numerical math and formal proof;
+- numerical mathematics with declared tolerances, units, and error bounds;
+- a formal proof adapter with independently checked proof artifacts;
 - isolated code execution and test evidence;
-- persistent semantic/vector retrieval and source-change indexing;
+- persistent semantic/vector retrieval and automatic source-change indexing;
 - authenticated human approval and durable audit identity;
 - cancellation/lease recovery for timed-out background provider calls;
 - paired benchmarks against model-only baselines.
