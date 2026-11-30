@@ -390,7 +390,11 @@ def verify_superposition(
         if target_i >= len(standardized):
             return False
         equality = source[eq_i]
-        if equality.predicate != EQUALITY or equality.negated or len(equality.arguments) != 2:
+        if (
+            equality.predicate != EQUALITY
+            or equality.negated
+            or len(equality.arguments) != 2
+        ):
             return False
         if (
             inference.target_argument_index < 0
