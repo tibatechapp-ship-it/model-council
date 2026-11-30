@@ -5,6 +5,7 @@ import hashlib
 import pytest
 from test_oracle_gate import make_pack, setup_review
 
+from model_council.evaluation.admitted_pair import EvaluationAdmissionError
 from model_council.evaluation.benchmark_admission import (
     BenchmarkAdmissionError,
     evaluate_admitted_benchmark,
@@ -147,7 +148,7 @@ def test_tampered_oracle_evidence_blocks_benchmark_scoring(tmp_path):
     registry, trust, replay, pair, task = setup_case(tmp_path)
     evidence_ref = task["oracle"]["review_evidence_ref"].split("://", 1)[1]
     (registry.root / (evidence_ref + ".blob")).write_bytes(b"tampered evidence")
-    with pytest.raises(Exception, match="oracle admission rejected"):
+    with pytest.raises(EvaluationAdmissionError, match="oracle admission rejected"):
         evaluate_admitted_benchmark(
             score_records(task["task_id"]),
             [pair],
