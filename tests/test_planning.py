@@ -174,3 +174,11 @@ def test_invalid_timeout_rejected_before_provider_call(profile, policy, timeout)
             registry=registry, timeout_seconds=timeout,
         )
     assert registry.calls == []
+
+
+def test_oversized_chair_output_is_rejected(profile, policy):
+    registry = StubRegistry("x" * 20001)
+    with pytest.raises(PlanRejectedError, match="strict JSON"):
+        propose_management_plan(
+            profile, policy, chair_member_id="chair-1", registry=registry
+        )
