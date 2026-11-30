@@ -1,5 +1,6 @@
 """Durable SQLite execution-store regression tests."""
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -149,6 +150,30 @@ def test_recovery_leaves_human_decision_pending(tmp_path):
     assert store.get("execution-1").status is ExecutionStatus.AWAITING_HUMAN
 
 
-def test_unknown_schema_and_non_file_database_are_rejected(tmp_path):
+def test_non_file_database_is_rejected():
     with pytest.raises(ValueError, match="durable file path"):
         SQLiteExecutionStore(":memory:")
+
+
+def test_unknown_schema_version_is_rejected(tmp_path):
+    path = tmp_path / "future-schema.sqlite3"
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "CREATE TABLE schema_info (singleton INTEGER PRIMARY KEY, schema_version INTEGER NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO schema_info(singleton, schema_version) VALUES (1, 999)"
+        )
+
+    with pytest.raises(ExecutionStoreError, match="Unsupported"):
+        SQLiteExecutionStore(path)
+
+
+def test_projection_cannot_change_without_an_event(tmp_path):
+    store = SQLiteExecutionStore(tmp_path / "execution.sqlite3")
+    created = make_snapshot()
+    store.create(created, plan_hash=PLAN_HASH)
+    tampered = created.model_copy(update={"status": ExecutionStatus.COMPLETED})
+
+    with pytest.raises(ExecutionStoreError, match="without a new event"):
+        store.append(tampered, plan_hash=PLAN_HASH)
