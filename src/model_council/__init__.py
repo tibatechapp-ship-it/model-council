@@ -19,17 +19,17 @@ With real providers (keys via environment variables)::
 
 from model_council.engine import (
     CandidateMember,
-    PlanRejectedError,
-    build_council_from_plan,
     Council,
     CouncilMember,
     DeliberationConfig,
     DeliberationResult,
     ManagementPlan,
     PlanPolicy,
+    PlanRejectedError,
     PlanValidation,
     RoleAssignment,
     TaskProfile,
+    build_council_from_plan,
     validate_management_plan,
 )
 from model_council.providers import (
