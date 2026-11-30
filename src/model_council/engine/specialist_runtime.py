@@ -320,11 +320,17 @@ class SpecialistRuntime:
             if status != "failed":
                 status = "needs_review"
 
+        # Any non-accepted run must remain behind a human decision gate.
+        # The routing plan alone is insufficient: runtime failures and
+        # independence warnings can elevate a nominally low-risk task.
+        human_gate_required = plan.human_gate_required or status in {
+            "needs_review", "failed"
+        }
         payload = {
             "status": status,
             "specialists": [item.model_dump(mode="json") for item in results],
             "independence_warnings": warnings,
-            "human_gate_required": plan.human_gate_required,
+            "human_gate_required": human_gate_required,
         }
         self.memory.checkpoint(
             task_id=task_id, project_id=project_id, stage="specialist_execution",
@@ -352,5 +358,5 @@ class SpecialistRuntime:
             memory_refs=tuple(item["memory_id"] for item in memories),
             independence_warnings=tuple(warnings),
             status=status,
-            human_gate_required=plan.human_gate_required,
+            human_gate_required=human_gate_required,
         )
