@@ -9,6 +9,8 @@ from model_council.evaluation.reviewer_attestations import (
     AttestationError,
     ReviewerKey,
     ReviewerTrustStore,
+    SQLiteReplayStore,
+    SQLiteReviewerTrustStore,
     public_key_fingerprint,
     sign_review_attestation,
     verify_review_attestation,
@@ -249,4 +251,61 @@ def test_dual_verified_rejects_duplicate_reviewer_attestations():
         verify_task_review_attestations(
             [attestation, attestation], trust_store=trust, pack_id="sealed-code",
             pack_version="1.0.0", task=task,
+        )
+
+
+
+def test_sqlite_trust_store_register_resolve_revoke_and_persist(tmp_path, review_context):
+    private, public, _, _ = review_context
+    database = tmp_path / "private" / "reviewers.sqlite3"
+    store = SQLiteReviewerTrustStore(database)
+    store.register("reviewer-key-a", "reviewer-a", public)
+
+    reopened = SQLiteReviewerTrustStore(database)
+    resolved = reopened.resolve("reviewer-key-a")
+    assert resolved.reviewer_id == "reviewer-a"
+    assert public_key_fingerprint(resolved.public_key) == public_key_fingerprint(public)
+
+    reopened.revoke("reviewer-key-a")
+    with pytest.raises(AttestationError, match="revoked"):
+        reopened.resolve("reviewer-key-a")
+    assert database.stat().st_mode & 0o777 == 0o600
+    assert database.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_sqlite_trust_store_rejects_duplicate_key_ids(tmp_path, review_context):
+    _, public, _, _ = review_context
+    store = SQLiteReviewerTrustStore(tmp_path / "reviewers.sqlite3")
+    store.register("reviewer-key-a", "reviewer-a", public)
+    with pytest.raises(AttestationError, match="already exists"):
+        store.register("reviewer-key-a", "reviewer-a", public)
+
+
+def test_sqlite_replay_store_is_durable_and_atomic(tmp_path):
+    database = tmp_path / "replay.sqlite3"
+    store = SQLiteReplayStore(database)
+    store.consume_many(["nonce-token-durable-0001", "nonce-token-durable-0002"])
+
+    reopened = SQLiteReplayStore(database)
+    assert reopened.contains("nonce-token-durable-0001")
+    with pytest.raises(AttestationError, match="already been used"):
+        reopened.consume_many(["nonce-token-durable-0003", "nonce-token-durable-0001"])
+    assert not reopened.contains("nonce-token-durable-0003")
+
+
+def test_task_verification_uses_persistent_nonce_store(review_context, tmp_path):
+    private, public, task, _ = review_context
+    trust = SQLiteReviewerTrustStore(tmp_path / "reviewers.sqlite3")
+    trust.register("reviewer-key-a", "reviewer-a", public)
+    attestation = make_attestation(private, task)
+    replay = SQLiteReplayStore(tmp_path / "replay.sqlite3")
+
+    verify_task_review_attestations(
+        [attestation], trust_store=trust, pack_id="sealed-math",
+        pack_version="1.0.0", task=task, used_nonces=replay,
+    )
+    with pytest.raises(AttestationError, match="already been used"):
+        verify_task_review_attestations(
+            [attestation], trust_store=trust, pack_id="sealed-math",
+            pack_version="1.0.0", task=task, used_nonces=replay,
         )
