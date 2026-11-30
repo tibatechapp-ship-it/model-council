@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math]
+    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math, intelligence/math-tool-runtime-integration]
 
 permissions:
   contents: read
