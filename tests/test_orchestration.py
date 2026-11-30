@@ -1,5 +1,4 @@
 """Fail-closed management-plan validation tests."""
-from pydantic import ValidationError
 import pytest
 
 from model_council.engine.orchestration import (
@@ -117,6 +116,8 @@ def test_duplicate_member_cannot_fill_multiple_roles(profile, policy, plan):
 
 
 def test_external_tools_are_rejected_as_unknown_fields(plan):
+    from pydantic import ValidationError
+
     payload = plan.model_dump()
     payload["tools"] = ["browser"]
     with pytest.raises(ValidationError):
@@ -131,6 +132,8 @@ def test_usd_ceiling_requires_enforceable_accounting(profile, policy, plan):
 
 
 def test_extra_fields_and_wrong_types_are_rejected():
+    from pydantic import ValidationError
+
     with pytest.raises(ValidationError):
         ManagementPlan.model_validate({
             "rationale": "A valid rationale.",
