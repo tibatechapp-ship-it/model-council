@@ -2,47 +2,35 @@
 
 ## Implemented scope
 
-This branch adds an executable typed kernel for first-order syntax and a
-single-inference resolution operation.
+The kernel provides typed first-order syntax, term substitution, occurs-check
+unification, capture-avoiding formula substitution, and one binary resolution
+inference operation.
 
-### Syntax
+A separate checker in
+`model_council.engine.first_order_resolution_verifier` independently
+reconstructs the right-clause variable standardization and validates:
+- parent clause indices and complementary pivot literals;
+- predicate and arity agreement;
+- that the recorded substitution actually unifies the pivot arguments;
+- exact equality of the recorded resolvent with the independently reconstructed
+  resolvent;
+- absence of a complementary literal pair in the resulting clause.
 
-- Terms: variables and function applications (zero-arity functions represent constants).
-- Predicate formulas with arbitrary bounded term arguments.
-- Logical connectives: NOT, AND, OR, IMPLIES, IFF.
-- Quantifiers: FORALL and EXISTS.
-- Structural limits on term arity, formula node count, and formula depth.
+The checker does not call the inference generator and rejects forged indices,
+pivot labels, substitutions, and resolvents in its adversarial tests.
 
-### Substitution and unification
+## Explicit limitations
 
-- Recursive term substitution.
-- Occurs-check unification that rejects cyclic/infinite terms.
-- Normalized substitutions.
-- Free-variable calculation respecting quantifier scope.
-- Capture-avoiding formula substitution with deterministic alpha-renaming.
+This is still not a first-order theorem prover. It does not implement
+formula-to-CNF conversion, implication elimination, negation normal form,
+prenex conversion, Skolemization, factoring, fair saturation, proof search, or
+an independent checker for a complete derivation chain.
 
-### First-order resolution inference
+A valid single inference is not a proof of a theorem. There is no general
+first-order model finder, arithmetic, induction, or natural-language
+formalization. The checker validates soundness of one recorded step; it does
+not prove completeness or theoremhood.
 
-Given two clauses, the kernel:
-1. Standardizes variables in the right clause apart from variables in the left.
-2. Finds complementary literals with the same predicate and arity.
-3. Computes an MGU for their argument terms.
-4. Applies the substitution to all remaining literals.
-5. Returns the resolvent and the inference metadata.
-6. Skips tautological resolvents.
-
-## Explicit non-goals / limitations
-
-This is not yet a complete first-order theorem prover. It does not currently
-implement formula-to-CNF conversion, implication elimination, negation normal
-form, prenex conversion, Skolemization, factoring, a fair saturation loop,
-resolution proof certificates, or an independent first-order proof checker.
-A single inference result is not a proof of a theorem.
-
-Quantifier syntax is represented and substitution is capture-avoiding, but
-there is no general quantifier semantics or model finder yet. No arithmetic,
-induction, or natural-language formalization is provided.
-
-The next engineering stage is a tested clausification pipeline with explicit
-Skolem-function provenance, followed by factoring and fair bounded resolution
-search with independently checkable derivation records.
+The next stage is a provenance-carrying clausification pipeline, followed by
+bounded proof search that emits derivation records which can be replayed by an
+independent checker.
