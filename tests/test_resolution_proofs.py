@@ -205,3 +205,43 @@ def test_formula_proof_budget_exhaustion_is_unknown():
     assert result.status == "unknown"
     assert result.search_status == "unsat"
     assert result.certificate is None
+
+
+def test_resolution_closure_matches_exhaustive_truth_tables_for_small_cnfs():
+    from itertools import combinations, product
+
+    pool = (
+        clause(lit("P")),
+        clause(lit("P", True)),
+        clause(lit("Q")),
+        clause(lit("Q", True)),
+        clause(lit("P"), lit("Q")),
+        clause(lit("P"), lit("Q", True)),
+        clause(lit("P", True), lit("Q")),
+        clause(lit("P", True), lit("Q", True)),
+    )
+    assignments = tuple(product((False, True), repeat=2))
+    for size in range(len(pool) + 1):
+        for selected in combinations(pool, size):
+            problem = CNFProblem(variables=("P", "Q"), clauses=selected)
+            satisfiable = any(
+                all(
+                    any(
+                        assignment[("P", "Q").index(item.variable)]
+                        != item.negated
+                        for item in current.literals
+                    )
+                    for current in selected
+                )
+                for assignment in assignments
+            )
+            result = build_resolution_refutation(problem)
+            if satisfiable:
+                assert result.status == "no_refutation_found"
+                assert result.certificate is None
+            else:
+                assert result.status == "refutation_found"
+                assert result.certificate is not None
+                assert verify_resolution_refutation(
+                    problem, result.certificate
+                ).valid
