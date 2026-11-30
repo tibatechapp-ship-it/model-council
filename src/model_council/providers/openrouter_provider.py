@@ -1,6 +1,9 @@
 """OpenRouter provider (OpenAI-compatible router for many models)."""
+
 from __future__ import annotations
+
 import os
+
 from model_council.providers.base import CompletionRequest, ModelProvider
 from model_council.providers.errors import ProviderResponseError
 from model_council.providers.http import post_json_response
@@ -23,7 +26,15 @@ class OpenRouterProvider(ModelProvider):
         self.require_available()
         response = post_json_response(f"{self.base_url}/chat/completions",
             headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-            payload={"model": self.model, "messages": [{"role": "system", "content": request.system}, {"role": "user", "content": request.user}], "max_tokens": request.max_tokens, "temperature": request.temperature},
+            payload={
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": request.system},
+                    {"role": "user", "content": request.user},
+                ],
+                "max_tokens": request.max_tokens,
+                "temperature": request.temperature,
+            },
             timeout=self.timeout or 60.0)
         data = response.data
         try:
