@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import pytest
 from test_oracle_gate import make_pack, setup_review
 
