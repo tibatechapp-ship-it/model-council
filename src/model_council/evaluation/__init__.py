@@ -26,12 +26,6 @@ from model_council.evaluation.protocol_evidence import (
     serialize_protocol_evidence,
     verify_protocol_evidence,
 )
-from model_council.evaluation.run_evidence_binding import (
-    ProtocolRunBindingError,
-    attach_protocol_evidence_to_run,
-    create_run_bound_protocol_evidence,
-    verify_run_bound_protocol_evidence,
-)
 from model_council.evaluation.reviewer_attestations import (
     AttestationError,
     ReviewerKey,
@@ -43,6 +37,12 @@ from model_council.evaluation.reviewer_attestations import (
     sign_review_attestation,
     verify_review_attestation,
     verify_task_review_attestations,
+)
+from model_council.evaluation.run_evidence_binding import (
+    ProtocolRunBindingError,
+    attach_protocol_evidence_to_run,
+    create_run_bound_protocol_evidence,
+    verify_run_bound_protocol_evidence,
 )
 
 __all__ = [
