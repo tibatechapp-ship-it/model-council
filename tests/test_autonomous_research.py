@@ -299,7 +299,7 @@ def test_research_loop_supplies_trusted_project_memory_with_provenance(tmp_path)
     assert item["trust_level"] == "verified"
     assert item["source_ref"] == "paper:invariant-method"
     assert item["source_version"] == "rev-3"
-    assert item["retrieval_origin"] == "search"
+    assert item["retrieval_origin"] == "search+graph"
     counterevidence = by_id[refutation_id]
     assert counterevidence["trust_level"] == "verified"
     assert counterevidence["source_ref"] == "paper:counterexample"
@@ -351,7 +351,7 @@ def test_runner_failure_is_persisted_as_a_checkpoint(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
 
     def generator(*, objective, proposal_id, iteration, prior_evidence):
-        return make_proposal()
+        return make_proposal(proposal_id=proposal_id)
 
     def runner(proposal):
         raise TimeoutError("runner timeout")
@@ -406,7 +406,9 @@ def test_invalid_proposal_closes_durable_task(tmp_path):
 def test_mismatched_runner_evidence_closes_durable_task(tmp_path):
     memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
     engine = AutonomousResearchEngine(
-        proposal_generator=lambda **kwargs: make_proposal(),
+        proposal_generator=lambda **kwargs: make_proposal(
+            proposal_id=kwargs["proposal_id"]
+        ),
         experiment_runner=lambda proposal: make_evidence(
             "wrong-evidence", proposal_id="another-session"
         ),
