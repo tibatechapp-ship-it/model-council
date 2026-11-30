@@ -30,8 +30,8 @@ def propose_management_plan(
     cannot alter policy. Only the designated chair provider is resolved and
     exactly one completion request is issued with a provider timeout hint.
     Custom providers may ignore that hint, so this is not a hard kill switch.
-    Confidential/restricted
-    tasks are never disclosed to a provider not explicitly marked offline.
+    Confidential/restricted tasks are never disclosed to a provider not
+    explicitly marked offline.
     """
     if not 1.0 <= timeout_seconds <= 60.0:
         raise ValueError("Chair planning timeout must be between 1 and 60 seconds.")
@@ -113,7 +113,7 @@ def propose_management_plan(
             raise ValueError("Chair response exceeds the bounded output size.")
         decoded = json.loads(raw)
         plan = ManagementPlan.model_validate(decoded)
-    except (json.JSONDecodeError, TypeError, ValidationError):
+    except (json.JSONDecodeError, TypeError, ValueError, ValidationError):
         raise PlanRejectedError([
             "Chair proposal was not valid strict JSON matching the plan schema."
         ]) from None
