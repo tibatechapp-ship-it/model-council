@@ -79,3 +79,9 @@ adapters; never put API keys in the JSON assignment map. A shared provider
 namespace for producer and reviewer roles is flagged and results in
 `needs_review`, not independent certification. The Echo provider can exercise
 the local plumbing offline but is only a deterministic test double.
+
+## Current implementation status
+
+The initial provider-backed runtime and durable project memory are implemented
+on this branch. Passing CI is still required before this milestone is treated
+as accepted; the deterministic Echo adapter is only a local wiring test.
