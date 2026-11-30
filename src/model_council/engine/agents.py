@@ -131,7 +131,12 @@ class AgentManager:
                 for t in result.revisions
             ],
             "disagreements": [
-                {"axis": d.axis, "severity": d.severity, "similarity": d.similarity, "groups": d.groups}
+                {
+                    "axis": d.axis,
+                    "severity": d.severity,
+                    "similarity": d.similarity,
+                    "groups": d.groups,
+                }
                 for d in result.disagreements
             ],
             "uncertainties": result.uncertainties,
@@ -194,7 +199,9 @@ class AgentManager:
             try:
                 assessments.append(future.result())
             except Exception:  # noqa: BLE001 - untrusted provider boundary
-                errors.append(f"{role}: review failed or returned invalid structured output.")
+                errors.append(
+                    f"{role}: review failed or returned invalid structured output."
+                )
         pool.shutdown(wait=not pending, cancel_futures=True)
 
         critical = any(
