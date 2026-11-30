@@ -14,8 +14,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from model_council.engine.config import DeliberationConfig
+from model_council.engine.agents import AgentManager
 from model_council.engine.protocol import ProtocolRunner
-from model_council.engine.agents import AgentManager, GOVERNANCE_ROLES
 from model_council.providers import ProviderRegistry, create_member
 
 if TYPE_CHECKING:  # pragma: no cover
