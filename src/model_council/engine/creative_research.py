@@ -106,7 +106,9 @@ class ExperimentEvidence(BaseModel):
     @model_validator(mode="after")
     def validate_verifier_provenance(self) -> ExperimentEvidence:
         if self.independent_verification_passed and not self.verifier_revision:
-            raise ValueError("A passing independent verifier requires verifier revision.")
+            raise ValueError(
+                "A passing independent verifier requires verifier revision."
+            )
         metric_names = [metric.name for metric in self.metrics]
         if len(metric_names) != len(set(metric_names)):
             raise ValueError("Metric names must be unique within an evidence record.")
