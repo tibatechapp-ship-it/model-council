@@ -422,6 +422,51 @@
           "grading"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "status": {
+                "const": "graded"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "grading"
+        ]
+      },
+      "then": {
+        "properties": {
+          "grading": {
+            "properties": {
+              "score": {
+                "type": "number"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "evidence_digest": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "score",
+              "passed",
+              "evidence_digest"
+            ]
+          }
+        },
+        "required": [
+          "grading"
+        ]
+      }
     }
   ]
 }
