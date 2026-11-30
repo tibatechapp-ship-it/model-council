@@ -133,8 +133,15 @@ pkg install python python-pip git
 python --version
 python -m pip install -e ".[mcp]"
 python scripts/check_development_environment.py --require-mcp
+python scripts/check_termux_environment.py
 ~~~
 
-The full uv/Ruff/pip-audit toolchain remains mandatory in Linux CI. The checker
-allows those optional developer tools to be absent on Termux unless
+The Termux diagnostic checks the active Android interpreter, required package
+versions, pip consistency, and launches the MCP server as a real STDIO child
+process. It fails closed if the two expected tools cannot be listed and called.
+Run it on the device after installation and retain its JSON output as device
+acceptance evidence. It has not been run on a physical device by this PR.
+
+The full uv/Ruff/pip-audit toolchain remains mandatory in Linux CI. The general
+checker allows those optional developer tools to be absent on Termux unless
 --full-toolchain is explicitly requested.
