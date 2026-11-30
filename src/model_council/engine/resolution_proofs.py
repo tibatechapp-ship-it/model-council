@@ -257,3 +257,97 @@ def verify_resolution_refutation(
         checked_steps=len(certificate.steps),
         reason="Every inference was replayed and the final clause is empty.",
     )
+
+
+class FormulaProofResult(BaseModel):
+    """End-to-end formula entailment result with an independently checked proof."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: Literal[
+        "entailed_verified",
+        "counterexample_found",
+        "unknown",
+        "certificate_rejected",
+    ]
+    countermodel: dict[str, bool] | None = None
+    certificate: ResolutionCertificate | None = None
+    verification: ResolutionVerification | None = None
+    search_status: Literal["sat", "unsat", "unknown"]
+    assurance: Literal[
+        "independent_resolution_certificate_verified",
+        "countermodel_checked_against_original_formulas",
+        "bounded_search_or_proof_incomplete",
+        "generated_certificate_failed_independent_verification",
+    ]
+
+
+def prove_formula_entailment(
+    premises: tuple[object, ...],
+    conclusion: object,
+    *,
+    max_search_nodes: int = 100_000,
+    max_resolution_steps: int = 20_000,
+) -> FormulaProofResult:
+    """Find a countermodel or produce and independently verify an entailment proof."""
+    from model_council.engine.dpll_search import (
+        _encode_formulas_as_cnf,
+        check_formula_entailment,
+    )
+    from model_council.engine.mathematical_logic import LogicFormula
+
+    if not isinstance(conclusion, LogicFormula):
+        raise TypeError("conclusion must be a LogicFormula.")
+    if any(not isinstance(item, LogicFormula) for item in premises):
+        raise TypeError("Every premise must be a LogicFormula.")
+
+    search_result = check_formula_entailment(
+        premises, conclusion, max_search_nodes=max_search_nodes
+    )
+    if search_result.status == "counterexample_found":
+        return FormulaProofResult(
+            status="counterexample_found",
+            countermodel=search_result.countermodel,
+            search_status="sat",
+            assurance="countermodel_checked_against_original_formulas",
+        )
+    if search_result.status == "unknown":
+        return FormulaProofResult(
+            status="unknown",
+            search_status="unknown",
+            assurance="bounded_search_or_proof_incomplete",
+        )
+
+    problem, _ = _encode_formulas_as_cnf(
+        tuple(premises)
+        + (LogicFormula(operator="not", operands=(conclusion,)),)
+    )
+    proof_search = build_resolution_refutation(
+        problem, max_resolution_steps=max_resolution_steps
+    )
+    if proof_search.status != "refutation_found":
+        return FormulaProofResult(
+            status="unknown",
+            search_status="unsat",
+            assurance="bounded_search_or_proof_incomplete",
+        )
+
+    assert proof_search.certificate is not None
+    verification = verify_resolution_refutation(
+        problem, proof_search.certificate
+    )
+    if not verification.valid:
+        return FormulaProofResult(
+            status="certificate_rejected",
+            certificate=proof_search.certificate,
+            verification=verification,
+            search_status="unsat",
+            assurance="generated_certificate_failed_independent_verification",
+        )
+    return FormulaProofResult(
+        status="entailed_verified",
+        certificate=proof_search.certificate,
+        verification=verification,
+        search_status="unsat",
+        assurance="independent_resolution_certificate_verified",
+    )
