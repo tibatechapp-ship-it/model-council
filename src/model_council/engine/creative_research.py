@@ -107,7 +107,7 @@ class ExperimentEvidence(BaseModel):
     def validate_verifier_provenance(self) -> ExperimentEvidence:
         if self.independent_verification_passed and not self.verifier_revision:
             raise ValueError(
-                "A passing independent verifier requires verifier revision."
+                "A passing independent verifier requires its revision."
             )
         metric_names = [metric.name for metric in self.metrics]
         if len(metric_names) != len(set(metric_names)):
