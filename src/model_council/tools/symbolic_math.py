@@ -7,6 +7,7 @@ used on caller-provided strings.
 from __future__ import annotations
 
 import ast
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,7 +29,7 @@ class SymbolicMathAdapter:
     """Small allowlisted interface for exact symbolic calculations."""
 
     _FUNCTION_NAMES = frozenset(
-        {"sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt", "abs"}
+        {"sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt", "abs", "pi", "E"}
     )
     _BINARY_OPERATORS: dict[type[ast.operator], str] = {
         ast.Add: "__add__",
@@ -102,8 +103,14 @@ class SymbolicMathAdapter:
                     node.value, (int, float)
                 ):
                     raise SymbolicMathError("Only numeric constants are allowed.")
+                if isinstance(node.value, float) and not math.isfinite(node.value):
+                    raise SymbolicMathError("Numeric constants must be finite.")
                 return self._sp.Rational(str(node.value))
             if isinstance(node, ast.Name):
+                if node.id == "pi":
+                    return self._sp.pi
+                if node.id == "E":
+                    return self._sp.E
                 if node.id not in symbol_map:
                     raise SymbolicMathError(
                         f"Undeclared symbol or unsupported name: {node.id}"
@@ -232,11 +239,13 @@ class SymbolicMathAdapter:
                 f"Substitution contains undeclared symbols: {sorted(unknown)}"
             )
         value = self._parse(expression, symbols)
-        exact_substitutions = {
-            self._sp.Symbol(name): self._sp.Rational(str(number))
-            for name, number in substitutions.items()
-            if isinstance(number, (int, float)) and not isinstance(number, bool)
-        }
+        exact_substitutions = {}
+        for name, number in substitutions.items():
+            if isinstance(number, bool) or not isinstance(number, (int, float)):
+                raise SymbolicMathError("Substitutions must be numeric values.")
+            if isinstance(number, float) and not math.isfinite(number):
+                raise SymbolicMathError("Substitutions must be finite numeric values.")
+            exact_substitutions[self._sp.Symbol(name)] = self._sp.Rational(str(number))
         if len(exact_substitutions) != len(substitutions):
             raise SymbolicMathError("Substitutions must be finite numeric values.")
         evaluated = self._sp.simplify(value.subs(exact_substitutions))
