@@ -210,3 +210,30 @@ def test_durable_research_requires_project_id(tmp_path):
     )
     with pytest.raises(ValueError, match="project_id is required"):
         engine.run(session_id="session-1", objective="Explore.")
+
+
+
+def test_generator_failure_closes_durable_task_without_replay(tmp_path):
+    memory = ProjectMemoryStore(tmp_path / "research.sqlite3")
+
+    def generator(**kwargs):
+        raise RuntimeError("proposal service unavailable")
+
+    engine = AutonomousResearchEngine(
+        proposal_generator=generator,
+        experiment_runner=lambda proposal: None,
+        memory=memory,
+    )
+    with pytest.raises(RuntimeError, match="unavailable"):
+        engine.run(
+            session_id="session-failure",
+            project_id="project-a",
+            objective="Explore safely.",
+        )
+    with memory._connect() as db:
+        row = db.execute(
+            "SELECT task_id, state, result_json FROM task_runs WHERE project_id=?",
+            ("project-a",),
+        ).fetchone()
+    assert row["state"] == "failed"
+    assert '"automatic_replay": false' in row["result_json"]
