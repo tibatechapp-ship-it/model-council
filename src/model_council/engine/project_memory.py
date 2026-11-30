@@ -343,6 +343,13 @@ class ProjectMemoryStore:
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100.")
         with self._connect() as db:
+            anchor = db.execute(
+                """SELECT 1 FROM project_memory
+                   WHERE memory_id=? AND project_id=? AND invalidated_at IS NULL""",
+                (memory_id, project),
+            ).fetchone()
+            if anchor is None:
+                return []
             rows = db.execute(
                 """SELECT r.relation_type, r.metadata_json,
                           CASE WHEN r.source_memory_id=? THEN 'outgoing'
