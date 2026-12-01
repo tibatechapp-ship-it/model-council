@@ -1,4 +1,4 @@
-""""Provenance-bearing, versioned theorem catalogue.
+"""Provenance-bearing, versioned theorem catalogue.
 
 Catalogue matches are retrieval hints only. Recorded checker output is
 untrusted metadata until an independent verifier validates the artifact.
