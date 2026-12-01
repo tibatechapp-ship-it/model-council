@@ -12,7 +12,10 @@ python benchmarks/first_order_selection/run.py --repeats 7 --output benchmark-re
 
 The fixed corpus contains actual first-order clause sets: direct and multi-step
 refutations, branching and nested-function cases, a saturated non-refutation,
-and irrelevant clauses alongside a contradiction. The runner invokes the
+irrelevant clauses alongside a contradiction, same-polarity factoring, equality
+superposition, multi-argument unification, and variable-only saturation. The
+suite is a transparent public challenge corpus, not a blind or independently
+curated held-out benchmark. The runner invokes the
 production search implementation and independently replays every certificate
 it receives.
 
