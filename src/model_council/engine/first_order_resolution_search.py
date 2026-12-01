@@ -236,13 +236,18 @@ def _select_next_given_clause(
     active_ids: set[str],
     processed_ids: set[str],
     selection_round: int,
+    *,
+    strategy: TypingLiteral["fifo", "weighted"] = "weighted",
 ) -> tuple[Clause, str] | None:
-    """Choose a low-weight clause while aging guarantees eventual service.
+    """Select the next active clause using FIFO or aged weighted ordering."""
+    if strategy == "fifo":
+        for clause, clause_id in records:
+            if clause_id in active_ids and clause_id not in processed_ids:
+                return clause, clause_id
+        return None
+    if strategy != "weighted":
+        raise ValueError("given_clause_strategy must be 'fifo' or 'weighted'.")
 
-    Every four selection rounds reduce the effective weight by one. Therefore
-    a continuously active older clause cannot be starved by an endless stream
-    of newly generated lightweight clauses.
-    """
     best: tuple[int, int, Clause, str] | None = None
     for insertion_order, (clause, clause_id) in enumerate(records):
         if clause_id not in active_ids or clause_id in processed_ids:
@@ -264,8 +269,11 @@ def build_first_order_resolution_refutation(
     max_clauses: int = 5_000,
     max_term_depth: int = 12,
     max_literals_per_clause: int = 64,
+    given_clause_strategy: TypingLiteral["fifo", "weighted"] = "weighted",
 ) -> FirstOrderResolutionSearchResult:
-    """Search for a first-order resolution refutation under explicit hard bounds."""
+    """Search for a first-order refutation under hard bounds and a selectable policy."""
+    if given_clause_strategy not in {"fifo", "weighted"}:
+        raise ValueError("given_clause_strategy must be 'fifo' or 'weighted'.")
     if not 1 <= max_resolution_steps <= 50_000:
         raise ValueError("max_resolution_steps must be between 1 and 50,000.")
     if not 1 <= max_clauses <= 20_000:
@@ -322,7 +330,11 @@ def build_first_order_resolution_refutation(
     pruned = False
     while True:
         selected = _select_next_given_clause(
-            records, active_ids, processed_ids, selection_round
+            records,
+            active_ids,
+            processed_ids,
+            selection_round,
+            strategy=given_clause_strategy,
         )
         if selected is None:
             break
@@ -648,6 +660,7 @@ def prove_first_order_entailment(
     max_model_domain_size: int = 2,
     max_model_interpretations: int = 20_000,
     max_model_assignment_checks: int = 100_000,
+    given_clause_strategy: TypingLiteral["fifo", "weighted"] = "weighted",
 ) -> FirstOrderEntailmentResult:
     """Attempt entailment by refuting premises together with negated conclusion.
 
@@ -702,6 +715,7 @@ def prove_first_order_entailment(
         max_clauses=max_clauses,
         max_term_depth=max_term_depth,
         max_literals_per_clause=max_literals_per_clause,
+        given_clause_strategy=given_clause_strategy,
     )
     if search.status in {"no_refutation_found", "unknown"}:
         model_search = find_finite_first_order_model(
