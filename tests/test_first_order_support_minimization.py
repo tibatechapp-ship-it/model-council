@@ -53,6 +53,10 @@ def test_finds_sufficient_support_and_certifies_each_retained_premise():
     )
     assert report.unresolved_removal_indices == ()
     assert report.entailment_checks == 4
+    assert report.resolution_steps > 0
+    assert report.model_search_interpretations > 0
+    assert report.model_search_assignment_checks > 0
+    assert report.model_verification_assignment_checks > 0
 
 
 def test_does_not_claim_support_when_original_entailment_is_unproved():
