@@ -165,11 +165,6 @@ def main() -> None:
                 "training_entailment_checks": one_atom.training_entailment_checks,
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
-                "aggregate_reported_proof_work": (
-                    one_atom.training_entailment_checks
-                    + one_atom.holdout_resolution_steps
-                    + one_atom.holdout_model_assignment_checks
-                ),
                 "accepted_candidates": one_atom.generated_candidates,
                 "target_discovered": contains_target(one_atom.candidates),
                 "target_blind_status": next(
@@ -188,11 +183,6 @@ def main() -> None:
                 "training_entailment_checks": full_search.training_entailment_checks,
                 "holdout_resolution_steps": full_search.holdout_resolution_steps,
                 "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
-                "aggregate_reported_proof_work": (
-                    full_search.training_entailment_checks
-                    + full_search.holdout_resolution_steps
-                    + full_search.holdout_model_assignment_checks
-                ),
                 "accepted_candidates": full_search.generated_candidates,
                 "target_discovered": contains_target(full_search.candidates),
                 "target_blind_status": next(
@@ -220,13 +210,6 @@ def main() -> None:
                 ),
                 "counterexample_replay_model_assignment_checks": (
                     guided.counterexample_replay_model_assignment_checks
-                ),
-                "aggregate_reported_proof_work": (
-                    guided.training_entailment_checks
-                    + guided.holdout_resolution_steps
-                    + guided.holdout_model_assignment_checks
-                    + guided.counterexample_replay_resolution_steps
-                    + guided.counterexample_replay_model_assignment_checks
                 ),
                 "verified_counterexamples": guided.verified_counterexamples,
                 "refinement_traces": len(guided.refinement_traces),
