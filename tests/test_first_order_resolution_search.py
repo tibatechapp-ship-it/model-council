@@ -11,6 +11,8 @@ from model_council.engine.first_order_logic import (
 )
 from model_council.engine.first_order_resolution_search import (
     _apply_backward_subsumption,
+    _clause_selection_weight,
+    _select_next_given_clause,
     build_first_order_resolution_refutation,
     prove_first_order_entailment,
     verify_first_order_resolution_refutation,
@@ -238,3 +240,45 @@ def test_backward_subsumption_budget_does_not_remove_unchecked_clauses():
     assert "p000001" not in active_ids
     assert "p000000" in active_ids
     assert len(records) == 3
+
+
+def test_given_clause_selection_prefers_lower_weight_clause():
+    heavy = (
+        lit("P", function("f", function("g", function("a")))),
+        lit("Q", function("b")),
+    )
+    light = (lit("R", function("c")),)
+    records = [(heavy, "p000000"), (light, "p000001")]
+    selected = _select_next_given_clause(
+        records, {"p000000", "p000001"}, set(), 0
+    )
+    assert selected == (light, "p000001")
+
+
+def test_given_clause_aging_prevents_starvation():
+    old_heavy = (
+        lit("P", function("f", function("g", function("a")))),
+        lit("Q", function("b")),
+    )
+    new_light = (lit("R", function("c")),)
+    records = [(old_heavy, "p000000"), (new_light, "p000001")]
+    first = _select_next_given_clause(
+        records, {"p000000", "p000001"}, set(), 0
+    )
+    assert first == (new_light, "p000001")
+    processed = {"p000001"}
+    later = _select_next_given_clause(
+        records, {"p000000", "p000001"}, processed, 100
+    )
+    assert later == (old_heavy, "p000000")
+
+
+def test_given_clause_selection_skips_inactive_and_processed_clauses():
+    records = [
+        ((lit("P", function("a")),), "p000000"),
+        ((lit("Q", function("b")),), "p000001"),
+    ]
+    selected = _select_next_given_clause(
+        records, {"p000001"}, {"p000001"}, 10
+    )
+    assert selected is None
