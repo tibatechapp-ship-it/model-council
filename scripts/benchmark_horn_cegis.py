@@ -29,7 +29,9 @@ from model_council.engine.first_order_logic import (
 )
 
 
-def context(context_id: str, *, negative: bool = False) -> RelationPremiseContext:
+def context(
+    context_id: str, *, negative: bool = False, bridge: str = "U"
+) -> RelationPremiseContext:
     x, y = variable("x"), variable("y")
     target = forall(
         "x",
@@ -71,6 +73,27 @@ def context(context_id: str, *, negative: bool = False) -> RelationPremiseContex
             ),
         )
     else:
+        bridge_atom = predicate(bridge, x, y)
+        bridge_left = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), bridge_atom),
+                ),
+            ),
+        )
+        bridge_right = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(bridge_atom, predicate("S", y, x)),
+                ),
+            ),
+        )
         background = forall(
             "x",
             forall(
@@ -81,15 +104,15 @@ def context(context_id: str, *, negative: bool = False) -> RelationPremiseContex
                 ),
             ),
         )
-        premises = (seed, background)
-        if target in premises:
-            raise RuntimeError("Target rule leaked into a positive benchmark context.")
+        premises = (bridge_left, bridge_right, background)
+        if target in premises or seed in premises:
+            raise RuntimeError("Seed/target rule leaked into a positive benchmark context.")
     return RelationPremiseContext(context_id=context_id, premises=premises)
 
 
-TRAIN = (context("train-a"), context("train-b"))
+TRAIN = (context("train-a", bridge="U"), context("train-b", bridge="V"))
 REFINEMENT = (context("refine-negative", negative=True),)
-BLIND = (context("blind-a"),)
+BLIND = (context("blind-a", bridge="W"),)
 TARGET_BODY = ("R(x,y)", "S(x,y)")
 TARGET_HEAD = "S(y,x)"
 BUDGETS = {
@@ -264,25 +287,42 @@ def structured_case(task_id: str, guard: str):
             ),
         ),
     )
+    def bridge_premises(symbol: str):
+        bridge_atom = predicate(symbol, x, y)
+        left = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), bridge_atom),
+            ),
+        )
+        right = universal(
+            variable_names,
+            FirstOrderFormula(
+                operator="implies", operands=(bridge_atom, seed_head)
+            ),
+        )
+        return left, right
+
     training = (
         RelationPremiseContext(
             context_id=f"{task_id}-train-a",
-            premises=(seed, background_a),
+            premises=bridge_premises("U") + (background_a,),
         ),
         RelationPremiseContext(
             context_id=f"{task_id}-train-b",
-            premises=(seed, background_b),
+            premises=bridge_premises("V") + (background_b,),
         ),
     )
     blind = RelationPremiseContext(
         context_id=f"{task_id}-blind",
-        premises=(seed, background_blind),
+        premises=bridge_premises("W") + (background_blind,),
     )
     if any(
-        target in context_item.premises
+        target in context_item.premises or seed in context_item.premises
         for context_item in training + (blind,)
     ):
-        raise RuntimeError("Target rule leaked into a positive benchmark context.")
+        raise RuntimeError("Seed/target rule leaked into a positive benchmark context.")
     return training, (negative,), (blind,), body, head, variable_names
 
 
