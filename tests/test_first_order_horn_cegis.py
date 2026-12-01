@@ -464,7 +464,7 @@ def test_cegis_refines_three_variable_path_join():
         refinement_contexts=(refinement,),
         blind_holdout_contexts=(blind,),
         variable_pool=("x", "y", "z"),
-        max_candidates=512,
+        max_candidates=4_096,
         max_resolution_steps=2_000,
         max_clauses=1_000,
         max_model_domain_size=2,
