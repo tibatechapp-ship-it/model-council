@@ -355,7 +355,10 @@ def refine_relational_horn_rules_with_counterexamples(
             for left in seed.variables:
                 for right in seed.variables:
                     added = (relation, (left, right))
-                    if added == seed_body or not ({left, right} & body_variables):
+                    if (
+                        added in (seed_body, head)
+                        or not ({left, right} & body_variables)
+                    ):
                         continue
                     added_text = f"{relation}({left},{right})"
                     blocks_witness = False
