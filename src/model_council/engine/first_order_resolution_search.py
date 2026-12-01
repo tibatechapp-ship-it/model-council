@@ -214,6 +214,49 @@ def _apply_backward_subsumption(
     return deactivated
 
 
+def _clause_selection_weight(clause: Clause) -> int:
+    """Cheap deterministic estimate of clause cost for given-clause selection."""
+    weight = 8 * len(clause)
+    for literal in clause:
+        if literal.negated:
+            weight += 1
+        for term in literal.arguments:
+            weight += 2 * _term_depth(term)
+            stack = [term]
+            while stack:
+                current = stack.pop()
+                if current.kind == "function":
+                    weight += 1
+                stack.extend(current.arguments)
+    return weight
+
+
+def _select_next_given_clause(
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
+    processed_ids: set[str],
+    selection_round: int,
+) -> tuple[Clause, str] | None:
+    """Choose a low-weight clause while aging guarantees eventual service.
+
+    Every four selection rounds reduce the effective weight by one. Therefore
+    a continuously active older clause cannot be starved by an endless stream
+    of newly generated lightweight clauses.
+    """
+    best: tuple[int, int, Clause, str] | None = None
+    for insertion_order, (clause, clause_id) in enumerate(records):
+        if clause_id not in active_ids or clause_id in processed_ids:
+            continue
+        age = max(0, selection_round - insertion_order)
+        effective_weight = max(0, _clause_selection_weight(clause) - age // 4)
+        candidate = (effective_weight, insertion_order, clause, clause_id)
+        if best is None or candidate[:2] < best[:2]:
+            best = candidate
+    if best is None:
+        return None
+    return best[2], best[3]
+
+
 def build_first_order_resolution_refutation(
     clauses: tuple[Clause, ...],
     *,
@@ -273,13 +316,19 @@ def build_first_order_resolution_refutation(
             )
 
     steps: list[FirstOrderResolutionStep] = []
-    index = 0
+    processed_ids: set[str] = set()
+    paired_ids: set[tuple[str, str]] = set()
+    selection_round = 0
     pruned = False
-    while index < len(records):
-        right_clause, right_id = records[index]
-        if right_id not in active_ids:
-            index += 1
-            continue
+    while True:
+        selected = _select_next_given_clause(
+            records, active_ids, processed_ids, selection_round
+        )
+        if selected is None:
+            break
+        right_clause, right_id = selected
+        processed_ids.add(right_id)
+        selection_round += 1
         for inference in factor_first_order_clause(right_clause):
             resolvent = inference.resolvent
             if not _clause_within_bounds(
@@ -368,10 +417,13 @@ def build_first_order_resolution_refutation(
                     assurance="certificate_generated_not_yet_verified",
                 )
 
-        for left_index in range(index):
-            left_clause, left_id = records[left_index]
-            if left_id not in active_ids:
+        for left_clause, left_id in records:
+            if left_id == right_id or left_id not in active_ids:
                 continue
+            pair_id = tuple(sorted((left_id, right_id)))
+            if pair_id in paired_ids:
+                continue
+            paired_ids.add(pair_id)
             for inference in resolve_first_order_clauses(left_clause, right_clause):
                 resolvent = inference.resolvent
                 if not _clause_within_bounds(
@@ -470,8 +522,6 @@ def build_first_order_resolution_refutation(
                             generated_steps=len(steps),
                             assurance="certificate_generated_not_yet_verified",
                         )
-        index += 1
-
     if pruned:
         return FirstOrderResolutionSearchResult(
             status="unknown",
