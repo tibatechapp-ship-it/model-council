@@ -7,7 +7,6 @@ status. They do NOT claim semantic equivalence with Popper.
 import json
 import pathlib
 
-
 FIXTURE = (
     pathlib.Path(__file__).resolve().parents[1]
     / "benchmarks"
