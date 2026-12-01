@@ -115,6 +115,9 @@ def test_verified_counterexample_guides_body_atom_refinement():
     assert report.training_support_clausification_recursive_calls > 0
     assert report.training_support_clausification_output_clauses > 0
     assert report.training_support_clausification_output_literals > 0
+    assert report.training_support_binary_resolution_unification_attempts > 0
+    assert report.training_support_subsumption_calls > 0
+    assert report.training_support_subsumption_literal_match_attempts > 0
     assert report.holdout_resolution_steps > 0
     assert report.holdout_model_assignment_checks > 0
     assert report.counterexample_replay_resolution_steps >= 0
