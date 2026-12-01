@@ -352,7 +352,7 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
             refinement_contexts=(negative_context,),
             blind_holdout_contexts=(blind,),
             variable_pool=("x", "y", "z"),
-            max_candidates=512,
+            max_candidates=2_048,
             max_resolution_steps=2_000,
             max_clauses=1_000,
             max_model_domain_size=2,
