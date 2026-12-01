@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
+    _binary_relations,
     _validate_contexts,
 )
 from model_council.engine.first_order_horn_rule_induction import (
@@ -314,19 +315,17 @@ def refine_relational_horn_rules_with_counterexamples(
         item for item in seeds.candidates if item.status == "held_out_refuted"
     ]
 
-    refinement_and_blind = refinement_contexts + blind_holdout_contexts
-    expanded = induce_relational_horn_rules(
-        training_contexts, refinement_and_blind, max_body_atoms=2, **budgets
-    )
     refinement_ids = {item.context_id for item in refinement_contexts}
     blind_ids = {item.context_id for item in blind_holdout_contexts}
     selected: dict[str, HornRuleCandidate] = {}
     trace_map: dict[tuple[str, str, str], HornRefinementTrace] = {}
     verified_counterexample_witnesses = 0
     witness_extraction_rejections = []
+    witnesses_by_seed: dict[str, tuple] = {}
 
+    # Extract and verify counterexamples before constructing the two-atom
+    # candidate set. Only verified refinement witnesses can expand a seed.
     for seed in counterexample_seeds:
-        seed_atom = seed.body_atoms[0]
         witnesses, rejections = _verified_counterexamples(
             seed,
             refinement_contexts,
@@ -336,10 +335,46 @@ def refine_relational_horn_rules_with_counterexamples(
             max_model_interpretations=max_model_interpretations,
             max_model_assignment_checks=max_model_assignment_checks,
         )
+        witnesses_by_seed[seed.conjecture_digest] = witnesses
         witness_extraction_rejections.extend(rejections)
+        verified_counterexample_witnesses += len(witnesses)
+
+    # Generate only one-atom extensions of refuted seeds. The added atom is
+    # restricted to the seed's variables and must touch the original body.
+    # Blind holdout contexts are deliberately absent from this construction.
+    relation_sets = [_binary_relations(item) for item in training_contexts]
+    relations = tuple(sorted(set.intersection(*relation_sets)))
+    guided_shapes = set()
+    for seed in counterexample_seeds:
+        if not witnesses_by_seed[seed.conjecture_digest]:
+            continue
+        seed_body = _parse_atom(seed.body_atoms[0])
+        seed_variables = set(seed.variables)
+        body_variables = set(seed_body[1])
+        head = _parse_atom(seed.head_atom)
+        for relation in relations:
+            for left in seed.variables:
+                for right in seed.variables:
+                    added = (relation, (left, right))
+                    if added == seed_body or not ({left, right} & body_variables):
+                        continue
+                    body = tuple(sorted((seed_body, added)))
+                    guided_shapes.add((body, head))
+    ordered_guided_shapes = tuple(sorted(guided_shapes))
+    refinement_and_blind = refinement_contexts + blind_holdout_contexts
+    expanded = induce_relational_horn_rules(
+        training_contexts,
+        refinement_and_blind,
+        max_body_atoms=2,
+        candidate_shapes=ordered_guided_shapes,
+        **budgets,
+    )
+
+    for seed in counterexample_seeds:
+        seed_atom = seed.body_atoms[0]
+        witnesses = witnesses_by_seed[seed.conjecture_digest]
         if not witnesses:
             continue
-        verified_counterexample_witnesses += len(witnesses)
         for candidate in expanded.candidates:
             if (
                 len(candidate.body_atoms) != 2
