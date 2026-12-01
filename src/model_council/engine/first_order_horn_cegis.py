@@ -471,6 +471,7 @@ def refine_relational_horn_rules_with_counterexamples(
             for c in blind_holdout_contexts
         ],
         "budgets": budgets,
+        "guided_candidate_shapes": ordered_guided_shapes,
     }
     return CounterexampleGuidedHornReport(
         training_context_ids=tuple(c.context_id for c in training_contexts),
