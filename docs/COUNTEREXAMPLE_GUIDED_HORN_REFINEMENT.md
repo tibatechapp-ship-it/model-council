@@ -70,7 +70,7 @@ They are reported as distinct primitive counters and must not be summed into
 a single "total work" score. The model-search counters distinguish candidate
 interpretations from assignment checks; verifier checks are a separate pass.
 
-The accounting still does not include every CPU operation: clausification,
+Counterexample replay counters include every replay attempt with a matching recorded\nrefinement witness candidate, including attempts that fail to produce an extractable\nwitness or whose replayed certificate digest does not match. They distinguish\nresolution steps, candidate-model interpretations, model-search assignment checks,\nand independent model-verifier assignment checks. The legacy\n`counterexample_replay_model_assignment_checks` report field is specifically the\nindependent verifier count; benchmark output labels it accordingly.\n\nThe accounting still does not include every CPU operation: clausification,
 unification/subsumption matcher comparisons, Python object work, and candidate
 shape construction are not represented by these counters. Wall-clock timing
 remains a separate empirical measurement. No claim of complete computational
