@@ -302,12 +302,12 @@ def _enumerate_domain(
             if candidates_checked >= max_interpretations:
                 exhausted = True
                 return
-            candidates_checked += 1
             remaining_checks = max_assignment_checks - assignment_checks_used
             if remaining_checks <= 0:
                 exhausted = True
                 assignment_budget_exceeded = True
                 return
+            candidates_checked += 1
             holds, checked, assignment_budget_exceeded = _clauses_hold(
                 clauses,
                 chosen_functions,
