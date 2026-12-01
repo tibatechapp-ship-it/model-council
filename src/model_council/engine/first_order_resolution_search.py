@@ -109,6 +109,9 @@ class FirstOrderEntailmentResult(BaseModel):
     model_certificate: FiniteModelCertificate | None = None
     model_verification: FiniteModelVerification | None = None
     search_steps: int = Field(ge=0)
+    model_search_interpretations: int = Field(default=0, ge=0)
+    model_search_assignment_checks: int = Field(default=0, ge=0)
+    model_verification_assignment_checks: int = Field(default=0, ge=0)
     assurance: str
     input_formula_digest: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$"
@@ -758,6 +761,9 @@ def prove_first_order_entailment(
                     model_certificate=model_search.certificate,
                     model_verification=model_verification,
                     search_steps=search.generated_steps,
+                    model_search_interpretations=model_search.candidates_checked,
+                    model_search_assignment_checks=model_search.assignment_checks,
+                    model_verification_assignment_checks=model_verification.checked_assignments,
                     assurance=(
                         "The independent finite-model checker rejected the "
                         "candidate interpretation."
@@ -769,6 +775,9 @@ def prove_first_order_entailment(
                 model_certificate=model_search.certificate,
                 model_verification=model_verification,
                 search_steps=search.generated_steps,
+                model_search_interpretations=model_search.candidates_checked,
+                model_search_assignment_checks=model_search.assignment_checks,
+                model_verification_assignment_checks=model_verification.checked_assignments,
                 assurance=(
                     "An independently checked finite model satisfies the "
                     "Skolemized premises plus negated conclusion."
@@ -779,6 +788,8 @@ def prove_first_order_entailment(
             return FirstOrderEntailmentResult(
                 status="no_refutation_found",
                 search_steps=search.generated_steps,
+                model_search_interpretations=model_search.candidates_checked,
+                model_search_assignment_checks=model_search.assignment_checks,
                 assurance=(
                     search.assurance + " " + model_search.assurance
                 ),
