@@ -128,6 +128,14 @@ jobs:
           name: first-order-adaptive-candidate-v1
           path: adaptive-candidate-v1-results.json
           if-no-files-found: error
+      - name: Run fixed-vs-adaptive first-order portfolio evaluation
+        run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive_portfolio --repeats 3 --output adaptive-portfolio-results.json
+      - name: Preserve fixed-vs-adaptive portfolio evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-order-fixed-vs-adaptive-portfolio
+          path: adaptive-portfolio-results.json
+          if-no-files-found: error
       - name: Run independent-oracle propositional proof evaluation
         run: uv run --locked --python "$(command -v python)" python scripts/run_propositional_benchmark.py --output propositional-proof-results.json
       - name: Preserve propositional proof results
