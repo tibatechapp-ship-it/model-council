@@ -4,22 +4,24 @@ These tests validate the source-task fixture and its conservative admission
 status. They do NOT claim semantic equivalence with Popper.
 """
 import json
-from pathlib import Path
+import os
 import unittest
 
 
 FIXTURE = (
-    Path(__file__).resolve().parents[1]
-    / "benchmarks"
-    / "popper_adapter"
-    / "bcd_source_cases.json"
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "benchmarks",
+        "popper_adapter",
+        "bcd_source_cases.json",
+    )
 )
 
 
 class PopperAdapterSpecificationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        cls.data = json.loads(open(FIXTURE, encoding="utf-8").read())
 
     def test_schema_and_source_identity_are_pinned(self):
         self.assertEqual(self.data["schema_version"], "0.1.0")
