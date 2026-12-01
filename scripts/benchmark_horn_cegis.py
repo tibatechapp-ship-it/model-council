@@ -146,7 +146,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 3,
+        "schema_version": 4,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -162,6 +162,11 @@ def main() -> None:
             {
                 **one_metrics,
                 "candidate_shapes_examined": one_atom.examined_candidates,
+                "candidate_atom_templates": one_atom.candidate_atom_templates,
+                "candidate_body_combinations_considered": one_atom.candidate_body_combinations_considered,
+                "candidate_body_combinations_rejected_disconnected": one_atom.candidate_body_combinations_rejected_disconnected,
+                "candidate_head_pairs_considered": one_atom.candidate_head_pairs_considered,
+                "candidate_shapes_emitted": one_atom.candidate_shapes_emitted,
                 "training_entailment_checks": one_atom.training_entailment_checks,
                 "training_support_resolution_steps": one_atom.training_support_resolution_steps,
                 "training_support_model_search_interpretations": (
@@ -190,6 +195,11 @@ def main() -> None:
             {
                 **full_metrics,
                 "candidate_shapes_examined": full_search.examined_candidates,
+                "candidate_atom_templates": full_search.candidate_atom_templates,
+                "candidate_body_combinations_considered": full_search.candidate_body_combinations_considered,
+                "candidate_body_combinations_rejected_disconnected": full_search.candidate_body_combinations_rejected_disconnected,
+                "candidate_head_pairs_considered": full_search.candidate_head_pairs_considered,
+                "candidate_shapes_emitted": full_search.candidate_shapes_emitted,
                 "training_entailment_checks": full_search.training_entailment_checks,
                 "training_support_resolution_steps": full_search.training_support_resolution_steps,
                 "training_support_model_search_interpretations": (
@@ -221,6 +231,16 @@ def main() -> None:
                     guided.seed_candidates_examined
                     + guided.refinement_candidates_examined
                 ),
+                "seed_candidate_atom_templates": guided.seed_candidate_atom_templates,
+                "seed_candidate_body_combinations_considered": guided.seed_candidate_body_combinations_considered,
+                "seed_candidate_body_combinations_rejected_disconnected": guided.seed_candidate_body_combinations_rejected_disconnected,
+                "seed_candidate_head_pairs_considered": guided.seed_candidate_head_pairs_considered,
+                "seed_candidate_shapes_emitted": guided.seed_candidate_shapes_emitted,
+                "guided_generation_attempts": guided.guided_generation_attempts,
+                "guided_generation_structural_rejections": guided.guided_generation_structural_rejections,
+                "guided_generation_witness_atom_checks": guided.guided_generation_witness_atom_checks,
+                "guided_generation_witness_blocked_attempts": guided.guided_generation_witness_blocked_attempts,
+                "guided_generation_unique_shapes": guided.guided_generation_unique_shapes,
                 "accepted_candidates": len(guided.refined_candidates),
                 "training_entailment_checks": guided.training_entailment_checks,
                 "training_support_resolution_steps": guided.training_support_resolution_steps,
