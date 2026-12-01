@@ -8,18 +8,18 @@ from model_council.engine.first_order_horn_cegis import (
     refine_relational_horn_rules_with_counterexamples,
 )
 from model_council.engine.first_order_horn_rule_induction import HornRuleCandidate
-from model_council.engine.first_order_model_finder import (
-    FiniteFunctionInterpretation,
-    FiniteModelCertificate,
-    FiniteModelVerification,
-)
-from model_council.engine.first_order_resolution_search import FirstOrderEntailmentResult
 from model_council.engine.first_order_logic import (
     FirstOrderFormula,
     forall,
     predicate,
     variable,
 )
+from model_council.engine.first_order_model_finder import (
+    FiniteFunctionInterpretation,
+    FiniteModelCertificate,
+    FiniteModelVerification,
+)
+from model_council.engine.first_order_resolution_search import FirstOrderEntailmentResult
 
 
 def _context(context_id: str, *, counterexample: bool = False):

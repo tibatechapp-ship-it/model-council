@@ -215,7 +215,10 @@ def _verified_counterexamples(
     max_model_domain_size: int,
     max_model_interpretations: int,
     max_model_assignment_checks: int,
-) -> tuple[tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate], ...], tuple[HornWitnessExtractionRejection, ...]]:
+) -> tuple[
+    tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate], ...],
+    tuple[HornWitnessExtractionRejection, ...],
+]:
     body = tuple(_parse_atom(item) for item in seed.body_atoms)
     head = _parse_atom(seed.head_atom)
     conjecture, _ = _build_rule(body, head)
