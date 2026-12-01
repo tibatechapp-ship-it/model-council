@@ -1,0 +1,152 @@
+# Popper Honest Adapter — Specification v0.1
+
+**Status:** specification and fixture only. No B/C/D adapter is implemented. No semantic-equivalence claim is made.
+
+**Baseline:** MODEL-COUNCIL CEGIS v2.3.1 source model and Popper v5.0.1 (upstream commit `578a4e26a22006b9325fe819486242f7fafc3195`).
+
+## 1. Purpose and non-goals
+
+This document defines the source task that any future adapter must preserve and the admission gate for comparing it with Popper. It deliberately does not prescribe a lossy translation.
+
+The Popper smoke run proves that the pinned upstream installation and one upstream example execute in CI. It does not prove that Popper can express the MODEL-COUNCIL B/C/D task.
+
+Non-goals for this stage:
+
+- implementing a translator or invoking Popper on B/C/D;
+- treating a finite set of labelled examples as equivalent to universal rule validity;
+- claiming theorem proving, unbounded soundness, or Popper superiority;
+- modifying the pinned CEGIS v1/v2.1/v2.2 reference implementations.
+
+## 2. Source task: what B, C, and D mean
+
+The source language is a single binary relation `E/2`. A rule is represented as a pair `(body, head)`, where the body is a finite tuple of positive `E/2` atoms and the head is one positive `E/2` atom. Variables are drawn from `x,y,z`.
+
+The three development problems are premise theories, not positive/negative examples:
+
+| Case | Premise theory | Meaning |
+|---|---|---|
+| B | `E(x,y) ∧ E(y,z) → E(x,z)` | transitivity |
+| C | `E(x,y) → E(y,x)` | symmetry |
+| D | `E(x,y) ∧ E(y,z) → E(z,x)` | cyclic implication |
+
+For a domain of size (n), an interpretation is an arbitrary binary relation (E \subseteq D \times D). A model of a premise theory is an interpretation in which the premise holds for every assignment of its variables.
+
+A candidate rule is *bounded-sound at the source bound* when no counterexample assignment exists in any enumerated model of the premise theory for domain sizes 1, 2, or 3. The v2.3.1 reference construction then rechecks candidates using the second implementation at domain size 4. This is bounded evidence, not an unbounded proof.
+
+The candidate search used by the source prototype is restricted: positive relational atoms only; one binary predicate; body size 1–2; one binary head; variables from `x,y,z`; duplicate body atoms excluded by combination enumeration; rules alpha-canonicalized under permutations of those variable names; the exact premise and rules whose head is already in the body are excluded from the reported minimal set. Minimality is relative to the source search space and bounded model set.
+
+The B/C/D development report records bounded-reference sizes B=1, C=0, D=5. In particular, C's empty reference means recall is undefined; it is not a successful zero-error result and must not be converted into an all-negative Popper dataset.
+
+## 3. Popper's input contract
+
+Popper v5.0.1 is an inductive logic programming system. Its problem input consists of:
+
+1. positive and negative ground examples of a target predicate;
+2. background knowledge (BK);
+3. a bias file defining the hypothesis language, including head/body predicates and constraints such as maximum variables/body size.
+
+These roles are semantically distinct:
+
+- examples label target instances;
+- BK supplies relations available to candidate clauses;
+- bias restricts which clauses Popper may consider.
+
+A source premise such as transitivity is a universally quantified constraint on every interpretation of (E). It is not itself a positive ground example, a negative ground example, or ordinary extensional BK data.
+
+## 4. Current translation decision
+
+**Direct B/C/D translation status: `not_comparable`.**
+
+No direct mapping is admitted at v0.1. A translation that turns the source premises into a finite list of `pos/1` and `neg/1` facts would change the task unless completeness of that labelled dataset and preservation of the source universal quantification were proved.
+
+Likewise, placing a precomputed bounded-reference rule list into BK or examples would leak the answer being measured and would turn Popper into a learner over labels already computed by the source oracle. Such a run would not compare the original discovery tasks.
+
+A future proposal may introduce an explicitly named *reformulated task*, but it must not be called an equivalent adapter until the gates below pass.
+
+## 5. Required equivalence contract
+
+For a proposed translation (T), define:
+
+- (S): the source candidate-rule grammar and bounded semantics;
+- (P=T(S)): the Popper task;
+- (M_S): the source candidate interpretations admitted by (S);
+- (M_P): the Popper hypotheses admitted by (P);
+- (\phi): the declared correspondence between source rules and Popper hypotheses.
+
+The adapter may return `equivalent` only after both directions are established over the declared shared scope:
+
+1. **Source-to-Popper:** every source candidate accepted by the source semantics maps to a Popper hypothesis with the same meaning under (\phi).
+2. **Popper-to-source:** every Popper hypothesis admitted in the comparison scope maps back to a valid source candidate with the same meaning.
+3. **Verdict preservation:** for every candidate in the shared grammar, source bounded validity and the translated task's verdict agree.
+4. **Search-space preservation:** no additional predicates, constants, function symbols, negation, recursion, or variable patterns are silently introduced or removed.
+5. **Bound preservation:** domain sizes, quantification, and the size-4 independent recheck are explicitly represented or explicitly excluded from the claim.
+
+Passing only a finite sample test is not a proof of these universal obligations. The report must state whether each obligation is proven, exhaustively checked over a finite declared universe, or still open.
+
+## 6. Required result states
+
+- `equivalent`: all required equivalence obligations pass for the declared scope, with reproducible evidence.
+- `not_comparable`: a faithful mapping is unavailable, or a required equivalence obligation remains unproved.
+- `invalid`: the source input is malformed or violates the source grammar.
+- `execution_error`: the adapter/runtime failed; this is not a semantic verdict.
+
+No fallback may silently coerce `not_comparable` into a Popper task.
+
+## 7. Test plan — required before implementation
+
+### Parsing and source-model tests
+
+- Parse B, C, and D into the exact premise ASTs in the fixture.
+- Reject unknown predicates, wrong arity, free/undeclared variables, empty premise lists, malformed atoms, and unsupported syntax as `invalid`.
+- Confirm alpha-renaming of x/y/z leaves canonical source rules unchanged.
+- Confirm body order normalization does not change rule identity, while preserving repeated-variable structure such as `E(x,x)`.
+- Check the source model oracle against hand-constructed countermodels and satisfying interpretations.
+
+### Semantic tests
+
+- For each candidate rule, independently test whether there is an assignment satisfying every body atom while falsifying the head.
+- Verify premise models independently from candidate-rule checks.
+- Test both directions of verdict preservation over an exhaustive, explicitly bounded candidate universe before claiming finite-scope equivalence.
+- Include counterexamples where a rule passes sizes 1–3 but fails at size 4; this guards against accidentally upgrading bounded evidence to a theorem.
+- Keep the second checker cost and results separate from primary-verifier cost.
+
+### Popper contract tests
+
+- Verify generated examples, BK, and bias have distinct, correct roles.
+- Verify all generated predicate arities, variable limits, and body limits match the declared source grammar.
+- Verify that no precomputed source answer/reference set is smuggled into BK or examples.
+- Verify empty positive/negative sets are handled explicitly; C's empty bounded reference must remain `not_comparable` unless a valid task encoding is independently established.
+- Round-trip every admitted source rule through the proposed mapping and inverse mapping.
+- Require Popper's returned hypothesis set to be checked by the source verifier and the independent checker; Popper output alone is not an acceptance certificate.
+
+### Failure and boundary tests
+
+- Empty body, empty head, duplicate body atom, head-in-body, unsupported literal, unsupported predicate, wrong arity, and out-of-grammar variables.
+- Empty bounded reference (C).
+- No Popper solution, multiple solutions, timeout, malformed output, and process failure.
+- Any semantic mismatch must produce `not_comparable` or a failing test, never a best-effort conversion.
+
+## 8. Fair-comparison requirements after equivalence
+
+Only after equivalence admission:
+
+- use the same frozen B/C/D source definitions and the same development/holdout separation;
+- pin Popper tag and resolved commit;
+- use matched, predeclared resource budgets and report wall time, CPU/memory where available, search work, and verifier work separately;
+- preserve the source verifier and independent checker as external acceptance gates;
+- report all seeds, incomplete runs, timeouts, and negative results;
+- keep E/F/G holdout definitions sealed and unused for adapter design/tuning;
+- retain the prior v2.3.1 simulated-proposer report as historical evidence, not as a Popper baseline.
+
+## 9. Current decision record
+
+| Item | State |
+|---|---|
+| Popper v5.0.1 upstream smoke | passed in CI Run 46763888119 |
+| Source B/C/D semantics recovered | documented above from v2.3.1 and its pinned source model |
+| Direct B/C/D translation | `not_comparable` |
+| Adapter implementation | not started |
+| Bidirectional equivalence tests | not implemented |
+| Comparative benchmark | not started |
+
+This specification is intentionally conservative. It authorizes work on a proof-preserving mapping proposal and its tests; it does not authorize comparative performance claims.
