@@ -66,7 +66,7 @@ jobs:
           git rev-parse HEAD | tee ../benchmark-artifacts/popper-commit.txt
           git status --short
           test -f pyproject.toml
-          test -f examples/iggp-rps-next-score/examples.pl
+          test -f examples/iggp-rps-next-score/exs.pl
           test -f examples/iggp-rps-next-score/bk.pl
           test -f examples/iggp-rps-next-score/bias.pl
 
