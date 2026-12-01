@@ -1,0 +1,96 @@
+name: Popper upstream smoke test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/popper-benchmark.yml"
+      - "BENCHMARK_NEXT_STAGE.md"
+      - "TPTP_30_MANIFEST_TEMPLATE.csv"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/popper-benchmark.yml"
+      - "BENCHMARK_NEXT_STAGE.md"
+      - "TPTP_30_MANIFEST_TEMPLATE.csv"
+  schedule:
+    - cron: "23 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: popper-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  popper-smoke:
+    name: Popper v5.0.1 upstream example
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out MODEL-COUNCIL
+        uses: actions/checkout@v4
+
+      - name: Install system prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes swi-prolog-nox coreutils
+          swipl --version
+          sha256sum --version | head -n 1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Record benchmark environment
+        run: |
+          mkdir -p benchmark-artifacts
+          {
+            echo "utc=$(date -u +%FT%TZ)"
+            echo "runner=$RUNNER_OS"
+            echo "architecture=$(uname -m)"
+            echo "python=$(python3 --version 2>&1)"
+            echo "uv=$(uv --version)"
+            echo "swipl=$(swipl --version)"
+            echo "git=$(git --version)"
+            echo "model_council_commit=$GITHUB_SHA"
+          } | tee benchmark-artifacts/environment.txt
+
+      - name: Fetch pinned Popper release
+        run: |
+          git clone --depth 1 --branch v5.0.1 https://github.com/logic-and-learning-lab/Popper.git .popper
+          cd .popper
+          git rev-parse HEAD | tee ../benchmark-artifacts/popper-commit.txt
+          git status --short
+          test -f pyproject.toml
+          test -f examples/iggp-rps-next-score/examples.pl
+          test -f examples/iggp-rps-next-score/bk.pl
+          test -f examples/iggp-rps-next-score/bias.pl
+
+      - name: Run upstream Popper sanity example
+        shell: bash
+        run: |
+          set -o pipefail
+          cd .popper
+          timeout --signal=TERM --kill-after=10s 180s \
+            uv run --python 3.12 popper.py examples/iggp-rps-next-score \
+            2>&1 | tee ../benchmark-artifacts/popper-smoke.log
+
+      - name: Record artifact checksums
+        if: always()
+        run: |
+          if [ -d benchmark-artifacts ]; then
+            (cd benchmark-artifacts && sha256sum * > SHA256SUMS)
+          fi
+
+      - name: Upload Popper smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: popper-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: benchmark-artifacts/
+          if-no-files-found: warn
+          retention-days: 90
