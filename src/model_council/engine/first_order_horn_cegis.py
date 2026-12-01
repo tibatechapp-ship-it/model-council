@@ -95,6 +95,9 @@ class CounterexampleGuidedHornReport(BaseModel):
     training_support_clausification_normalization_calls: int = Field(default=0, ge=0)
     training_support_clausification_output_clauses: int = Field(default=0, ge=0)
     training_support_clausification_output_literals: int = Field(default=0, ge=0)
+    training_support_binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    training_support_subsumption_calls: int = Field(default=0, ge=0)
+    training_support_subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     counterexample_replay_resolution_steps: int = Field(ge=0)
@@ -630,6 +633,18 @@ def refine_relational_horn_rules_with_counterexamples(
         training_support_clausification_output_literals=(
             seeds.training_support_clausification_output_literals
             + expanded.training_support_clausification_output_literals
+        ),
+        training_support_binary_resolution_unification_attempts=(
+            seeds.training_support_binary_resolution_unification_attempts
+            + expanded.training_support_binary_resolution_unification_attempts
+        ),
+        training_support_subsumption_calls=(
+            seeds.training_support_subsumption_calls
+            + expanded.training_support_subsumption_calls
+        ),
+        training_support_subsumption_literal_match_attempts=(
+            seeds.training_support_subsumption_literal_match_attempts
+            + expanded.training_support_subsumption_literal_match_attempts
         ),
         holdout_resolution_steps=(
             seeds.holdout_resolution_steps + expanded.holdout_resolution_steps
