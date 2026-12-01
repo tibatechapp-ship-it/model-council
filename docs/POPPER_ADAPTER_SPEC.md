@@ -168,7 +168,8 @@ Its contract is deliberately narrower than general first-order logic:
 - duplicate body atoms are rejected to match the frozen candidate-generation grammar;
 - non-empty domains, with a hard maximum domain size of 4.
 
-The primary check enumerates every interpretation for domain sizes 1, 2, and 3.
+The primary check enumerates every interpretation for domain sizes 1, 2, and 3
+(2 + 16 + 512 = 530 interpretations for the empty-premise test case).
 The independent recheck enumerates all 65,536 interpretations at domain size 4
 and is reported separately. A counterexample returns the full E relation and
 the variable assignment that satisfies the body while falsifying the head.
