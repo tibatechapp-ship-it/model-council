@@ -28,5 +28,5 @@ def test_candidate_v1_keeps_non_factoring_structural_rules():
 
 
 def test_candidate_v1_validation_corpus_is_new_and_diverse():
-    assert len(CANDIDATE_VALIDATION_CORPUS) == 11
+    assert len(CANDIDATE_VALIDATION_CORPUS) == 12
     assert any("mixed_noise" in name for name in CANDIDATE_VALIDATION_CORPUS)
