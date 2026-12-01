@@ -117,6 +117,8 @@ class FirstOrderEntailmentResult(BaseModel):
     standardized_variables: tuple[str, ...] = ()
     skolem_symbols: tuple[str, ...] = ()
     skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    standardized_variable_bindings: tuple[tuple[str, str], ...] = ()
+    skolem_bindings: tuple[tuple[str, str], ...] = ()
 
 
 def _term_key(term: Term) -> tuple:
@@ -716,6 +718,8 @@ def prove_first_order_entailment(
             standardized_variables=cnf.standardized_variables,
             skolem_symbols=cnf.skolem_symbols,
             skolem_dependencies=cnf.skolem_dependencies,
+            standardized_variable_bindings=cnf.standardized_variable_bindings,
+            skolem_bindings=cnf.skolem_bindings,
         )
 
     provenance = {
@@ -724,6 +728,8 @@ def prove_first_order_entailment(
         "standardized_variables": cnf.standardized_variables,
         "skolem_symbols": cnf.skolem_symbols,
         "skolem_dependencies": cnf.skolem_dependencies,
+        "standardized_variable_bindings": cnf.standardized_variable_bindings,
+        "skolem_bindings": cnf.skolem_bindings,
     }
     search = build_first_order_resolution_refutation(
         cnf.clauses,
