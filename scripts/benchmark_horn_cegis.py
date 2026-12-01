@@ -146,7 +146,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 4,
+        "schema_version": 5,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -179,6 +179,24 @@ def main() -> None:
                 ),
                 "training_support_model_verification_assignment_checks": (
                     one_atom.training_support_model_verification_assignment_checks
+                ),
+                "training_support_clausification_expression_nodes": (
+                    one_atom.training_support_clausification_expression_nodes
+                ),
+                "training_support_clausification_recursive_calls": (
+                    one_atom.training_support_clausification_recursive_calls
+                ),
+                "training_support_clausification_distribution_pairs": (
+                    one_atom.training_support_clausification_distribution_pairs
+                ),
+                "training_support_clausification_normalization_calls": (
+                    one_atom.training_support_clausification_normalization_calls
+                ),
+                "training_support_clausification_output_clauses": (
+                    one_atom.training_support_clausification_output_clauses
+                ),
+                "training_support_clausification_output_literals": (
+                    one_atom.training_support_clausification_output_literals
                 ),
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
@@ -214,6 +232,24 @@ def main() -> None:
                 ),
                 "training_support_model_verification_assignment_checks": (
                     full_search.training_support_model_verification_assignment_checks
+                ),
+                "training_support_clausification_expression_nodes": (
+                    full_search.training_support_clausification_expression_nodes
+                ),
+                "training_support_clausification_recursive_calls": (
+                    full_search.training_support_clausification_recursive_calls
+                ),
+                "training_support_clausification_distribution_pairs": (
+                    full_search.training_support_clausification_distribution_pairs
+                ),
+                "training_support_clausification_normalization_calls": (
+                    full_search.training_support_clausification_normalization_calls
+                ),
+                "training_support_clausification_output_clauses": (
+                    full_search.training_support_clausification_output_clauses
+                ),
+                "training_support_clausification_output_literals": (
+                    full_search.training_support_clausification_output_literals
                 ),
                 "holdout_resolution_steps": full_search.holdout_resolution_steps,
                 "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
@@ -256,6 +292,24 @@ def main() -> None:
                 ),
                 "training_support_model_verification_assignment_checks": (
                     guided.training_support_model_verification_assignment_checks
+                ),
+                "training_support_clausification_expression_nodes": (
+                    guided.training_support_clausification_expression_nodes
+                ),
+                "training_support_clausification_recursive_calls": (
+                    guided.training_support_clausification_recursive_calls
+                ),
+                "training_support_clausification_distribution_pairs": (
+                    guided.training_support_clausification_distribution_pairs
+                ),
+                "training_support_clausification_normalization_calls": (
+                    guided.training_support_clausification_normalization_calls
+                ),
+                "training_support_clausification_output_clauses": (
+                    guided.training_support_clausification_output_clauses
+                ),
+                "training_support_clausification_output_literals": (
+                    guided.training_support_clausification_output_literals
                 ),
                 "holdout_resolution_steps": guided.holdout_resolution_steps,
                 "holdout_model_assignment_checks": guided.holdout_model_assignment_checks,
