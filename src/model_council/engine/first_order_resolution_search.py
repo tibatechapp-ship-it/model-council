@@ -112,6 +112,12 @@ class FirstOrderEntailmentResult(BaseModel):
     model_search_interpretations: int = Field(default=0, ge=0)
     model_search_assignment_checks: int = Field(default=0, ge=0)
     model_verification_assignment_checks: int = Field(default=0, ge=0)
+    clausification_expression_nodes: int = Field(default=0, ge=0)
+    clausification_recursive_calls: int = Field(default=0, ge=0)
+    clausification_distribution_pairs: int = Field(default=0, ge=0)
+    clausification_normalization_calls: int = Field(default=0, ge=0)
+    clausification_output_clauses: int = Field(default=0, ge=0)
+    clausification_output_literals: int = Field(default=0, ge=0)
     assurance: str
     input_formula_digest: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$"
@@ -716,6 +722,10 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="clausification_budget_exceeded",
             search_steps=0,
+            clausification_expression_nodes=cnf.expression_nodes_visited,
+            clausification_recursive_calls=cnf.cnf_recursive_calls,
+            clausification_distribution_pairs=cnf.cnf_distribution_pairs,
+            clausification_normalization_calls=cnf.cnf_normalization_calls,
             assurance=cnf.reason,
             input_formula_digest=cnf.input_digest,
             standardized_variables=cnf.standardized_variables,
@@ -726,6 +736,12 @@ def prove_first_order_entailment(
         )
 
     provenance = {
+        "clausification_expression_nodes": cnf.expression_nodes_visited,
+        "clausification_recursive_calls": cnf.cnf_recursive_calls,
+        "clausification_distribution_pairs": cnf.cnf_distribution_pairs,
+        "clausification_normalization_calls": cnf.cnf_normalization_calls,
+        "clausification_output_clauses": cnf.output_clause_count,
+        "clausification_output_literals": cnf.output_literal_count,
         "input_formula_digest": cnf.input_digest,
         "clauses": cnf.clauses,
         "standardized_variables": cnf.standardized_variables,
