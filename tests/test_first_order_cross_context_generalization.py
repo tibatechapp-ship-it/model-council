@@ -2,17 +2,12 @@
 
 import pytest
 
-from model_council.engine.first_order_logic import (
-    FirstOrderFormula,
-    forall,
-    predicate,
-    variable,
-)
-from model_council.engine.first_order_relation_law_discovery import _make_law
 from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
     synthesize_relation_laws_across_contexts,
 )
+from model_council.engine.first_order_logic import predicate, variable
+from model_council.engine.first_order_relation_law_discovery import _make_law
 
 
 def _context(context_id: str, law: str) -> RelationPremiseContext:
