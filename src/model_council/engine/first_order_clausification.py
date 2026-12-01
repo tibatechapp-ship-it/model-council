@@ -379,7 +379,7 @@ def _to_cnf(
         result: tuple[_Clause, ...] | None = None
         for item in expr.items:
             right = _to_cnf(
-                item, max_clauses=max_clauses, max_literals=max_literals
+                item, max_clauses=max_clauses, max_literals=max_literals, metrics=metrics
             )
             if not right:
                 return ()
