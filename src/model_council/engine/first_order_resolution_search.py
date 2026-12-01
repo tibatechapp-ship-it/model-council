@@ -215,7 +215,7 @@ def _apply_backward_subsumption(
 
 
 def _clause_selection_weight(clause: Clause) -> int:
-    """Cheap deterministic estimate of clause cost for given-clause selection."""
+    """Estimate clause cost, rewarding immediate same-polarity factoring."""
     weight = 8 * len(clause)
     for literal in clause:
         if literal.negated:
@@ -228,6 +228,8 @@ def _clause_selection_weight(clause: Clause) -> int:
                 if current.kind == "function":
                     weight += 1
                 stack.extend(current.arguments)
+    if factor_first_order_clause(clause):
+        weight = max(0, weight - 8)
     return weight
 
 
