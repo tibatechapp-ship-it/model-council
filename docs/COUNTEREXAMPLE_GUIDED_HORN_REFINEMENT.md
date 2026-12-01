@@ -93,7 +93,12 @@ support minimization, Horn induction, and the benchmark. They describe explicit
 algorithmic operations; they do not claim to measure allocator activity or
 machine instructions.
 
-The accounting still does not include every CPU operation: unification/subsumption
-matcher comparisons and Python object/runtime overhead remain uninstrumented.
-Wall-clock timing remains a separate empirical measurement. No claim of complete
-computational cost accounting is made.
+The resolution search now also counts binary-resolution term-unification
+attempts, subsumption matcher calls, and literal-match candidate attempts. The
+unification counter is deliberately named for binary resolution: factoring,
+equality-resolution, and superposition have separate inference paths and are not
+included in that counter. Subsumption counts include the bounded matcher work
+performed by forward and backward pruning. Python object/runtime overhead and
+machine-level instruction counts remain unmeasured. Wall-clock timing remains a
+separate empirical measurement. No claim of complete computational cost
+accounting is made.
