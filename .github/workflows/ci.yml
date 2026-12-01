@@ -120,6 +120,14 @@ jobs:
           name: first-order-factoring-noise-crossover
           path: factoring-noise-sweep-results.json
           if-no-files-found: error
+      - name: Run adaptive candidate v1 validation
+        run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive_candidate_v1 --repeats 7 --output adaptive-candidate-v1-results.json
+      - name: Preserve adaptive candidate v1 validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-order-adaptive-candidate-v1
+          path: adaptive-candidate-v1-results.json
+          if-no-files-found: error
       - name: Run independent-oracle propositional proof evaluation
         run: uv run --locked --python "$(command -v python)" python scripts/run_propositional_benchmark.py --output propositional-proof-results.json
       - name: Preserve propositional proof results
