@@ -18,6 +18,13 @@ from typing import Any
 
 
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
+_RELATION_TYPES = {
+    "supports", "contradicts", "derived_from", "tests", "refines",
+    "applies_to", "refutes", "explains",
+}
+_TASK_RELATION_TYPES = {
+    "context", "hypothesis", "evidence", "strategy", "failure", "result",
+}
 _TOKEN_RE = re.compile(r"[\w]{2,}", re.UNICODE)
 
 
@@ -50,7 +57,7 @@ class ProjectMemoryStore:
         with self._connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
             schema_version = db.execute("PRAGMA user_version").fetchone()[0]
-            if schema_version > 1:
+            if schema_version > 2:
                 raise RuntimeError(
                     f"Unsupported project-memory schema version: {schema_version}"
                 )
@@ -94,9 +101,36 @@ class ProjectMemoryStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_checkpoint_task
                     ON task_checkpoints(task_id, created_at);
+                CREATE TABLE IF NOT EXISTS memory_relations (
+                    relation_id TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL,
+                    source_memory_id TEXT NOT NULL REFERENCES project_memory(memory_id),
+                    target_memory_id TEXT NOT NULL REFERENCES project_memory(memory_id),
+                    relation_type TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    UNIQUE(
+                        project_id, source_memory_id, target_memory_id, relation_type
+                    ),
+                    CHECK(source_memory_id != target_memory_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_memory_relations_source
+                    ON memory_relations(project_id, source_memory_id, relation_type);
+                CREATE INDEX IF NOT EXISTS idx_memory_relations_target
+                    ON memory_relations(project_id, target_memory_id, relation_type);
+                CREATE TABLE IF NOT EXISTS task_memory_links (
+                    project_id TEXT NOT NULL,
+                    task_id TEXT NOT NULL REFERENCES task_runs(task_id),
+                    memory_id TEXT NOT NULL REFERENCES project_memory(memory_id),
+                    relation_type TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    PRIMARY KEY(project_id, task_id, memory_id, relation_type)
+                );
+                CREATE INDEX IF NOT EXISTS idx_task_memory_links_task
+                    ON task_memory_links(project_id, task_id, relation_type);
                 """
             )
-            db.execute("PRAGMA user_version = 1")
+            db.execute("PRAGMA user_version = 2")
 
     @staticmethod
     def _project(project_id: str) -> str:
@@ -162,7 +196,14 @@ class ProjectMemoryStore:
         query: str,
         limit: int = 8,
         trusted_only: bool = True,
+        task_id: str | None = None,
     ) -> list[dict[str, Any]]:
+        """Rank project memories across content, provenance, and metadata.
+
+        Scores are deterministic retrieval heuristics, not probabilities or
+        claims that a retrieved record is true. Task-linked records receive a
+        small contextual boost, while trust filtering remains mandatory.
+        """
         project = self._project(project_id)
         if not 1 <= limit <= 50:
             raise ValueError("limit must be between 1 and 50.")
@@ -170,6 +211,20 @@ class ProjectMemoryStore:
         if not terms:
             return []
         with self._connect() as db:
+            linked: dict[str, str] = {}
+            if task_id is not None:
+                task = db.execute(
+                    "SELECT 1 FROM task_runs WHERE task_id=? AND project_id=?",
+                    (task_id, project),
+                ).fetchone()
+                if task is None:
+                    raise ValueError("Task does not exist in this project.")
+                links = db.execute(
+                    """SELECT memory_id, relation_type FROM task_memory_links
+                       WHERE task_id=? AND project_id=?""",
+                    (task_id, project),
+                ).fetchall()
+                linked = {row["memory_id"]: row["relation_type"] for row in links}
             rows = db.execute(
                 """SELECT memory_id, content, source_ref, source_version,
                           trust_level, invalidation_keys, metadata_json, created_at
@@ -180,12 +235,35 @@ class ProjectMemoryStore:
             ).fetchall()
         ranked = []
         for row in rows:
-            content_terms = {
-                token.casefold() for token in _TOKEN_RE.findall(row["content"])
+            metadata = json.loads(row["metadata_json"])
+            metadata_text = json.dumps(metadata, ensure_ascii=False, sort_keys=True)
+            fields = {
+                "content": {
+                    token.casefold() for token in _TOKEN_RE.findall(row["content"])
+                },
+                "metadata": {
+                    token.casefold() for token in _TOKEN_RE.findall(metadata_text)
+                },
+                "source_ref": {
+                    token.casefold() for token in _TOKEN_RE.findall(row["source_ref"])
+                },
             }
-            overlap = len(terms & content_terms)
-            if overlap:
-                ranked.append((overlap / len(terms), row))
+            weights = {"content": 1.0, "metadata": 0.8, "source_ref": 0.45}
+            matched = {name: sorted(terms & values) for name, values in fields.items()}
+            score = sum(
+                weights[name] * len(values) / len(terms)
+                for name, values in matched.items()
+            )
+            if not score:
+                continue
+            relation = linked.get(row["memory_id"])
+            if relation:
+                score += 0.15
+            if row["trust_level"] == "user_confirmed":
+                score += 0.03
+            elif row["trust_level"] == "verified":
+                score += 0.05
+            ranked.append((score, row, matched, relation))
         ranked.sort(key=lambda item: (item[0], item[1]["created_at"]), reverse=True)
         return [
             {
@@ -197,8 +275,185 @@ class ProjectMemoryStore:
                 "invalidation_keys": json.loads(row["invalidation_keys"]),
                 "metadata": json.loads(row["metadata_json"]),
                 "relevance": score,
+                "matched_terms": matched,
+                "task_relation": relation,
             }
-            for score, row in ranked[:limit]
+            for score, row, matched, relation in ranked[:limit]
+        ]
+
+    def relate(
+        self,
+        *,
+        project_id: str,
+        source_memory_id: str,
+        target_memory_id: str,
+        relation_type: str,
+        metadata: dict[str, Any] | None = None,
+    ) -> str:
+        """Create an explicit, project-scoped semantic edge between memories."""
+        project = self._project(project_id)
+        if relation_type not in _RELATION_TYPES:
+            raise ValueError("Unsupported memory relation type.")
+        if source_memory_id == target_memory_id:
+            raise ValueError("A memory cannot be related to itself.")
+        relation_id = uuid.uuid4().hex
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            ids = db.execute(
+                """SELECT memory_id FROM project_memory
+                   WHERE project_id=? AND invalidated_at IS NULL
+                     AND memory_id IN (?, ?)""",
+                (project, source_memory_id, target_memory_id),
+            ).fetchall()
+            if len(ids) != 2:
+                raise ValueError("Both memories must be active in this project.")
+            db.execute(
+                """INSERT INTO memory_relations
+                   (relation_id, project_id, source_memory_id, target_memory_id,
+                    relation_type, metadata_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(
+                       project_id, source_memory_id, target_memory_id, relation_type
+                   )
+                   DO NOTHING""",
+                (relation_id, project, source_memory_id, target_memory_id,
+                 relation_type,
+                 json.dumps(metadata or {}, ensure_ascii=False, sort_keys=True),
+                 time.time()),
+            )
+            existing = db.execute(
+                """SELECT relation_id FROM memory_relations
+                   WHERE project_id=? AND source_memory_id=? AND target_memory_id=?
+                     AND relation_type=?""",
+                (project, source_memory_id, target_memory_id, relation_type),
+            ).fetchone()
+            db.execute("COMMIT")
+        return str(existing["relation_id"])
+
+    def related_memories(
+        self,
+        *,
+        project_id: str,
+        memory_id: str,
+        limit: int = 20,
+        trusted_only: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Return one-hop neighbors with edge direction and provenance."""
+        project = self._project(project_id)
+        if not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100.")
+        with self._connect() as db:
+            anchor = db.execute(
+                """SELECT 1 FROM project_memory
+                   WHERE memory_id=? AND project_id=? AND invalidated_at IS NULL""",
+                (memory_id, project),
+            ).fetchone()
+            if anchor is None:
+                return []
+            rows = db.execute(
+                """SELECT r.relation_type, r.metadata_json,
+                          CASE WHEN r.source_memory_id=? THEN 'outgoing'
+                               ELSE 'incoming' END AS direction,
+                          m.memory_id, m.content, m.source_ref, m.source_version,
+                          m.trust_level, m.metadata_json AS memory_metadata
+                   FROM memory_relations r
+                   JOIN project_memory m ON m.memory_id = CASE
+                       WHEN r.source_memory_id=? THEN r.target_memory_id
+                       ELSE r.source_memory_id END
+                   WHERE r.project_id=?
+                     AND (r.source_memory_id=? OR r.target_memory_id=?)
+                     AND m.project_id=? AND m.invalidated_at IS NULL
+                     AND (? = 0 OR m.trust_level IN ('user_confirmed', 'verified'))
+                   ORDER BY r.created_at DESC LIMIT ?""",
+                (memory_id, memory_id, project, memory_id, memory_id,
+                 project, 0 if not trusted_only else 1, limit),
+            ).fetchall()
+        return [
+            {
+                "memory_id": row["memory_id"],
+                "content": row["content"],
+                "source_ref": row["source_ref"],
+                "source_version": row["source_version"],
+                "trust_level": row["trust_level"],
+                "relation_type": row["relation_type"],
+                "direction": row["direction"],
+                "relation_metadata": json.loads(row["metadata_json"]),
+                "metadata": json.loads(row["memory_metadata"]),
+            }
+            for row in rows
+        ]
+
+    def attach_memory_to_task(
+        self,
+        *,
+        project_id: str,
+        task_id: str,
+        memory_id: str,
+        relation_type: str = "context",
+    ) -> None:
+        """Attach a memory to a task without changing its trust level."""
+        project = self._project(project_id)
+        if relation_type not in _TASK_RELATION_TYPES:
+            raise ValueError("Unsupported task-memory relation type.")
+        with self._connect() as db:
+            task = db.execute(
+                "SELECT 1 FROM task_runs WHERE task_id=? AND project_id=?",
+                (task_id, project),
+            ).fetchone()
+            memory = db.execute(
+                """SELECT 1 FROM project_memory WHERE memory_id=? AND project_id=?
+                   AND invalidated_at IS NULL""",
+                (memory_id, project),
+            ).fetchone()
+            if task is None or memory is None:
+                raise ValueError("Task and active memory must belong to this project.")
+            db.execute(
+                """INSERT INTO task_memory_links
+                   (project_id, task_id, memory_id, relation_type, created_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(
+                       project_id, task_id, memory_id, relation_type
+                   ) DO NOTHING""",
+                (project, task_id, memory_id, relation_type, time.time()),
+            )
+
+    def get_task_context(
+        self, *, project_id: str, task_id: str, trusted_only: bool = True,
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        """Read explicitly task-linked memory, keeping trust visible."""
+        project = self._project(project_id)
+        if not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100.")
+        with self._connect() as db:
+            task = db.execute(
+                "SELECT 1 FROM task_runs WHERE task_id=? AND project_id=?",
+                (task_id, project),
+            ).fetchone()
+            if task is None:
+                raise ValueError("Task does not exist in this project.")
+            rows = db.execute(
+                """SELECT m.memory_id, m.content, m.source_ref, m.source_version,
+                          m.trust_level, m.metadata_json, l.relation_type
+                   FROM task_memory_links l
+                   JOIN project_memory m ON m.memory_id=l.memory_id
+                   WHERE l.project_id=? AND l.task_id=? AND m.project_id=?
+                     AND m.invalidated_at IS NULL
+                     AND (? = 0 OR m.trust_level IN ('user_confirmed', 'verified'))
+                   ORDER BY l.created_at DESC LIMIT ?""",
+                (project, task_id, project, 0 if not trusted_only else 1, limit),
+            ).fetchall()
+        return [
+            {
+                "memory_id": row["memory_id"],
+                "content": row["content"],
+                "source_ref": row["source_ref"],
+                "source_version": row["source_version"],
+                "trust_level": row["trust_level"],
+                "metadata": json.loads(row["metadata_json"]),
+                "task_relation": row["relation_type"],
+            }
+            for row in rows
         ]
 
     def invalidate(
