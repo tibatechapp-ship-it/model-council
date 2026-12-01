@@ -75,6 +75,8 @@ class HornRuleInductionReport(BaseModel):
     variable_pool: tuple[str, ...]
     max_body_atoms: int
     candidate_space_size: int = Field(ge=0)
+    examined_candidates: int = Field(ge=0)
+    rejected_by_training_evidence: int = Field(ge=0)
     generated_candidates: int = Field(ge=0)
     proved_on_holdout: int = Field(ge=0)
     refuted_on_holdout: int = Field(ge=0)
@@ -93,6 +95,13 @@ def _digest(value: object) -> str:
 def _atom_text(atom: tuple[str, tuple[str, ...]]) -> str:
     relation, arguments = atom
     return f"{relation}({','.join(arguments)})"
+
+
+def _candidate_relations(
+    body: tuple[tuple[str, tuple[str, ...]], ...],
+    head: tuple[str, tuple[str, ...]],
+) -> set[str]:
+    return {relation for relation, _ in body + (head,)}
 
 
 def _build_rule(
@@ -239,7 +248,8 @@ def induce_relational_horn_rules(
 
         holdout_results: list[HoldoutEvidence] = []
         for context in holdout_contexts:
-            if not set(relations).issubset(_binary_relations(context)):
+            required_relations = _candidate_relations(body, head)
+            if not required_relations.issubset(_binary_relations(context)):
                 holdout_results.append(
                     HoldoutEvidence(
                         context_id=context.context_id,
@@ -377,6 +387,13 @@ def induce_relational_horn_rules(
         "variable_pool": variable_pool,
         "max_body_atoms": max_body_atoms,
         "min_training_contexts": min_training_contexts,
+        "max_candidates": max_candidates,
+        "max_entailment_checks": max_entailment_checks,
+        "max_resolution_steps": max_resolution_steps,
+        "max_clauses": max_clauses,
+        "max_model_domain_size": max_model_domain_size,
+        "max_model_interpretations": max_model_interpretations,
+        "max_model_assignment_checks": max_model_assignment_checks,
     }
     return HornRuleInductionReport(
         training_context_ids=tuple(
@@ -389,6 +406,8 @@ def induce_relational_horn_rules(
         variable_pool=variable_pool,
         max_body_atoms=max_body_atoms,
         candidate_space_size=candidate_space_size,
+        examined_candidates=candidate_space_size,
+        rejected_by_training_evidence=candidate_space_size - len(accepted),
         generated_candidates=len(accepted),
         proved_on_holdout=sum(
             item.status == "held_out_verified" for item in accepted
