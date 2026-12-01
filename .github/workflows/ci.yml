@@ -160,13 +160,13 @@ jobs:
           uv run --locked --python "$(command -v python)"
           python -m benchmarks.popper_adapter.domain2_candidate_audit
           --case B --case C --case D
-          --output ground_truth.json
+          --output domain2_raw_entailment_audit.json
 
       - name: Preserve domain-2 raw entailment audit
         uses: actions/upload-artifact@v4
         with:
           name: popper-domain2-raw-entailment
-          path: ground_truth.json
+          path: domain2_raw_entailment_audit.json
           if-no-files-found: error
 
       - name: Generate bounded v2.3.1 reference-set audit
