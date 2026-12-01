@@ -177,3 +177,55 @@ The bridge clauses establish the seed rule in each context; adding a body atom
 weakens that seed into a more specific candidate. This validates the
 counterexample-guided refinement mechanics and independent proof replay, not
 learning from empirical data or generalization to arbitrary domains.
+
+### Schema-v12 discriminating blind holdouts
+
+Schema v12 strengthens the blind-holdout protocol. The earlier schema-v11
+blind contexts derived the one-atom seed, so a successful proof of a refined
+rule did not distinguish it from that stronger seed. Schema v12 changes only
+the blind bridge: its first clause requires both the seed body atom and the
+candidate guard before deriving a fresh intermediate predicate; a second
+clause derives the head from that predicate. The seed and target rules remain
+absent as direct premises.
+
+For every task, the benchmark now requires two independent outcomes:
+- The blind premises must **refute the seed** with status
+  `not_entailed_verified` and a separately checked finite-model certificate.
+- The same premises must **prove the refined target** with status
+  `entailed_verified`.
+
+The benchmark aborts if either condition is not met. A dedicated regression
+test checks this distinction, including the independently verified
+countermodel for the seed.
+
+The schema-v12 artifact (five repetitions per experiment, Python 3.15.2)
+reports matching repeated experiment digests and passed the full CI workflow:
+[run 46706237978](https://github.com/tibatechapp-ship-it/model-council/actions/runs/46706237978).
+
+| Blind-holdout probe | Candidate shapes | Verified counterexamples | Refinement traces | Median seconds | Seed result | Refined target result |
+|---|---:|---:|---:|---:|---|---|
+| Diagonal guard | 130 | 4 | 16 | 1.393114 | not_entailed_verified | entailed_verified |
+| Reverse-edge guard | 130 | 4 | 16 | 1.404763 | not_entailed_verified | entailed_verified |
+| Shared-edge guard | 130 | 4 | 16 | 1.400774 | not_entailed_verified | entailed_verified |
+| Three-variable path join | 747 | 27 | 207 | 11.907109 | not_entailed_verified | entailed_verified |
+| Three-variable fork join | 747 | 27 | 207 | 11.937034 | not_entailed_verified | entailed_verified |
+
+All five seed countermodels were independently verified. The core task's blind
+check also returned `not_entailed_verified` for the seed and
+`entailed_verified` for the refined target.
+
+The corrected core strategy comparison on this run was:
+
+| Strategy | Candidate shapes | Training entailment checks | Support resolution steps | Model-search interpretations | Model-search assignment checks | Median seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Unguided one-atom | 48 | 120 | 312 | 30,172 | 187,568 | 0.657627 |
+| Unguided two-atom | 188 | 520 | 1,572 | 150,512 | 887,528 | 3.288930 |
+| Counterexample-guided | 54 | 168 | 408 | 42,172 | 233,672 | 0.863446 |
+
+In this core synthetic task, CEGIS examined 71.3% fewer candidate shapes and
+had a 73.7% lower median time than unguided two-atom enumeration. It remained
+slower than the narrower one-atom grammar. The five probes are still
+hand-designed synthetic constructions; the new blind check distinguishes
+the refined rule from its seed, but does not turn these into an independently
+curated external benchmark or establish broad generalization.
+
