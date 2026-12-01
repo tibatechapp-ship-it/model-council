@@ -44,7 +44,7 @@ preserve explicit proof obligations. A strategy plan is not a solution.
   cycles and dependencies, evidence requirements, and prevention of solution
   overclaims.
 
-## Critical limitations
+## Deterministic execution boundary\n\nThe repository also contains a provider-independent first-order proof path: typed formula clausification, bounded resolution/factoring/equality/superposition, independent certificate replay, and bounded finite-model checking. Its import boundary is guarded by `tests/test_logic_core_provider_independence.py`. See [LOGIC_FIRST_EXECUTION.md](LOGIC_FIRST_EXECUTION.md) for the trust model and exact assurance semantics. This does not solve unrestricted natural-language input or establish general mathematical discovery.\n\n## Critical limitations
 
 This is a deterministic planning and contract layer, not an autonomous
 mathematician. It does not infer structural features from arbitrary prose,
