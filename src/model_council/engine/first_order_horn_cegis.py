@@ -10,12 +10,6 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from model_council.engine.first_order_model_finder import FiniteModelCertificate
-from model_council.engine.first_order_resolution_search import (
-    FirstOrderEntailmentResult,
-    prove_first_order_entailment,
-)
-
 from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
     _validate_contexts,
@@ -24,6 +18,12 @@ from model_council.engine.first_order_horn_rule_induction import (
     HornRuleCandidate,
     _build_rule,
     induce_relational_horn_rules,
+)
+
+from model_council.engine.first_order_model_finder import FiniteModelCertificate
+from model_council.engine.first_order_resolution_search import (
+    FirstOrderEntailmentResult,
+    prove_first_order_entailment,
 )
 
 
