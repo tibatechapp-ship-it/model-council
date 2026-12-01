@@ -7,8 +7,8 @@ predicate vocabulary found in the supplied typed premises:
 
 `forall x,y,z. R(x,y) and S(y,z) -> T(x,z)`
 
-For (n) eligible binary relation symbols, the ordered candidate space is
-(n^3). A hard candidate limit is checked before proof search begins. Symbols
+For `n` eligible binary relation symbols, the ordered candidate space is
+`n^3`. A hard candidate limit is checked before proof search begins. Symbols
 used at mixed or non-binary arities are excluded and reported.
 
 ## Evidence contract
