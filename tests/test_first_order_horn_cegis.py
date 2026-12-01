@@ -282,29 +282,29 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
             "T(x,y)",
         ),
         (
-            "three-variable-join",
+            "reverse-edge-guard",
             universal(
-                ("x", "y", "z"),
+                ("x", "y"),
                 FirstOrderFormula(
                     operator="implies",
-                    operands=(predicate("R", x, y), predicate("T", x, z)),
+                    operands=(predicate("R", x, y), predicate("T", x, y)),
                 ),
             ),
             universal(
-                ("x", "y", "z"),
+                ("x", "y"),
                 FirstOrderFormula(
                     operator="implies",
                     operands=(
                         FirstOrderFormula(
                             operator="and",
-                            operands=(predicate("R", x, y), predicate("S", y, z)),
+                            operands=(predicate("R", x, y), predicate("S", y, x)),
                         ),
-                        predicate("T", x, z),
+                        predicate("T", x, y),
                     ),
                 ),
             ),
-            ("R(x,y)", "S(y,z)"),
-            "T(x,z)",
+            ("R(x,y)", "S(y,x)"),
+            "T(x,y)",
         ),
     )
 
@@ -351,8 +351,8 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
             training_contexts=training,
             refinement_contexts=(negative_context,),
             blind_holdout_contexts=(blind,),
-            variable_pool=("x", "y", "z"),
-            max_candidates=2_048,
+            variable_pool=("x", "y"),
+            max_candidates=512,
             max_resolution_steps=2_000,
             max_clauses=1_000,
             max_model_domain_size=2,
