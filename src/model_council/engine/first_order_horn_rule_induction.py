@@ -97,6 +97,9 @@ class HornRuleInductionReport(BaseModel):
     training_support_clausification_normalization_calls: int = Field(default=0, ge=0)
     training_support_clausification_output_clauses: int = Field(default=0, ge=0)
     training_support_clausification_output_literals: int = Field(default=0, ge=0)
+    training_support_binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    training_support_subsumption_calls: int = Field(default=0, ge=0)
+    training_support_subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     candidates: tuple[HornRuleCandidate, ...]
@@ -346,6 +349,9 @@ def induce_relational_horn_rules(
     training_support_clausification_normalization_calls = 0
     training_support_clausification_output_clauses = 0
     training_support_clausification_output_literals = 0
+    training_support_binary_resolution_unification_attempts = 0
+    training_support_subsumption_calls = 0
+    training_support_subsumption_literal_match_attempts = 0
     holdout_resolution_steps = 0
     holdout_model_assignment_checks = 0
     for body, head in candidates:
@@ -374,6 +380,9 @@ def induce_relational_horn_rules(
             training_support_clausification_normalization_calls += report.clausification_normalization_calls
             training_support_clausification_output_clauses += report.clausification_output_clauses
             training_support_clausification_output_literals += report.clausification_output_literals
+            training_support_binary_resolution_unification_attempts += report.binary_resolution_unification_attempts
+            training_support_subsumption_calls += report.subsumption_calls
+            training_support_subsumption_literal_match_attempts += report.subsumption_literal_match_attempts
             if (
                 report.status == "sufficient_verified"
                 and report.proof_certificate_digest is not None
@@ -587,6 +596,9 @@ def induce_relational_horn_rules(
         training_support_clausification_normalization_calls=training_support_clausification_normalization_calls,
         training_support_clausification_output_clauses=training_support_clausification_output_clauses,
         training_support_clausification_output_literals=training_support_clausification_output_literals,
+        training_support_binary_resolution_unification_attempts=training_support_binary_resolution_unification_attempts,
+        training_support_subsumption_calls=training_support_subsumption_calls,
+        training_support_subsumption_literal_match_attempts=training_support_subsumption_literal_match_attempts,
         holdout_resolution_steps=holdout_resolution_steps,
         holdout_model_assignment_checks=holdout_model_assignment_checks,
         candidates=tuple(accepted),
