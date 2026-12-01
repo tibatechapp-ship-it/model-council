@@ -1,0 +1,28 @@
+# First-order given-clause benchmark
+
+This benchmark compares the real bounded first-order search with the FIFO
+baseline and the aged weighted selection policy.
+
+Run from the repository root after installing the project:
+
+```bash
+python -m pip install -e ".[dev]"
+python benchmarks/first_order_selection/run.py --repeats 7 --output benchmark-results.json
+```
+
+The fixed corpus contains actual first-order clause sets: direct and multi-step
+refutations, branching and nested-function cases, a saturated non-refutation,
+and irrelevant clauses alongside a contradiction. The runner invokes the
+production search implementation and independently replays every certificate
+it receives.
+
+The JSON preserves raw samples and reports medians for wall-clock time,
+generated inference steps, and Python allocation peak measured by
+`tracemalloc`. The memory metric is **not** process RSS. The runner records
+the Python/platform/revision metadata and explicit search budgets.
+
+Do not interpret a single run as proof of superiority. Repeat on the same
+hardware and Python build, compare per-problem results (not only aggregate
+medians), and retain the raw JSON. Timing is intentionally not a CI pass/fail
+threshold because shared runners are noisy. CI tests correctness and strategy
+selection; benchmark measurements must be run and reviewed separately.
