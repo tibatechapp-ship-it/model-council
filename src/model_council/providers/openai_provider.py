@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 
 from model_council.providers.base import CompletionRequest, ModelProvider
+from model_council.providers.completion import ProviderCompletion
 from model_council.providers.errors import ProviderResponseError
-from model_council.providers.http import post_json
+from model_council.providers.http import post_json_response
+from model_council.providers.telemetry import completion_with_usage
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
@@ -36,8 +38,13 @@ class OpenAIProvider(ModelProvider):
         return bool(self.api_key)
 
     def complete(self, request: CompletionRequest) -> str:
+        return self.complete_with_metadata(request).text
+
+    def complete_with_metadata(
+        self, request: CompletionRequest
+    ) -> ProviderCompletion:
         self.require_available()
-        data = post_json(
+        response = post_json_response(
             f"{self.base_url}/chat/completions",
             headers={
                 "Authorization": f"Bearer {self.api_key}",
@@ -54,10 +61,21 @@ class OpenAIProvider(ModelProvider):
             },
             timeout=self.timeout or 60.0,
         )
+        data = response.data
         try:
-            content = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderResponseError(
                 "OpenAI response missing choices[0].message.content."
             ) from exc
-        return str(content or "").strip()
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
+        return completion_with_usage(
+            text=str(content or "").strip(),
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+            request_id=data.get("id") or response.request_id,
+            finish_reason=choice.get("finish_reason"),
+        )

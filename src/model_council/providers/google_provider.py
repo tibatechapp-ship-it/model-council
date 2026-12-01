@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 
 from model_council.providers.base import CompletionRequest, ModelProvider
+from model_council.providers.completion import ProviderCompletion
 from model_council.providers.errors import ProviderResponseError
-from model_council.providers.http import post_json
+from model_council.providers.http import post_json_response
+from model_council.providers.telemetry import completion_with_usage
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
 
@@ -35,11 +37,16 @@ class GoogleProvider(ModelProvider):
         return bool(self.api_key)
 
     def complete(self, request: CompletionRequest) -> str:
+        return self.complete_with_metadata(request).text
+
+    def complete_with_metadata(
+        self, request: CompletionRequest
+    ) -> ProviderCompletion:
         self.require_available()
         url = (
             f"{self.base_url}/v1beta/models/{self.model}:generateContent"
         )
-        data = post_json(
+        response = post_json_response(
             url,
             headers={
                 "Content-Type": "application/json",
@@ -62,11 +69,22 @@ class GoogleProvider(ModelProvider):
             },
             timeout=self.timeout or 60.0,
         )
+        data = response.data
         try:
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "".join(str(p.get("text", "")) for p in parts)
-        except (KeyError, IndexError, TypeError) as exc:
+            candidate = data["candidates"][0]
+            parts = candidate["content"]["parts"]
+            text = "".join(str(part.get("text", "")) for part in parts)
+        except (KeyError, IndexError, TypeError, AttributeError) as exc:
             raise ProviderResponseError(
                 "Gemini response missing candidates[0].content.parts."
             ) from exc
-        return text.strip()
+        usage = data.get("usageMetadata")
+        if not isinstance(usage, dict):
+            usage = {}
+        return completion_with_usage(
+            text=text.strip(),
+            input_tokens=usage.get("promptTokenCount"),
+            output_tokens=usage.get("candidatesTokenCount"),
+            request_id=data.get("responseId") or response.request_id,
+            finish_reason=candidate.get("finishReason"),
+        )

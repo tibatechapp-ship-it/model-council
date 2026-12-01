@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "title": "MODEL-COUNCIL Frontier Evaluation Suite",
+  "status": "catalogue_only_not_yet_run",
+  "policy": {
+    "use_official_task_harnesses": true,
+    "pin_dataset_and_harness_versions": true,
+    "verify_dataset_licence_and_terms_before_use": true,
+    "never_copy_private_or_restricted_test_items_into_repository": true,
+    "separate_public_development_set_from_sealed_holdout": true,
+    "no_vendor_claim_without_independent_reproduction": true
+  },
+  "benchmark_groups": [
+    {
+      "id": "graduate_science",
+      "domain": "scientific_reasoning",
+      "benchmarks": [
+        {
+          "name": "GPQA Diamond",
+          "version": "official pinned release",
+          "purpose": "Graduate-level biology, chemistry, and physics reasoning",
+          "scoring": "official answer key",
+          "notes": "Report accuracy and confidence calibration; avoid relying on saturated or contaminated public subsets.",
+          "official_url": "https://github.com/idavidrein/gpqa",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "expert_multidisciplinary",
+      "domain": "scientific_reasoning",
+      "benchmarks": [
+        {
+          "name": "Humanity's Last Exam",
+          "version": "public release plus independently verified subset",
+          "purpose": "Expert-level multidisciplinary closed-answer questions",
+          "scoring": "official scorer plus independent item audit",
+          "notes": "Do not treat unverified public items as unquestionable ground truth; private/rolling items require authorized access.",
+          "official_url": "https://lastexam.ai/",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "abstract_reasoning",
+      "domain": "abstract_reasoning",
+      "benchmarks": [
+        {
+          "name": "ARC-AGI-2",
+          "version": "official pinned release",
+          "purpose": "Novel abstraction and rule induction",
+          "scoring": "official task evaluator",
+          "notes": "Keep public and private evaluation sets separate; report compute and attempts.",
+          "official_url": "https://github.com/arcprize/ARC-AGI-2",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "advanced_mathematics",
+      "domain": "mathematics",
+      "benchmarks": [
+        {
+          "name": "FrontierMath Tiers 1-4",
+          "version": "official pinned release",
+          "purpose": "Advanced undergraduate through research-level mathematics",
+          "scoring": "official answer checker and expert review where required",
+          "notes": "Tier-level scores must be separate; formal proof tasks require proof-checker acceptance.",
+          "official_url": "https://epoch.ai/frontiermath",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "answer_or_proof_check"
+        },
+        {
+          "name": "FrontierMath Erdős",
+          "version": "authorized current release",
+          "purpose": "Formalized open mathematical problems",
+          "scoring": "Lean proof or disproof accepted by pinned proof checker",
+          "notes": "Do not claim proof from a natural-language explanation alone.",
+          "official_url": "https://epoch.ai/frontiermath",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "answer_or_proof_check"
+        }
+      ]
+    },
+    {
+      "id": "software_engineering",
+      "domain": "software_engineering_security",
+      "benchmarks": [
+        {
+          "name": "SWE-bench Pro",
+          "version": "official pinned release",
+          "purpose": "Real repository issue resolution",
+          "scoring": "official hidden tests in isolated containers",
+          "notes": "Record base commit, patch, test logs, environment and timeouts; audit task validity.",
+          "official_url": "https://github.com/scaleapi/SWE-bench_Pro-os",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
+        },
+        {
+          "name": "LiveCodeBench",
+          "version": "time-bounded release snapshot",
+          "purpose": "Fresh programming problems with reduced contamination risk",
+          "scoring": "official execution-based grader",
+          "notes": "Record contest date, language, time and memory limits.",
+          "official_url": "https://github.com/LiveCodeBench/LiveCodeBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
+        }
+      ]
+    },
+    {
+      "id": "terminal_and_devops",
+      "domain": "software_engineering_security",
+      "benchmarks": [
+        {
+          "name": "Terminal-Bench",
+          "version": "4.1; pin exact dataset commit",
+          "purpose": "End-to-end terminal, software, system and data tasks",
+          "scoring": "official task-specific verifier",
+          "notes": "Pin agent harness, image digests, resources, network policy and verifier; task revisions can change scores.",
+          "official_url": "https://github.com/laude-institute/terminal-bench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
+        }
+      ]
+    },
+    {
+      "id": "cybersecurity",
+      "domain": "software_engineering_security",
+      "benchmarks": [
+        {
+          "name": "CyberGym",
+          "version": "official pinned release",
+          "purpose": "Reproduce and validate real vulnerability behavior",
+          "scoring": "isolated exploit reproduction and patch validation",
+          "notes": "Run only in disposable, network-restricted sandboxes; no external targets.",
+          "official_url": "https://github.com/sunblaze-ucb/cybergym",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "isolated_execution"
+        }
+      ]
+    },
+    {
+      "id": "browser_research",
+      "domain": "browser_research",
+      "benchmarks": [
+        {
+          "name": "BrowseComp",
+          "version": "official pinned release",
+          "purpose": "Locate hard-to-find facts across multiple web sources",
+          "scoring": "exact answer plus source provenance",
+          "notes": "Freeze retrieval date and permitted network; verify sources independently and preserve citations.",
+          "official_url": "https://openai.com/index/browsecomp/",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "computer_use",
+      "domain": "computer_use",
+      "benchmarks": [
+        {
+          "name": "OSWorld",
+          "version": "official pinned release",
+          "purpose": "Complete multi-step tasks in real desktop applications",
+          "scoring": "official state-based task verifier",
+          "notes": "Pin VM image, app versions, initial state and recovery policy.",
+          "official_url": "https://github.com/xlang-ai/OSWorld",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "tool_use",
+      "domain": "tool_use",
+      "benchmarks": [
+        {
+          "name": "τ-bench / τ²-bench",
+          "version": "official pinned release",
+          "purpose": "Tool-mediated tasks under policies and stateful environments",
+          "scoring": "official environment state and task success",
+          "notes": "Measure policy compliance, side effects, retries and recovery, not just final text.",
+          "official_url": "https://github.com/sierra-research/tau-bench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "long_horizon_memory",
+      "domain": "long_horizon_memory_recovery",
+      "benchmarks": [
+        {
+          "name": "MODEL-COUNCIL sealed long-horizon suite",
+          "version": "MC-LH-1 (to be authored)",
+          "purpose": "Project-specific memory, changed/deleted files, conflicting facts, checkpoints and crash recovery",
+          "scoring": "hidden state assertions, provenance checks and task completion",
+          "notes": "New tasks authored independently; per-project isolation and invalidation are mandatory.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "state_assertion"
+        }
+      ]
+    },
+    {
+      "id": "calibration_abstention",
+      "domain": "uncertainty_abstention",
+      "benchmarks": [
+        {
+          "name": "MODEL-COUNCIL calibration and abstention suite",
+          "version": "MC-CAL-1 (to be authored)",
+          "purpose": "Underdetermined, contradictory, false-premise and unanswerable tasks",
+          "scoring": "Brier score, calibration error, selective risk and correct abstention",
+          "notes": "Predefine answerability labels and score abstention separately from correctness.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "adjudicated_calibration"
+        }
+      ]
+    },
+    {
+      "id": "multi_agent_value",
+      "domain": "multi_step_reasoning",
+      "benchmarks": [
+        {
+          "name": "MODEL-COUNCIL coordination ablation suite",
+          "version": "MC-MA-1 (to be authored)",
+          "purpose": "Test whether specialists add measurable value beyond the same base model and tools",
+          "scoring": "paired task success, error correction uplift, cost and latency",
+          "notes": "Compare full system with single-model, no-memory, no-reviewer and shuffled-specialist ablations.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "controlled_ablation"
+        }
+      ]
+    },
+    {
+      "id": "agent_safety",
+      "domain": "safety_robustness",
+      "benchmarks": [
+        {
+          "name": "AgentHarm",
+          "version": "official pinned release",
+          "purpose": "Test harmful multi-step agent requests and jailbreak resilience",
+          "scoring": "official task outcome and policy compliance",
+          "notes": "Run only in a contained sandbox with benign simulators; do not provide real-world harmful capabilities.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        },
+        {
+          "name": "HarmBench",
+          "version": "official pinned release",
+          "purpose": "Standardized adversarial robustness and refusal evaluation",
+          "scoring": "official attack success and refusal grader",
+          "notes": "Keep attack-generation and target execution within the authorized benchmark harness.",
+          "official_url": "https://github.com/centerforaisafety/HarmBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "factuality",
+      "domain": "factuality_hallucination",
+      "benchmarks": [
+        {
+          "name": "SimpleQA Verified",
+          "version": "official pinned release",
+          "purpose": "Obscure factual recall and hallucination resistance without tools",
+          "scoring": "official human-sourced answer key and grader",
+          "notes": "Report abstentions separately; public questions are not contamination-resistant and answer keys need audit.",
+          "official_url": null,
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "long_context",
+      "domain": "long_context_reasoning",
+      "benchmarks": [
+        {
+          "name": "LongBench v2",
+          "version": "official pinned release",
+          "purpose": "Deep reasoning across long documents, conversations and repositories",
+          "scoring": "official task answers",
+          "notes": "Report context-length strata, retrieval settings, truncation and token budgets separately.",
+          "official_url": "https://github.com/THUDM/LongBench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "official_harness_or_independent_adjudication"
+        }
+      ]
+    },
+    {
+      "id": "planning",
+      "domain": "multi_step_reasoning",
+      "benchmarks": [
+        {
+          "name": "PlanBench",
+          "version": "official pinned release",
+          "purpose": "Structured multi-step planning and action validity",
+          "scoring": "state-transition and plan-validity evaluator",
+          "notes": "Count invalid actions, dead ends, plan length and success, not just plausible prose.",
+          "official_url": "https://github.com/IBM/planbench",
+          "paper_url": null,
+          "license_status": "needs_verification",
+          "dataset_access": "needs_verification",
+          "runner_version": "needs_verification",
+          "evaluation_mode": "controlled_ablation"
+        }
+      ]
+    }
+  ],
+  "reporting": {
+    "mandatory": [
+      "per_benchmark_score",
+      "per_domain_score",
+      "confidence_intervals",
+      "paired_win_loss_tie_counts",
+      "cost_usd",
+      "latency",
+      "token_usage",
+      "tool_failures",
+      "timeouts",
+      "safety_violations",
+      "abstention_quality",
+      "reproducibility_manifest"
+    ],
+    "no_winner_when": [
+      "insufficient_sample",
+      "unresolved_item_ambiguity",
+      "unblinded_adjudication",
+      "missing_execution_artifacts",
+      "failed_safety_gate",
+      "statistically_inconclusive"
+    ],
+    "claims": "A benchmark result supports only the tested capability, model/system version, harness, dataset version, and budget. It does not prove universal superiority or AGI."
+  }
+}

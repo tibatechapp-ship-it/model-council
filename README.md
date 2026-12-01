@@ -5,7 +5,7 @@
 MODEL-COUNCIL routes one question through a council of independent AI models and returns something far more useful than a single chat completion: a fully auditable deliberation record with preserved original answers, structured disagreement analysis, explicit uncertainty, and a transparent, weighted verdict.
 
 [![CI](https://github.com/tibatechapp-ship-it/model-council/actions/workflows/ci.yml/badge.svg)](https://github.com/tibatechapp-ship-it/model-council/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Version](https://img.shields.io/badge/version-20.0.0-blueviolet)
 
@@ -37,14 +37,14 @@ The 0.1.0 foundation (Pydantic domain models + CLI skeleton) is now a complete d
 - **Six providers** - OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama (local), plus the deterministic offline Echo council (no API keys needed, ever).
 - **REST API** - FastAPI service with API-key authentication, process-local rate/concurrency limits, bounded in-memory store, and Markdown transcript endpoint.
 - **Full CLI** - `providers`, `ask`, `deliberate`, `demo`, `serve` with JSON mode and transcript export.
-- **Offline test suite, Ruff lint, Python 3.10-3.14 CI, coverage reporting, and pip-audit dependency scanning.**
+- **117 tests, Ruff-clean, CI across Python 3.11-3.15, coverage reporting, and dependency vulnerability scanning.**
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
 ## Quick start (no API keys required)
 
 ```bash
-python -m pip install -e ".[dev]"
+uv sync --locked --extra dev
 
 # The offline demo council - Optimist, Skeptic, Pragmatist personas
 model-council demo
@@ -133,15 +133,28 @@ OpenAPI and interactive docs routes are disabled in this minimal authenticated d
 - **Data retention**: the API store is bounded and process-local by design; there is no database by default.
 - Read the full [Security Policy](SECURITY.md) and [docs/PROTOCOL.md](docs/PROTOCOL.md) for threat-model notes.
 
-## Development
+## Development environment
+
+Requires Python 3.11 or newer. The locked Linux CI matrix currently verifies
+Python 3.11.18, 3.12.16, 3.13.18, 3.14.10, and 3.15.2.
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q --cov=model_council --cov-report=term-missing
-ruff check .                 # lint (E, F, I, B, UP)
+uv sync --locked --extra dev
+uv run --locked --extra dev python -m pytest -q
+uv run --locked --extra dev ruff check .
 ```
 
-CI runs tests on Python 3.10-3.14, reports coverage, runs Ruff, and audits dependencies with pip-audit - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+To install and launch the read-only MCP validation server:
+
+```bash
+uv sync --locked --extra mcp --extra tooling
+uv run --locked --extra mcp --extra tooling model-council-mcp
+```
+
+For Android, use the Termux-specific notes and physical-device diagnostic in
+[docs/DEVELOPMENT_ENVIRONMENT.md](docs/DEVELOPMENT_ENVIRONMENT.md). Linux CI
+tests 117 cases on Python 3.11-3.15, checks Ruff lint/formatting, and audits
+locked dependencies with pip-audit.
 
 ## Project layout
 
