@@ -298,6 +298,9 @@ def refine_relational_horn_rules_with_counterexamples(
                     "Blind holdout evidence is incomplete; unknown is not support."
                 )
             added = next(atom for atom in candidate.body_atoms if atom != seed_atom)
+            _, added_variables = _parse_atom(added)
+            if not set(added_variables).issubset(seed.variables):
+                continue
             blocking_witnesses = tuple(
                 witness for witness in witnesses
                 if not _model_atom_value(added, witness[2], witness[4])
