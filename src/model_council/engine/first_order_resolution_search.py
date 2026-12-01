@@ -25,7 +25,25 @@ from model_council.engine.first_order_resolution_verifier import (
 from model_council.engine.first_order_factoring import (
     FactoringInference,
     factor_first_order_clause,
+    has_first_order_factoring_opportunity,
     verify_first_order_factoring_inference,
+)
+from model_council.engine.first_order_equality import (
+    EqualityResolutionInference,
+    SuperpositionInference,
+    resolve_negative_equalities,
+    superpose_first_order_clauses,
+    verify_equality_resolution,
+    verify_superposition,
+)
+from model_council.engine.first_order_model_finder import (
+    FiniteModelCertificate,
+    FiniteModelVerification,
+    find_finite_first_order_model,
+    verify_finite_model,
+)
+from model_council.engine.first_order_subsumption import (
+    first_order_clause_subsumes,
 )
 
 
@@ -38,7 +56,12 @@ class FirstOrderResolutionStep(BaseModel):
     step_id: str = Field(pattern=r"^f[0-9]{6}$")
     left_parent: str = Field(min_length=2, max_length=32)
     right_parent: str = Field(min_length=2, max_length=32)
-    inference: ResolutionInference | FactoringInference
+    inference: (
+        ResolutionInference
+        | FactoringInference
+        | EqualityResolutionInference
+        | SuperpositionInference
+    )
 
 
 class FirstOrderResolutionCertificate(BaseModel):
@@ -79,9 +102,13 @@ class FirstOrderEntailmentResult(BaseModel):
         "unknown",
         "certificate_rejected",
         "clausification_budget_exceeded",
+        "not_entailed_verified",
+        "model_certificate_rejected",
     ]
     certificate: FirstOrderResolutionCertificate | None = None
     verification: FirstOrderResolutionVerification | None = None
+    model_certificate: FiniteModelCertificate | None = None
+    model_verification: FiniteModelVerification | None = None
     search_steps: int = Field(ge=0)
     assurance: str
     input_formula_digest: str | None = Field(
@@ -136,6 +163,116 @@ def _clause_within_bounds(
     )
 
 
+def _is_forward_subsumed(
+    candidate: Clause,
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
+) -> bool:
+    """Prune only when an active clause positively proves subsumption."""
+    checked = 0
+    for existing, clause_id in records:
+        if clause_id not in active_ids or len(existing) > len(candidate):
+            continue
+        if checked >= 256:
+            break
+        checked += 1
+        if first_order_clause_subsumes(
+            existing, candidate, max_match_attempts=32
+        ) is True:
+            return True
+    return False
+
+
+def _apply_backward_subsumption(
+    candidate: Clause,
+    candidate_id: str,
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
+    *,
+    max_records: int = 256,
+) -> int:
+    """Deactivate redundant active clauses without deleting proof history.
+
+    The records list is the immutable-in-purpose proof archive. Only active_ids
+    changes; every parent clause remains available for certificate replay.
+    Unknown matcher outcomes and records beyond the scan budget are retained.
+    """
+    checked = 0
+    deactivated = 0
+    for existing, existing_id in reversed(records):
+        if existing_id == candidate_id or existing_id not in active_ids:
+            continue
+        if len(candidate) > len(existing):
+            continue
+        if checked >= max_records:
+            break
+        checked += 1
+        if first_order_clause_subsumes(
+            candidate, existing, max_match_attempts=32
+        ) is True:
+            active_ids.discard(existing_id)
+            deactivated += 1
+    return deactivated
+
+
+def _clause_selection_weight(clause: Clause) -> int:
+    """Estimate clause cost, rewarding immediate same-polarity factoring."""
+    weight = 8 * len(clause)
+    for literal in clause:
+        if literal.negated:
+            weight += 1
+        for term in literal.arguments:
+            weight += 2 * _term_depth(term)
+            stack = [term]
+            while stack:
+                current = stack.pop()
+                if current.kind == "function":
+                    weight += 1
+                stack.extend(current.arguments)
+    if has_first_order_factoring_opportunity(clause):
+        weight = max(0, weight - 8)
+    return weight
+
+
+def _select_next_given_clause(
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
+    processed_ids: set[str],
+    selection_round: int,
+    *,
+    strategy: TypingLiteral["fifo", "weighted"] = "weighted",
+    weight_cache: dict[str, int] | None = None,
+) -> tuple[Clause, str] | None:
+    """Select the next active clause using FIFO or aged weighted ordering."""
+    if strategy == "fifo":
+        for clause, clause_id in records:
+            if clause_id in active_ids and clause_id not in processed_ids:
+                return clause, clause_id
+        return None
+    if strategy != "weighted":
+        raise ValueError("given_clause_strategy must be 'fifo' or 'weighted'.")
+
+    best: tuple[int, int, Clause, str] | None = None
+    for insertion_order, (clause, clause_id) in enumerate(records):
+        if clause_id not in active_ids or clause_id in processed_ids:
+            continue
+        age = max(0, selection_round - insertion_order)
+        if weight_cache is None:
+            base_weight = _clause_selection_weight(clause)
+        else:
+            base_weight = weight_cache.get(clause_id, -1)
+            if base_weight < 0:
+                base_weight = _clause_selection_weight(clause)
+                weight_cache[clause_id] = base_weight
+        effective_weight = max(0, base_weight - age // 4)
+        candidate = (effective_weight, insertion_order, clause, clause_id)
+        if best is None or candidate[:2] < best[:2]:
+            best = candidate
+    if best is None:
+        return None
+    return best[2], best[3]
+
+
 def build_first_order_resolution_refutation(
     clauses: tuple[Clause, ...],
     *,
@@ -143,8 +280,11 @@ def build_first_order_resolution_refutation(
     max_clauses: int = 5_000,
     max_term_depth: int = 12,
     max_literals_per_clause: int = 64,
+    given_clause_strategy: TypingLiteral["fifo", "weighted"] = "weighted",
 ) -> FirstOrderResolutionSearchResult:
-    """Search for a first-order resolution refutation under explicit hard bounds."""
+    """Search for a first-order refutation under hard bounds and a selectable policy."""
+    if given_clause_strategy not in {"fifo", "weighted"}:
+        raise ValueError("given_clause_strategy must be 'fifo' or 'weighted'.")
     if not 1 <= max_resolution_steps <= 50_000:
         raise ValueError("max_resolution_steps must be between 1 and 50,000.")
     if not 1 <= max_clauses <= 20_000:
@@ -169,7 +309,9 @@ def build_first_order_resolution_refutation(
             assurance="resource_budget_or_term_bound_reached",
         )
     known: dict[tuple, str] = {}
+    # records is the proof archive; active_ids is the separate search frontier.
     records: list[tuple[Clause, str]] = []
+    active_ids: set[str] = set()
     for index, clause in enumerate(clauses):
         key = _clause_key(clause)
         if key in known:
@@ -177,6 +319,10 @@ def build_first_order_resolution_refutation(
         clause_id = f"p{index:06d}"
         known[key] = clause_id
         records.append((clause, clause_id))
+        active_ids.add(clause_id)
+        _apply_backward_subsumption(
+            clause, clause_id, records, active_ids
+        )
         if not clause:
             certificate = FirstOrderResolutionCertificate(
                 input_digest=digest, steps=(), empty_clause_id=clause_id
@@ -189,10 +335,25 @@ def build_first_order_resolution_refutation(
             )
 
     steps: list[FirstOrderResolutionStep] = []
-    index = 0
+    processed_ids: set[str] = set()
+    paired_ids: set[tuple[str, str]] = set()
+    selection_round = 0
+    selection_weight_cache: dict[str, int] = {}
     pruned = False
-    while index < len(records):
-        right_clause, right_id = records[index]
+    while True:
+        selected = _select_next_given_clause(
+            records,
+            active_ids,
+            processed_ids,
+            selection_round,
+            strategy=given_clause_strategy,
+            weight_cache=selection_weight_cache,
+        )
+        if selected is None:
+            break
+        right_clause, right_id = selected
+        processed_ids.add(right_id)
+        selection_round += 1
         for inference in factor_first_order_clause(right_clause):
             resolvent = inference.resolvent
             if not _clause_within_bounds(
@@ -203,7 +364,7 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known:
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
@@ -220,6 +381,10 @@ def build_first_order_resolution_refutation(
             ))
             known[key] = step_id
             records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
             if not resolvent:
                 certificate = FirstOrderResolutionCertificate(
                     input_digest=digest,
@@ -233,8 +398,63 @@ def build_first_order_resolution_refutation(
                     assurance="certificate_generated_not_yet_verified",
                 )
 
-        for left_index in range(index):
-            left_clause, left_id = records[left_index]
+        for inference in resolve_negative_equalities(right_clause):
+            resolvent = inference.resolvent
+            if not _clause_within_bounds(
+                resolvent,
+                max_term_depth=max_term_depth,
+                max_literals=max_literals_per_clause,
+            ):
+                pruned = True
+                continue
+            key = _clause_key(resolvent)
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+                continue
+            if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
+                return FirstOrderResolutionSearchResult(
+                    status="unknown",
+                    generated_steps=len(steps),
+                    assurance="resource_budget_or_term_bound_reached",
+                )
+            step_id = f"f{len(steps):06d}"
+            steps.append(FirstOrderResolutionStep(
+                step_id=step_id,
+                left_parent=right_id,
+                right_parent=right_id,
+                inference=inference,
+            ))
+            known[key] = step_id
+            records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
+            if not resolvent:
+                certificate = FirstOrderResolutionCertificate(
+                    input_digest=digest,
+                    steps=tuple(steps),
+                    empty_clause_id=step_id,
+                )
+                return FirstOrderResolutionSearchResult(
+                    status="refutation_found",
+                    certificate=certificate,
+                    generated_steps=len(steps),
+                    assurance="certificate_generated_not_yet_verified",
+                )
+
+        for left_clause, left_id in records:
+            if right_id not in active_ids:
+                break
+            if left_id == right_id or left_id not in active_ids:
+                continue
+            # FIFO must retain the historical "previous clauses only" pairing
+            # order; weighted mode pairs every active unordered pair once.
+            if given_clause_strategy == "fifo" and left_id not in processed_ids:
+                continue
+            pair_id = tuple(sorted((left_id, right_id)))
+            if pair_id in paired_ids:
+                continue
+            paired_ids.add(pair_id)
             for inference in resolve_first_order_clauses(left_clause, right_clause):
                 resolvent = inference.resolvent
                 if not _clause_within_bounds(
@@ -245,7 +465,7 @@ def build_first_order_resolution_refutation(
                     pruned = True
                     continue
                 key = _clause_key(resolvent)
-                if key in known:
+                if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                     continue
                 if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                     return FirstOrderResolutionSearchResult(
@@ -263,6 +483,10 @@ def build_first_order_resolution_refutation(
                 steps.append(step)
                 known[key] = step_id
                 records.append((resolvent, step_id))
+                active_ids.add(step_id)
+                _apply_backward_subsumption(
+                    resolvent, step_id, records, active_ids
+                )
                 if not resolvent:
                     certificate = FirstOrderResolutionCertificate(
                         input_digest=digest,
@@ -275,8 +499,60 @@ def build_first_order_resolution_refutation(
                         generated_steps=len(steps),
                         assurance="certificate_generated_not_yet_verified",
                     )
-        index += 1
-
+            for source_clause, source_id, target_clause, target_id in (
+                (left_clause, left_id, right_clause, right_id),
+                (right_clause, right_id, left_clause, left_id),
+            ):
+                for inference in superpose_first_order_clauses(
+                    source_clause, target_clause
+                ):
+                    resolvent = inference.resolvent
+                    if not _clause_within_bounds(
+                        resolvent,
+                        max_term_depth=max_term_depth,
+                        max_literals=max_literals_per_clause,
+                    ):
+                        pruned = True
+                        continue
+                    key = _clause_key(resolvent)
+                    if key in known or _is_forward_subsumed(
+                        resolvent, records, active_ids
+                    ):
+                        continue
+                    if (
+                        len(steps) >= max_resolution_steps
+                        or len(records) >= max_clauses
+                    ):
+                        return FirstOrderResolutionSearchResult(
+                            status="unknown",
+                            generated_steps=len(steps),
+                            assurance="resource_budget_or_term_bound_reached",
+                        )
+                    step_id = f"f{len(steps):06d}"
+                    steps.append(FirstOrderResolutionStep(
+                        step_id=step_id,
+                        left_parent=source_id,
+                        right_parent=target_id,
+                        inference=inference,
+                    ))
+                    known[key] = step_id
+                    records.append((resolvent, step_id))
+                    active_ids.add(step_id)
+                    _apply_backward_subsumption(
+                        resolvent, step_id, records, active_ids
+                    )
+                    if not resolvent:
+                        certificate = FirstOrderResolutionCertificate(
+                            input_digest=digest,
+                            steps=tuple(steps),
+                            empty_clause_id=step_id,
+                        )
+                        return FirstOrderResolutionSearchResult(
+                            status="refutation_found",
+                            certificate=certificate,
+                            generated_steps=len(steps),
+                            assurance="certificate_generated_not_yet_verified",
+                        )
     if pruned:
         return FirstOrderResolutionSearchResult(
             status="unknown",
@@ -331,6 +607,23 @@ def verify_first_order_resolution_refutation(
                     checked_steps=index,
                     reason="Independent checker rejected a factoring inference.",
                 )
+        elif isinstance(step.inference, EqualityResolutionInference):
+            if (
+                step.left_parent != step.right_parent
+                or not verify_equality_resolution(left, step.inference)
+            ):
+                return FirstOrderResolutionVerification(
+                    valid=False,
+                    checked_steps=index,
+                    reason="Independent checker rejected equality resolution.",
+                )
+        elif isinstance(step.inference, SuperpositionInference):
+            if not verify_superposition(left, right, step.inference):
+                return FirstOrderResolutionVerification(
+                    valid=False,
+                    checked_steps=index,
+                    reason="Independent checker rejected superposition.",
+                )
         elif not verify_first_order_resolution_inference(
             left, right, step.inference
         ):
@@ -381,6 +674,10 @@ def prove_first_order_entailment(
     max_literals_per_clause: int = 64,
     max_cnf_clauses: int = 10_000,
     max_cnf_literals: int = 100_000,
+    max_model_domain_size: int = 2,
+    max_model_interpretations: int = 20_000,
+    max_model_assignment_checks: int = 100_000,
+    given_clause_strategy: TypingLiteral["fifo", "weighted"] = "weighted",
 ) -> FirstOrderEntailmentResult:
     """Attempt entailment by refuting premises together with negated conclusion.
 
@@ -435,15 +732,60 @@ def prove_first_order_entailment(
         max_clauses=max_clauses,
         max_term_depth=max_term_depth,
         max_literals_per_clause=max_literals_per_clause,
+        given_clause_strategy=given_clause_strategy,
     )
-    if search.status == "no_refutation_found":
+    if search.status in {"no_refutation_found", "unknown"}:
+        model_search = find_finite_first_order_model(
+            cnf.clauses,
+            max_domain_size=max_model_domain_size,
+            max_interpretations=max_model_interpretations,
+            max_assignment_checks=max_model_assignment_checks,
+        )
+        if model_search.certificate is not None:
+            model_verification = verify_finite_model(
+                cnf.clauses,
+                model_search.certificate,
+                max_assignment_checks=max_model_assignment_checks,
+            )
+            if not model_verification.valid:
+                return FirstOrderEntailmentResult(
+                    status="model_certificate_rejected",
+                    model_certificate=model_search.certificate,
+                    model_verification=model_verification,
+                    search_steps=search.generated_steps,
+                    assurance=(
+                        "The independent finite-model checker rejected the "
+                        "candidate interpretation."
+                    ),
+                    **provenance,
+                )
+            return FirstOrderEntailmentResult(
+                status="not_entailed_verified",
+                model_certificate=model_search.certificate,
+                model_verification=model_verification,
+                search_steps=search.generated_steps,
+                assurance=(
+                    "An independently checked finite model satisfies the "
+                    "Skolemized premises plus negated conclusion."
+                ),
+                **provenance,
+            )
+        if search.status == "no_refutation_found":
+            return FirstOrderEntailmentResult(
+                status="no_refutation_found",
+                search_steps=search.generated_steps,
+                assurance=(
+                    search.assurance + " " + model_search.assurance
+                ),
+                **provenance,
+            )
         return FirstOrderEntailmentResult(
-            status="no_refutation_found",
+            status="unknown",
             search_steps=search.generated_steps,
-            assurance=search.assurance,
+            assurance=search.assurance + " " + model_search.assurance,
             **provenance,
         )
-    if search.status == "unknown" or search.certificate is None:
+    if search.certificate is None:
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
