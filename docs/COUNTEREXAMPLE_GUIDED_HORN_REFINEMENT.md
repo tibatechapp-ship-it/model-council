@@ -107,11 +107,13 @@ of complete computational cost accounting is made.
 
 ## Structural benchmark scope
 
-The benchmark's schema v9 retains the five-run one-atom/two-atom/CEGIS
-comparison and adds four separate five-run synthetic probes: diagonal,
+The benchmark's schema v10 retains the five-run one-atom/two-atom/CEGIS
+comparison and adds five separate five-run synthetic probes: diagonal,
 reverse-edge, and shared-edge guards, plus a three-variable path join
-R(x,y) ∧ S(y,z) → T(x,z). The path-join probe requires a third variable and a
-shared intermediate variable across two relational atoms. Each probe has
+R(x,y) ∧ S(y,z) → T(x,z), and a three-variable fork join
+R(x,y) ∧ S(x,z) → T(y,z). The path-join probe shares an intermediate variable;
+the fork-join probe shares a source variable and joins the two branches in its
+head. Each probe has
 separate training, refinement, and blind-holdout contexts and checks repeated
 experiment-digest determinism. These remain hand-designed synthetic tests, not
 an external or independently curated benchmark corpus. Broad efficiency claims
