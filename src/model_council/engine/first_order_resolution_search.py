@@ -400,10 +400,10 @@ def build_first_order_resolution_refutation(
                 steps.append(step)
                 known[key] = step_id
                 records.append((resolvent, step_id))
-            active_ids.add(step_id)
-            _apply_backward_subsumption(
-                resolvent, step_id, records, active_ids
-            )
+                active_ids.add(step_id)
+                _apply_backward_subsumption(
+                    resolvent, step_id, records, active_ids
+                )
                 if not resolvent:
                     certificate = FirstOrderResolutionCertificate(
                         input_digest=digest,
@@ -452,10 +452,10 @@ def build_first_order_resolution_refutation(
                     ))
                     known[key] = step_id
                     records.append((resolvent, step_id))
-            active_ids.add(step_id)
-            _apply_backward_subsumption(
-                resolvent, step_id, records, active_ids
-            )
+                    active_ids.add(step_id)
+                    _apply_backward_subsumption(
+                        resolvent, step_id, records, active_ids
+                    )
                     if not resolvent:
                         certificate = FirstOrderResolutionCertificate(
                             input_digest=digest,
