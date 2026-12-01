@@ -75,7 +75,7 @@ def test_discovery_proves_composition_and_finds_counterexample():
     assert target.proof_certificate_digest is not None
     assert target.countermodel_digest is None
 
-    unsupported = by_id["binary-composition:S,R->T"]
+    unsupported = by_id["binary-composition:R,R->T"]
     assert unsupported.status == "refuted_by_finite_model"
     assert unsupported.countermodel_digest is not None
     assert unsupported.countermodel_domain_size is not None
