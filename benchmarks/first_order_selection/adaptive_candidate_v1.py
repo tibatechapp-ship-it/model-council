@@ -78,7 +78,7 @@ def build_candidate_validation_corpus() -> dict[str, tuple[tuple, str]]:
         (
             (lit("=", a, b),),
             (lit("EqP", a),),
-            (lit("EqP", b, negated=True)),
+            (lit("EqP", b, negated=True),),
             *_unit_noise(12),
         ),
         "refutation_found",
