@@ -81,6 +81,9 @@ class HornRuleInductionReport(BaseModel):
     proved_on_holdout: int = Field(ge=0)
     refuted_on_holdout: int = Field(ge=0)
     unknown_on_holdout: int = Field(ge=0)
+    training_entailment_checks: int = Field(ge=0)
+    holdout_resolution_steps: int = Field(ge=0)
+    holdout_model_assignment_checks: int = Field(ge=0)
     candidates: tuple[HornRuleCandidate, ...]
     experiment_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -280,6 +283,9 @@ def induce_relational_horn_rules(
     candidate_space_size = len(candidates)
 
     accepted: list[HornRuleCandidate] = []
+    training_entailment_checks = 0
+    holdout_resolution_steps = 0
+    holdout_model_assignment_checks = 0
     for body, head in candidates:
         conjecture, used_variables = _build_rule(body, head)
         conjecture_digest = _digest(conjecture.model_dump(mode="json"))
@@ -295,6 +301,7 @@ def induce_relational_horn_rules(
                 max_model_interpretations=max_model_interpretations,
                 max_model_assignment_checks=max_model_assignment_checks,
             )
+            training_entailment_checks += report.entailment_checks
             if (
                 report.status == "sufficient_verified"
                 and report.proof_certificate_digest is not None
@@ -337,6 +344,11 @@ def induce_relational_horn_rules(
                 max_model_interpretations=max_model_interpretations,
                 max_model_assignment_checks=max_model_assignment_checks,
             )
+            holdout_resolution_steps += outcome.search_steps
+            if outcome.model_verification is not None:
+                holdout_model_assignment_checks += (
+                    outcome.model_verification.checked_assignments
+                )
             if (
                 outcome.status == "entailed_verified"
                 and outcome.certificate is not None
@@ -485,6 +497,9 @@ def induce_relational_horn_rules(
         unknown_on_holdout=sum(
             item.status == "held_out_unknown" for item in accepted
         ),
+        training_entailment_checks=training_entailment_checks,
+        holdout_resolution_steps=holdout_resolution_steps,
+        holdout_model_assignment_checks=holdout_model_assignment_checks,
         candidates=tuple(accepted),
         experiment_digest=_digest(experiment),
     )
