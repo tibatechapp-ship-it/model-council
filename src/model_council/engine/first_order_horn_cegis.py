@@ -68,6 +68,16 @@ class CounterexampleGuidedHornReport(BaseModel):
     seed_candidates_examined: int = Field(ge=0)
     verified_counterexamples: int = Field(ge=0)
     refinement_candidates_examined: int = Field(ge=0)
+    seed_candidate_atom_templates: int = Field(default=0, ge=0)
+    seed_candidate_body_combinations_considered: int = Field(default=0, ge=0)
+    seed_candidate_body_combinations_rejected_disconnected: int = Field(default=0, ge=0)
+    seed_candidate_head_pairs_considered: int = Field(default=0, ge=0)
+    seed_candidate_shapes_emitted: int = Field(default=0, ge=0)
+    guided_generation_attempts: int = Field(default=0, ge=0)
+    guided_generation_structural_rejections: int = Field(default=0, ge=0)
+    guided_generation_witness_atom_checks: int = Field(default=0, ge=0)
+    guided_generation_witness_blocked_attempts: int = Field(default=0, ge=0)
+    guided_generation_unique_shapes: int = Field(default=0, ge=0)
     refined_candidates: tuple[HornRuleCandidate, ...]
     refinement_traces: tuple[HornRefinementTrace, ...]
     witness_extraction_rejections: tuple[HornWitnessExtractionRejection, ...] = ()
@@ -387,6 +397,10 @@ def refine_relational_horn_rules_with_counterexamples(
     relation_sets = [_binary_relations(item) for item in training_contexts]
     relations = tuple(sorted(set.intersection(*relation_sets)))
     guided_shapes = set()
+    guided_generation_attempts = 0
+    guided_generation_structural_rejections = 0
+    guided_generation_witness_atom_checks = 0
+    guided_generation_witness_blocked_attempts = 0
     for seed in counterexample_seeds:
         if not witnesses_by_seed[seed.conjecture_digest]:
             continue
@@ -396,11 +410,13 @@ def refine_relational_horn_rules_with_counterexamples(
         for relation in relations:
             for left in seed.variables:
                 for right in seed.variables:
+                    guided_generation_attempts += 1
                     added = (relation, (left, right))
                     if (
                         added in (seed_body, head)
                         or not ({left, right} & body_variables)
                     ):
+                        guided_generation_structural_rejections += 1
                         continue
                     added_text = f"{relation}({left},{right})"
                     blocks_witness = False
@@ -413,6 +429,7 @@ def refine_relational_horn_rules_with_counterexamples(
                         _replay_steps,
                         _assignment_checks,
                     ) in witnesses_by_seed[seed.conjecture_digest]:
+                        guided_generation_witness_atom_checks += 1
                         try:
                             if not _model_atom_value(
                                 added_text, assignment, model
@@ -423,6 +440,7 @@ def refine_relational_horn_rules_with_counterexamples(
                             continue
                     if not blocks_witness:
                         continue
+                    guided_generation_witness_blocked_attempts += 1
                     body = tuple(sorted((seed_body, added)))
                     guided_shapes.add((body, head))
     ordered_guided_shapes = tuple(sorted(guided_shapes))
@@ -541,6 +559,22 @@ def refine_relational_horn_rules_with_counterexamples(
         refinement_context_ids=tuple(c.context_id for c in refinement_contexts),
         blind_holdout_context_ids=tuple(c.context_id for c in blind_holdout_contexts),
         seed_candidates_examined=seeds.examined_candidates,
+        seed_candidate_atom_templates=seeds.candidate_atom_templates,
+        seed_candidate_body_combinations_considered=(
+            seeds.candidate_body_combinations_considered
+        ),
+        seed_candidate_body_combinations_rejected_disconnected=(
+            seeds.candidate_body_combinations_rejected_disconnected
+        ),
+        seed_candidate_head_pairs_considered=(
+            seeds.candidate_head_pairs_considered
+        ),
+        seed_candidate_shapes_emitted=seeds.candidate_shapes_emitted,
+        guided_generation_attempts=guided_generation_attempts,
+        guided_generation_structural_rejections=guided_generation_structural_rejections,
+        guided_generation_witness_atom_checks=guided_generation_witness_atom_checks,
+        guided_generation_witness_blocked_attempts=guided_generation_witness_blocked_attempts,
+        guided_generation_unique_shapes=len(ordered_guided_shapes),
         verified_counterexamples=verified_counterexample_witnesses,
         refinement_candidates_examined=expanded.examined_candidates,
         refined_candidates=candidates,
