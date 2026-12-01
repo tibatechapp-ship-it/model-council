@@ -2,12 +2,7 @@
 
 import pytest
 
-from model_council.engine.first_order_logic import (
-    FirstOrderFormula,
-    forall,
-    predicate,
-    variable,
-)
+from model_council.engine.first_order_logic import predicate, variable
 from model_council.engine.first_order_relation_law_discovery import (
     _make_law,
     discover_binary_relation_laws,
@@ -22,7 +17,6 @@ def _candidate(report, relation: str, law: str):
 
 
 def test_discovers_and_independently_proves_supplied_relation_laws():
-    x, y = variable("x"), variable("y")
     premises = (
         _make_law("R", "reflexive"),
         _make_law("R", "symmetric"),
