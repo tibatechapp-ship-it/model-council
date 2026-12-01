@@ -28,7 +28,7 @@ def test_finds_sufficient_support_and_certifies_each_retained_premise():
     premises = (
         _unary_implication("P", "Q"),
         _unary_implication("Q", "R"),
-        predicate("Irrelevant", variable("a")),
+        _unary_implication("S", "T"),
     )
     conclusion = _unary_implication("P", "R")
 
