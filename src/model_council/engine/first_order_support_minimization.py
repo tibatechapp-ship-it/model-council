@@ -54,6 +54,9 @@ class EntailmentSupportReport(BaseModel):
     clausification_normalization_calls: int = Field(default=0, ge=0)
     clausification_output_clauses: int = Field(default=0, ge=0)
     clausification_output_literals: int = Field(default=0, ge=0)
+    binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    subsumption_calls: int = Field(default=0, ge=0)
+    subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     assurance: str
 
 
@@ -108,6 +111,9 @@ def minimize_entailment_support(
     clausification_normalization_calls = 0
     clausification_output_clauses = 0
     clausification_output_literals = 0
+    binary_resolution_unification_attempts = 0
+    subsumption_calls = 0
+    subsumption_literal_match_attempts = 0
 
     def check(indices: list[int]):
         nonlocal checks, resolution_steps
@@ -116,6 +122,8 @@ def minimize_entailment_support(
         nonlocal clausification_expression_nodes, clausification_recursive_calls
         nonlocal clausification_distribution_pairs, clausification_normalization_calls
         nonlocal clausification_output_clauses, clausification_output_literals
+        nonlocal binary_resolution_unification_attempts, subsumption_calls
+        nonlocal subsumption_literal_match_attempts
         if checks >= max_entailment_checks:
             return None
         checks += 1
@@ -138,6 +146,9 @@ def minimize_entailment_support(
         clausification_normalization_calls += outcome.clausification_normalization_calls
         clausification_output_clauses += outcome.clausification_output_clauses
         clausification_output_literals += outcome.clausification_output_literals
+        binary_resolution_unification_attempts += outcome.binary_resolution_unification_attempts
+        subsumption_calls += outcome.subsumption_calls
+        subsumption_literal_match_attempts += outcome.subsumption_literal_match_attempts
         return outcome
 
     initial = check(active)
@@ -167,6 +178,9 @@ def minimize_entailment_support(
             clausification_normalization_calls=clausification_normalization_calls,
             clausification_output_clauses=clausification_output_clauses,
             clausification_output_literals=clausification_output_literals,
+            binary_resolution_unification_attempts=binary_resolution_unification_attempts,
+            subsumption_calls=subsumption_calls,
+            subsumption_literal_match_attempts=subsumption_literal_match_attempts,
             assurance=(
                 "The original premise set did not yield an independently "
                 "replayed proof within the configured budget. No support "
@@ -246,6 +260,9 @@ def minimize_entailment_support(
         clausification_normalization_calls=clausification_normalization_calls,
         clausification_output_clauses=clausification_output_clauses,
         clausification_output_literals=clausification_output_literals,
+        binary_resolution_unification_attempts=binary_resolution_unification_attempts,
+        subsumption_calls=subsumption_calls,
+        subsumption_literal_match_attempts=subsumption_literal_match_attempts,
         assurance=(
             "The reported subset has an independently replayed proof. "
             "Deletion minimality is certified only when every one-premise "
