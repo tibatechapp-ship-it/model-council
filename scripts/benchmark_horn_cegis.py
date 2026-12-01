@@ -146,7 +146,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 5,
+        "schema_version": 6,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -197,6 +197,15 @@ def main() -> None:
                 ),
                 "training_support_clausification_output_literals": (
                     one_atom.training_support_clausification_output_literals
+                ),
+                "training_support_binary_resolution_unification_attempts": (
+                    one_atom.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    one_atom.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    one_atom.training_support_subsumption_literal_match_attempts
                 ),
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
@@ -250,6 +259,15 @@ def main() -> None:
                 ),
                 "training_support_clausification_output_literals": (
                     full_search.training_support_clausification_output_literals
+                ),
+                "training_support_binary_resolution_unification_attempts": (
+                    full_search.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    full_search.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    full_search.training_support_subsumption_literal_match_attempts
                 ),
                 "holdout_resolution_steps": full_search.holdout_resolution_steps,
                 "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
@@ -310,6 +328,15 @@ def main() -> None:
                 ),
                 "training_support_clausification_output_literals": (
                     guided.training_support_clausification_output_literals
+                ),
+                "training_support_binary_resolution_unification_attempts": (
+                    guided.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    guided.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    guided.training_support_subsumption_literal_match_attempts
                 ),
                 "holdout_resolution_steps": guided.holdout_resolution_steps,
                 "holdout_model_assignment_checks": guided.holdout_model_assignment_checks,
