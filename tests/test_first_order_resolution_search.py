@@ -11,7 +11,6 @@ from model_council.engine.first_order_logic import (
 )
 from model_council.engine.first_order_resolution_search import (
     _apply_backward_subsumption,
-    _clause_selection_weight,
     _select_next_given_clause,
     build_first_order_resolution_refutation,
     prove_first_order_entailment,

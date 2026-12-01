@@ -10,7 +10,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
-
 LogicOperator = Literal["atom", "not", "and", "or", "implies", "iff"]
 
 

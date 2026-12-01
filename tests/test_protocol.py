@@ -253,3 +253,104 @@ def test_session_deadline_returns_without_waiting_for_slow_provider():
         from model_council.providers import PROVIDER_CLASSES
 
         PROVIDER_CLASSES.pop("slow", None)
+
+
+def test_protocol_transcript_records_reported_provider_telemetry():
+    from model_council.providers import PROVIDER_CLASSES, register_provider
+    from model_council.providers.completion import ProviderCompletion
+    from model_council.providers.echo import EchoProvider
+
+    class TelemetryEcho(EchoProvider):
+        name = "telemetry-echo"
+        label = "echo provider with deterministic test telemetry"
+        default_model = "optimist"
+
+        def complete_with_metadata(self, request):
+            return ProviderCompletion(
+                text=self.complete(request),
+                input_tokens=23,
+                output_tokens=11,
+                request_id="fixture-request-23",
+                finish_reason="stop",
+                usage_source="provider_reported",
+            )
+
+    register_provider(TelemetryEcho)
+    try:
+        council = Council(
+            members=[CouncilMember(name="Telemetry", provider="telemetry-echo")],
+            config=DeliberationConfig(rounds=0),
+        )
+        result = council.deliberate(QUESTION)
+    finally:
+        PROVIDER_CLASSES.pop("telemetry-echo", None)
+
+    position_event = next(
+        event for event in result.transcript.events
+        if event.actor == "Telemetry" and event.phase.value == "position"
+    )
+    assert position_event.meta["usage_source"] == "provider_reported"
+    assert position_event.meta["usage_status"] == "complete"
+    assert position_event.meta["input_tokens"] == "23"
+    assert position_event.meta["output_tokens"] == "11"
+    assert position_event.meta["provider_request_id"] == "fixture-request-23"
+    assert position_event.meta["finish_reason"] == "stop"
+    assert int(position_event.meta["provider_duration_ms"]) >= 0
+
+
+def test_protocol_transcript_does_not_fabricate_usage_for_legacy_provider():
+    result = _run(rounds=0)
+    position_event = next(
+        event for event in result.transcript.events
+        if event.actor != "council" and event.phase.value == "position"
+    )
+    assert position_event.meta["usage_source"] == "unavailable"
+    assert position_event.meta["usage_status"] == "unavailable"
+    assert "input_tokens" not in position_event.meta
+    assert "output_tokens" not in position_event.meta
+    assert "provider_duration_ms" in position_event.meta
+
+
+def test_protocol_persists_telemetry_for_each_completed_phase():
+    from model_council.providers import PROVIDER_CLASSES, register_provider
+    from model_council.providers.completion import ProviderCompletion
+    from model_council.providers.echo import EchoProvider
+
+    class PhaseTelemetryEcho(EchoProvider):
+        name = "phase-telemetry-echo"
+        label = "echo provider with deterministic phase telemetry"
+        default_model = "optimist"
+
+        def complete_with_metadata(self, request):
+            return ProviderCompletion(
+                text=self.complete(request),
+                input_tokens=7,
+                output_tokens=3,
+                usage_source="provider_reported",
+            )
+
+    register_provider(PhaseTelemetryEcho)
+    try:
+        council = Council(
+            members=[
+                CouncilMember(name="Telemetry A", provider="phase-telemetry-echo"),
+                CouncilMember(name="Telemetry B", provider="phase-telemetry-echo"),
+            ],
+            config=DeliberationConfig(rounds=1),
+        )
+        result = council.deliberate(QUESTION)
+    finally:
+        PROVIDER_CLASSES.pop("phase-telemetry-echo", None)
+
+    member_events = [
+        event for event in result.transcript.events
+        if event.actor == "Telemetry A"
+    ]
+    phases = {event.phase.value for event in member_events}
+    assert {"position", "critique", "revise", "vote"} <= phases
+    for event in member_events:
+        assert event.meta["usage_source"] == "provider_reported"
+        assert event.meta["usage_status"] == "complete"
+        assert event.meta["input_tokens"] == "7"
+        assert event.meta["output_tokens"] == "3"
+        assert int(event.meta["provider_duration_ms"]) >= 0

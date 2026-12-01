@@ -16,7 +16,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from model_council.engine.first_order_logic import FirstOrderLiteral, Term
 
-
 EQUALITY = "="
 Clause = tuple[FirstOrderLiteral, ...]
 

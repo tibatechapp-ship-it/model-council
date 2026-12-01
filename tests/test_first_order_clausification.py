@@ -1,5 +1,8 @@
 """Semantic-shape and adversarial tests for first-order clausification."""
 
+from model_council.engine.first_order_clausification import (
+    clausify_first_order_formula,
+)
 from model_council.engine.first_order_logic import (
     FirstOrderFormula,
     exists,
@@ -7,9 +10,6 @@ from model_council.engine.first_order_logic import (
     function,
     predicate,
     variable,
-)
-from model_council.engine.first_order_clausification import (
-    clausify_first_order_formula,
 )
 
 

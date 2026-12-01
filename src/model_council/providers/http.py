@@ -1,13 +1,12 @@
 """Shared HTTP plumbing for network providers.
 
-A single ``post_json`` helper with timeout + bounded retry (429/5xx) keeps
-the five provider modules small and consistent. Credentials are read from
-the environment and are never logged or echoed in errors.
+The metadata-aware helper preserves selected response headers while the
+legacy post_json API remains backward compatible.
 """
-
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 import httpx
 
@@ -19,43 +18,60 @@ from model_council.providers.errors import (
 _RETRYABLE = {408, 425, 429, 500, 502, 503, 504}
 
 
-def post_json(
+@dataclass(frozen=True, slots=True)
+class ProviderHTTPResponse:
+    """Decoded JSON body and a non-secret provider request identifier."""
+
+    data: dict
+    request_id: str | None = None
+
+
+def post_json_response(
     url: str,
     *,
     headers: dict[str, str],
     payload: dict,
     timeout: float,
     max_retries: int = 2,
-) -> dict:
-    """POST ``payload`` and return the decoded JSON response.
-
-    Retries idempotency-safe failures (429/5xx) with linear backoff. Raises
-    :class:`ProviderRequestError` on transport/HTTP failure and
-    :class:`ProviderResponseError` when the body is not decodable JSON.
-    """
+) -> ProviderHTTPResponse:
+    """POST JSON and retain a provider request ID from response headers."""
     last_error: Exception | None = None
     for attempt in range(max_retries + 1):
         try:
             response = httpx.post(
-                url,
-                headers=headers,
-                json=payload,
-                timeout=timeout,
+                url, headers=headers, json=payload, timeout=timeout
             )
-        except httpx.HTTPError as exc:
+        except httpx.HTTPError:
             last_error = ProviderRequestError(
-                "Provider request failed "
-                f"({type(exc).__name__}); endpoint details redacted."
+                "Provider request failed; endpoint details redacted."
             )
         else:
             if response.status_code < 400:
                 try:
-                    return response.json()
+                    data = response.json()
                 except ValueError as exc:
                     raise ProviderResponseError(
-                        f"Provider returned a non-JSON body "
-                        f"(HTTP {response.status_code}); response body redacted."
+                        f"Provider returned a non-JSON body (HTTP {response.status_code}); "
+                        "response body and endpoint details redacted."
                     ) from exc
+                if not isinstance(data, dict):
+                    raise ProviderResponseError(
+                        "Provider returned JSON that is not an object; endpoint details redacted."
+                    )
+                request_id = next(
+                    (
+                        response.headers.get(key)
+                        for key in (
+                            "x-request-id",
+                            "request-id",
+                            "anthropic-request-id",
+                            "x-goog-request-id",
+                        )
+                        if response.headers.get(key)
+                    ),
+                    None,
+                )
+                return ProviderHTTPResponse(data=data, request_id=request_id)
             if response.status_code in _RETRYABLE and attempt < max_retries:
                 time.sleep(1.0 * (attempt + 1))
                 last_error = ProviderRequestError(
@@ -66,7 +82,20 @@ def post_json(
                 f"Provider returned HTTP {response.status_code}; "
                 "response body and endpoint details redacted."
             )
-    raise last_error or ProviderRequestError(
-        "Provider request failed."
-    )  # pragma: no cover
+    raise last_error or ProviderRequestError("Provider request failed.")  # pragma: no cover
+
+
+def post_json(
+    url: str,
+    *,
+    headers: dict[str, str],
+    payload: dict,
+    timeout: float,
+    max_retries: int = 2,
+) -> dict:
+    """Backward-compatible JSON-only wrapper."""
+    return post_json_response(
+        url, headers=headers, payload=payload,
+        timeout=timeout, max_retries=max_retries,
+    ).data
 

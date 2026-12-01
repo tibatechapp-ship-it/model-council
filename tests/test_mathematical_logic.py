@@ -3,6 +3,7 @@
 import pytest
 
 from model_council.engine.mathematical_logic import (
+    LogicFormula,
     atom,
     check_entailment,
     conjunction,
@@ -10,7 +11,6 @@ from model_council.engine.mathematical_logic import (
     evaluate_formula,
     iff,
     implies,
-    LogicFormula,
     negate,
     truth_table,
 )

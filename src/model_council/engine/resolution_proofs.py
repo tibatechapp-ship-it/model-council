@@ -14,7 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from model_council.engine.dpll_search import CNFProblem, LogicLiteral
 
-
 ClauseKey = tuple[tuple[str, bool], ...]
 
 

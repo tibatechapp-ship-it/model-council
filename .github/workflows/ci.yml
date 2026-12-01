@@ -2,9 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier, intelligence/first-order-logic-kernel, intelligence/first-order-resolution-independent-checker, intelligence/first-order-clausification-pipeline, intelligence/first-order-factoring-rule, intelligence/first-order-equality-superposition, intelligence/finite-first-order-model-finder, intelligence/first-order-backward-subsumption, intelligence/given-clause-selection, intelligence/given-clause-benchmark, intelligence/given-clause-challenge-corpus, intelligence/inference-aware-given-clause, intelligence/cached-clause-selection-weights-v2, intelligence/fast-factoring-opportunity-check-v2, intelligence/expanded-selection-benchmark-v1, intelligence/first-order-forward-subsumption-rebased, intelligence/first-order-stack-rebased-v2, intelligence/creative-research-lab-rebased, intelligence/research-memory-benchmark-stack-rebased, quality/httpx2-testclient-rebased]
+    branches: [main]
   pull_request:
-    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math, intelligence/math-tool-runtime-integration, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier, intelligence/first-order-logic-kernel, intelligence/first-order-resolution-independent-checker, intelligence/first-order-clausification-pipeline, intelligence/first-order-factoring-rule, intelligence/first-order-equality-superposition, intelligence/finite-first-order-model-finder, intelligence/first-order-forward-subsumption, intelligence/given-clause-selection, intelligence/given-clause-benchmark, intelligence/given-clause-challenge-corpus, intelligence/inference-aware-given-clause, intelligence/cached-clause-selection-weights, intelligence/cached-clause-selection-weights-v2, intelligence/fast-factoring-opportunity-check-v2, intelligence/finite-model-global-budget, intelligence/creative-research-lab-rebased]
 
 permissions:
   contents: read
@@ -16,63 +15,81 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install project and test dependencies
+
+      - name: Install uv and sync locked environment
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,math]"
-      - name: Run tests with coverage
-        run: python -m pytest -q --cov=model_council --cov-report=term-missing
+          python -m pip install "uv==0.13.10"
+          uv sync --locked --all-extras --python "$(command -v python)"
 
-  lint:
-    name: Ruff lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - run: python -m pip install ruff
-      - name: Diagnose and apply import formatting
-        run: |
-          ruff check --fix .
-          git diff -- src/model_council/engine/project_memory.py src/model_council/engine/specialist_runtime.py
-      - run: ruff check .
+      - name: Compile source
+        run: uv run --locked --python "$(command -v python)" python -m compileall -q src scripts
+
+      - name: Audit development environment
+        run: uv run --locked --python "$(command -v python)" python scripts/check_development_environment.py --require-mcp --full-toolchain
+
+      - name: Verify latest stable Python baseline
+        if: matrix.python-version == '3.15'
+        run: uv run --locked --python "$(command -v python)" python scripts/check_development_environment.py --require-mcp --full-toolchain --strict-latest
+
+      - name: Run tests
+        run: uv run --locked --python "$(command -v python)" python -m pytest -q --cov=model_council --cov-report=term-missing
+
+      - name: Ruff lint
+        run: uv run --locked --python "$(command -v python)" ruff check .
+
+      - name: Ruff format check
+        if: always()
+        run: uv run --locked --python "$(command -v python)" ruff format --check src/model_council/evaluation/artifact_validation.py src/model_council/mcp_server.py scripts/validate_evaluation_artifacts.py scripts/check_termux_environment.py
 
   dependency-audit:
     name: Dependency vulnerability audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
-      - name: Install project and pip-audit
+          python-version: "3.15"
+
+      - name: Install uv and sync locked environment
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[math]"
-          python -m pip install pip-audit
+          python -m pip install "uv==0.13.10"
+          uv sync --locked --all-extras --python "$(command -v python)"
+
       - name: Audit installed dependencies
-        run: pip-audit
+        run: uv run --locked --python "$(command -v python)" pip-audit
+
   benchmark-smoke:
     name: FIFO vs weighted benchmark smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
-      - name: Install project
+          python-version: "3.15"
+      - name: Install uv and sync locked environment
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install "uv==0.13.10"
+          uv sync --locked --all-extras --python "$(command -v python)"
       - name: Run real first-order benchmark
-        run: python benchmarks/first_order_selection/run.py --repeats 3 --output benchmark-results.json
+        run: uv run --locked --python "$(command -v python)" python benchmarks/first_order_selection/run.py --repeats 3 --output benchmark-results.json
       - name: Preserve raw benchmark results
         uses: actions/upload-artifact@v4
         with:

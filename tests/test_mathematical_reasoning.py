@@ -5,9 +5,9 @@ import pytest
 from model_council.engine.mathematical_reasoning import (
     MathematicalFrame,
     ProofObligation,
-    build_proof_obligation_graph,
     Strategy,
     TheoremRecord,
+    build_proof_obligation_graph,
     build_reasoning_plan,
     match_theorems,
 )

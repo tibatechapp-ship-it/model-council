@@ -10,7 +10,6 @@ from collections.abc import Mapping
 
 from model_council.engine.first_order_logic import FirstOrderLiteral, Term
 
-
 Clause = tuple[FirstOrderLiteral, ...]
 
 

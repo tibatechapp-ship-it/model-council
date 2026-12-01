@@ -12,22 +12,6 @@ from typing import Literal as TypingLiteral
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from model_council.engine.first_order_logic import (
-    FirstOrderFormula,
-    FirstOrderLiteral,
-    ResolutionInference,
-    Term,
-    resolve_first_order_clauses,
-)
-from model_council.engine.first_order_resolution_verifier import (
-    verify_first_order_resolution_inference,
-)
-from model_council.engine.first_order_factoring import (
-    FactoringInference,
-    factor_first_order_clause,
-    has_first_order_factoring_opportunity,
-    verify_first_order_factoring_inference,
-)
 from model_council.engine.first_order_equality import (
     EqualityResolutionInference,
     SuperpositionInference,
@@ -36,16 +20,31 @@ from model_council.engine.first_order_equality import (
     verify_equality_resolution,
     verify_superposition,
 )
+from model_council.engine.first_order_factoring import (
+    FactoringInference,
+    factor_first_order_clause,
+    has_first_order_factoring_opportunity,
+    verify_first_order_factoring_inference,
+)
+from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
+    FirstOrderLiteral,
+    ResolutionInference,
+    Term,
+    resolve_first_order_clauses,
+)
 from model_council.engine.first_order_model_finder import (
     FiniteModelCertificate,
     FiniteModelVerification,
     find_finite_first_order_model,
     verify_finite_model,
 )
+from model_council.engine.first_order_resolution_verifier import (
+    verify_first_order_resolution_inference,
+)
 from model_council.engine.first_order_subsumption import (
     first_order_clause_subsumes,
 )
-
 
 Clause = tuple[FirstOrderLiteral, ...]
 

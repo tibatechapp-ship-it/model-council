@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from model_council.engine.mathematical_logic import (
-    LogicFormula, evaluate_formula, formula_symbols,
+    LogicFormula,
+    evaluate_formula,
+    formula_symbols,
 )
 from model_council.engine.resolution_proofs import prove_formula_entailment
 

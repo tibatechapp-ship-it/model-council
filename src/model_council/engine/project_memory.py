@@ -16,7 +16,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-
 _TRUSTED_LEVELS = {"user_confirmed", "verified"}
 _RELATION_TYPES = {
     "supports", "contradicts", "derived_from", "tests", "refines",

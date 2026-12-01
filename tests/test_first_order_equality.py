@@ -1,11 +1,11 @@
 """Adversarial tests for equality resolution and superposition."""
-from model_council.engine.first_order_logic import FirstOrderLiteral, function, variable
 from model_council.engine.first_order_equality import (
     resolve_negative_equalities,
     superpose_first_order_clauses,
     verify_equality_resolution,
     verify_superposition,
 )
+from model_council.engine.first_order_logic import FirstOrderLiteral, function, variable
 from model_council.engine.first_order_resolution_search import (
     build_first_order_resolution_refutation,
     verify_first_order_resolution_refutation,

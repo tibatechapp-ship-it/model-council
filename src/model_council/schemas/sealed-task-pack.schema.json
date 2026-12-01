@@ -1,0 +1,509 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tibatechapp-ship-it.github.io/model-council/schemas/sealed-task-pack.schema.json",
+  "title": "MODEL-COUNCIL sealed evaluation task pack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pack_id",
+    "pack_version",
+    "created_at",
+    "split",
+    "tasks"
+  ],
+  "properties": {
+    "pack_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,79}$"
+    },
+    "pack_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "split": {
+      "enum": [
+        "public_dev",
+        "private_validation",
+        "sealed_test"
+      ]
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/task"
+      }
+    }
+  },
+  "$defs": {
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "author_id",
+        "domain",
+        "task_version",
+        "prompt",
+        "expected_artifact",
+        "oracle",
+        "grading_method",
+        "difficulty",
+        "source_provenance",
+        "created_at",
+        "sealed_at",
+        "split",
+        "leakage_policy"
+      ],
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "task_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_artifact": {
+          "type": "object"
+        },
+        "oracle": {
+          "type": "object",
+          "required": [
+            "kind",
+            "review_status",
+            "description",
+            "reviewer_ids",
+            "reviewed_at",
+            "review_method",
+            "review_evidence_digest",
+            "review_evidence_ref"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "executable_test",
+                "exact_reference",
+                "formal_proof_checker",
+                "human_adjudication",
+                "state_assertion"
+              ]
+            },
+            "review_status": {
+              "enum": [
+                "human_verified",
+                "dual_verified"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewer_ids": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "reviewed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "review_method": {
+              "enum": [
+                "exact_recomputation",
+                "executable_reproduction",
+                "formal_checker",
+                "source_crosscheck",
+                "expert_adjudication"
+              ]
+            },
+            "review_evidence_digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "review_evidence_ref": {
+              "type": "string",
+              "pattern": "^review-artifact://[A-Za-z0-9][A-Za-z0-9._-]{7,127}$",
+              "description": "Opaque reference resolved by the evaluator's private evidence registry; never embed a storage URL, filesystem path, or secret."
+            }
+          },
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "review_status": {
+                    "const": "dual_verified"
+                  }
+                },
+                "required": [
+                  "review_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reviewer_ids": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "grading_method": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "exact_match",
+                "numeric_tolerance",
+                "property_test",
+                "hidden_test",
+                "proof_checker",
+                "human_adjudication",
+                "state_assertion"
+              ]
+            },
+            "grader_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parameters": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false
+        },
+        "difficulty": {
+          "enum": [
+            "introductory",
+            "intermediate",
+            "advanced",
+            "expert",
+            "research"
+          ]
+        },
+        "source_provenance": {
+          "type": "object",
+          "required": [
+            "kind",
+            "description"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "original",
+                "adapted_with_permission",
+                "public_reference",
+                "synthetic_controlled"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_uri": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            },
+            "permission_reference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sealed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "split": {
+          "enum": [
+            "public_dev",
+            "private_validation",
+            "sealed_test"
+          ]
+        },
+        "leakage_policy": {
+          "type": "object",
+          "required": [
+            "classification",
+            "allowed_roles",
+            "must_not_enter_public_repo",
+            "access_log_required",
+            "rotation_on_leak"
+          ],
+          "properties": {
+            "classification": {
+              "enum": [
+                "public",
+                "confidential",
+                "sealed"
+              ]
+            },
+            "allowed_roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "must_not_enter_public_repo": {
+              "type": "boolean"
+            },
+            "access_log_required": {
+              "type": "boolean"
+            },
+            "rotation_on_leak": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Stable opaque author identifier; the evaluator maintains the identity mapping separately."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "split": {
+                "const": "sealed_test"
+              }
+            },
+            "required": [
+              "split"
+            ]
+          },
+          "then": {
+            "properties": {
+              "leakage_policy": {
+                "properties": {
+                  "classification": {
+                    "const": "sealed"
+                  },
+                  "must_not_enter_public_repo": {
+                    "const": true
+                  },
+                  "access_log_required": {
+                    "const": true
+                  },
+                  "rotation_on_leak": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "split": {
+                "const": "private_validation"
+              }
+            },
+            "required": [
+              "split"
+            ]
+          },
+          "then": {
+            "properties": {
+              "leakage_policy": {
+                "properties": {
+                  "classification": {
+                    "enum": [
+                      "confidential",
+                      "sealed"
+                    ]
+                  },
+                  "must_not_enter_public_repo": {
+                    "const": true
+                  },
+                  "access_log_required": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "split": {
+                "const": "sealed_test"
+              }
+            },
+            "required": [
+              "split"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sealed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "split": {
+                "const": "public_dev"
+              }
+            },
+            "required": [
+              "split"
+            ]
+          },
+          "then": {
+            "properties": {
+              "leakage_policy": {
+                "properties": {
+                  "classification": {
+                    "const": "public"
+                  },
+                  "must_not_enter_public_repo": {
+                    "const": false
+                  },
+                  "access_log_required": {
+                    "const": false
+                  },
+                  "rotation_on_leak": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "split": {
+            "const": "public_dev"
+          }
+        },
+        "required": [
+          "split"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "properties": {
+                "split": {
+                  "const": "public_dev"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "split": {
+            "const": "private_validation"
+          }
+        },
+        "required": [
+          "split"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "properties": {
+                "split": {
+                  "const": "private_validation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "split": {
+            "const": "sealed_test"
+          }
+        },
+        "required": [
+          "split"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "properties": {
+                "split": {
+                  "const": "sealed_test"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

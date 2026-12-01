@@ -8,7 +8,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError, wait
+from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from time import monotonic
 from typing import Any, Literal
 
@@ -31,7 +32,6 @@ from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.providers import ProviderRegistry, parse_member_spec
 from model_council.providers.base import CompletionRequest, TaskKind
 from model_council.tools.symbolic_math import SymbolicMathAdapter
-
 
 _ROLE_MANDATES = {
     ExpertRole.PROBLEM_DECOMPOSER: (

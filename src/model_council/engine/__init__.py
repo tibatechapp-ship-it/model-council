@@ -6,12 +6,14 @@ from model_council.engine.autonomous_research import (
     ResearchCycle,
     ResearchSessionResult,
 )
+from model_council.engine.config import DeliberationConfig
+from model_council.engine.council import Council, CouncilMember
 from model_council.engine.creative_research import (
     ExperimentAssessment,
     ExperimentDecision,
     ExperimentEvidence,
-    ExperimentProposal,
     ExperimentPortfolioAssessment,
+    ExperimentProposal,
     MetricComparison,
     MetricDirection,
     PlaybookVersion,
@@ -20,8 +22,6 @@ from model_council.engine.creative_research import (
     assess_experiment,
     rank_experiment_portfolio,
 )
-from model_council.engine.config import DeliberationConfig
-from model_council.engine.council import Council, CouncilMember
 from model_council.engine.dpll_search import (
     CNFProblem,
     FormulaEntailmentResult,
@@ -75,17 +75,6 @@ from model_council.engine.intelligence import (
     VerificationStatus,
     route_task,
 )
-from model_council.engine.orchestration import (
-    CandidateMember,
-    ManagementPlan,
-    PlanPolicy,
-    PlanRejectedError,
-    PlanValidation,
-    RoleAssignment,
-    TaskProfile,
-    build_council_from_plan,
-    validate_management_plan,
-)
 from model_council.engine.mathematical_logic import (
     EntailmentResult,
     LogicFormula,
@@ -116,15 +105,19 @@ from model_council.engine.mathematical_reasoning import (
     match_theorems,
     propose_strategies,
 )
+from model_council.engine.orchestration import (
+    CandidateMember,
+    ManagementPlan,
+    PlanPolicy,
+    PlanRejectedError,
+    PlanValidation,
+    RoleAssignment,
+    TaskProfile,
+    build_council_from_plan,
+    validate_management_plan,
+)
 from model_council.engine.planning import propose_management_plan
 from model_council.engine.project_memory import ProjectMemoryStore
-from model_council.engine.specialist_runtime import (
-    SpecialistResult,
-    SpecialistRunResult,
-    SpecialistRuntime,
-    SymbolicMathRequest,
-    ToolObservation,
-)
 from model_council.engine.resolution_proofs import (
     FormulaProofResult,
     ResolutionCertificate,
@@ -140,6 +133,13 @@ from model_council.engine.results import (
     DeliberationResult,
     MemberError,
     MemberTurn,
+)
+from model_council.engine.specialist_runtime import (
+    SpecialistResult,
+    SpecialistRunResult,
+    SpecialistRuntime,
+    SymbolicMathRequest,
+    ToolObservation,
 )
 
 __all__ = [

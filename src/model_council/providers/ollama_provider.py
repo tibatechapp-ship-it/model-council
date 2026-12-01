@@ -7,10 +7,12 @@ import os
 import httpx
 
 from model_council.providers.base import CompletionRequest, ModelProvider
+from model_council.providers.completion import ProviderCompletion
 from model_council.providers.errors import (
     ProviderRequestError,
     ProviderResponseError,
 )
+from model_council.providers.telemetry import completion_with_usage
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 
@@ -47,6 +49,11 @@ class OllamaProvider(ModelProvider):
         return probe.status_code < 500
 
     def complete(self, request: CompletionRequest) -> str:
+        return self.complete_with_metadata(request).text
+
+    def complete_with_metadata(
+        self, request: CompletionRequest
+    ) -> ProviderCompletion:
         messages = []
         if request.system:
             messages.append({"role": "system", "content": request.system})
@@ -75,9 +82,16 @@ class OllamaProvider(ModelProvider):
                 f"Ollama returned HTTP {response.status_code}"
             )
         try:
-            content = response.json()["message"]["content"]
+            data = response.json()
+            content = data["message"]["content"]
         except (KeyError, TypeError, ValueError) as exc:
             raise ProviderResponseError(
                 "Ollama response missing message.content."
             ) from exc
-        return str(content or "").strip()
+        return completion_with_usage(
+            text=str(content or "").strip(),
+            input_tokens=data.get("prompt_eval_count"),
+            output_tokens=data.get("eval_count"),
+            request_id=None,
+            finish_reason=data.get("done_reason"),
+        )
