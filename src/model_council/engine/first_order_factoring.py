@@ -28,6 +28,49 @@ class FactoringInference(BaseModel):
     resolvent: tuple[FirstOrderLiteral, ...]
 
 
+def has_first_order_factoring_opportunity(
+    clause: tuple[FirstOrderLiteral, ...],
+) -> bool:
+    """Return early when a sound same-polarity factor exists.
+
+    Avoid building inference records when only the existence of a factor matters.
+    """
+    for left_index, left in enumerate(clause):
+        for right_index in range(left_index + 1, len(clause)):
+            right = clause[right_index]
+            if (
+                left.predicate != right.predicate
+                or left.negated != right.negated
+                or len(left.arguments) != len(right.arguments)
+            ):
+                continue
+            substitution: dict[str, Term] = {}
+            for first, second in zip(left.arguments, right.arguments, strict=True):
+                unified = unify_terms(
+                    apply_term_substitution(first, substitution),
+                    apply_term_substitution(second, substitution),
+                )
+                if not unified.unified:
+                    break
+                substitution.update(unified.substitution)
+            else:
+                resolvent = tuple(
+                    _substitute_literal(item, substitution)
+                    for index, item in enumerate(clause)
+                    if index != right_index
+                )
+                signatures = {
+                    (item.predicate, item.arguments, item.negated)
+                    for item in resolvent
+                }
+                if not any(
+                    (name, args, not polarity) in signatures
+                    for name, args, polarity in signatures
+                ):
+                    return True
+    return False
+
+
 def factor_first_order_clause(
     clause: tuple[FirstOrderLiteral, ...],
 ) -> tuple[FactoringInference, ...]:
