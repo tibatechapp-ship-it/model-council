@@ -164,9 +164,15 @@ def main() -> None:
                 "candidate_shapes_examined": one_atom.examined_candidates,
                 "training_entailment_checks": one_atom.training_entailment_checks,
                 "training_support_resolution_steps": one_atom.training_support_resolution_steps,
-                "training_support_model_search_interpretations": one_atom.training_support_model_search_interpretations,
-                "training_support_model_search_assignment_checks": one_atom.training_support_model_search_assignment_checks,
-                "training_support_model_verification_assignment_checks": one_atom.training_support_model_verification_assignment_checks,
+                "training_support_model_search_interpretations": (
+                    one_atom.training_support_model_search_interpretations
+                ),
+                "training_support_model_search_assignment_checks": (
+                    one_atom.training_support_model_search_assignment_checks
+                ),
+                "training_support_model_verification_assignment_checks": (
+                    one_atom.training_support_model_verification_assignment_checks
+                ),
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
                 "accepted_candidates": one_atom.generated_candidates,
@@ -186,9 +192,15 @@ def main() -> None:
                 "candidate_shapes_examined": full_search.examined_candidates,
                 "training_entailment_checks": full_search.training_entailment_checks,
                 "training_support_resolution_steps": full_search.training_support_resolution_steps,
-                "training_support_model_search_interpretations": full_search.training_support_model_search_interpretations,
-                "training_support_model_search_assignment_checks": full_search.training_support_model_search_assignment_checks,
-                "training_support_model_verification_assignment_checks": full_search.training_support_model_verification_assignment_checks,
+                "training_support_model_search_interpretations": (
+                    full_search.training_support_model_search_interpretations
+                ),
+                "training_support_model_search_assignment_checks": (
+                    full_search.training_support_model_search_assignment_checks
+                ),
+                "training_support_model_verification_assignment_checks": (
+                    full_search.training_support_model_verification_assignment_checks
+                ),
                 "holdout_resolution_steps": full_search.holdout_resolution_steps,
                 "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
                 "accepted_candidates": full_search.generated_candidates,
@@ -213,8 +225,12 @@ def main() -> None:
                 "training_entailment_checks": guided.training_entailment_checks,
                 "training_support_resolution_steps": guided.training_support_resolution_steps,
                 "training_support_model_search_interpretations": guided.training_support_model_search_interpretations,
-                "training_support_model_search_assignment_checks": guided.training_support_model_search_assignment_checks,
-                "training_support_model_verification_assignment_checks": guided.training_support_model_verification_assignment_checks,
+                "training_support_model_search_assignment_checks": (
+                    guided.training_support_model_search_assignment_checks
+                ),
+                "training_support_model_verification_assignment_checks": (
+                    guided.training_support_model_verification_assignment_checks
+                ),
                 "holdout_resolution_steps": guided.holdout_resolution_steps,
                 "holdout_model_assignment_checks": guided.holdout_model_assignment_checks,
                 "counterexample_replay_resolution_steps": (
