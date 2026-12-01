@@ -81,6 +81,11 @@ class HornRuleInductionReport(BaseModel):
     proved_on_holdout: int = Field(ge=0)
     refuted_on_holdout: int = Field(ge=0)
     unknown_on_holdout: int = Field(ge=0)
+    candidate_atom_templates: int = Field(default=0, ge=0)
+    candidate_body_combinations_considered: int = Field(default=0, ge=0)
+    candidate_body_combinations_rejected_disconnected: int = Field(default=0, ge=0)
+    candidate_head_pairs_considered: int = Field(default=0, ge=0)
+    candidate_shapes_emitted: int = Field(default=0, ge=0)
     training_entailment_checks: int = Field(ge=0)
     training_support_resolution_steps: int = Field(default=0, ge=0)
     training_support_model_search_interpretations: int = Field(default=0, ge=0)
@@ -142,24 +147,35 @@ def _candidate_rules(
     relations: tuple[str, ...],
     variable_pool: tuple[str, ...],
     max_body_atoms: int,
+    metrics: dict[str, int] | None = None,
 ):
     atoms = tuple(
         (relation, arguments)
         for relation in relations
         for arguments in itertools.product(variable_pool, repeat=2)
     )
+    if metrics is not None:
+        metrics["candidate_atom_templates"] = len(atoms)
     for body_size in range(1, max_body_atoms + 1):
         for body in itertools.combinations(atoms, body_size):
+            if metrics is not None:
+                metrics["candidate_body_combinations_considered"] += 1
             if body_size == 2 and not (
                 set(body[0][1]) & set(body[1][1])
             ):
+                if metrics is not None:
+                    metrics["candidate_body_combinations_rejected_disconnected"] += 1
                 continue
             body_variables = set().union(*(set(item[1]) for item in body))
             for head in atoms:
+                if metrics is not None:
+                    metrics["candidate_head_pairs_considered"] += 1
                 if not (body_variables & set(head[1])):
                     continue
                 if head in body:
                     continue
+                if metrics is not None:
+                    metrics["candidate_shapes_emitted"] += 1
                 yield body, head
 
 
@@ -247,13 +263,39 @@ def induce_relational_horn_rules(
         raise ValueError("Training and holdout context IDs must be globally unique.")
     if not 1 <= min_training_contexts <= len(training_contexts):
         raise ValueError("min_training_contexts must fit the training context count.")
+    generation_metrics = {
+        "candidate_atom_templates": 0,
+        "candidate_body_combinations_considered": 0,
+        "candidate_body_combinations_rejected_disconnected": 0,
+        "candidate_head_pairs_considered": 0,
+        "candidate_shapes_emitted": 0,
+    }
     if candidate_shapes is None:
-        candidates = generate_relational_horn_candidate_shapes(
-            training_contexts,
-            variable_pool=variable_pool,
-            max_body_atoms=max_body_atoms,
-            max_candidates=max_candidates,
-        )
+        _validate_contexts(training_contexts, "training")
+        if not 1 <= max_body_atoms <= 2:
+            raise ValueError("max_body_atoms must be 1 or 2.")
+        if not 1 <= len(variable_pool) <= 3:
+            raise ValueError("variable_pool must contain one to three variables.")
+        if len(set(variable_pool)) != len(variable_pool) or any(
+            not name.isidentifier() for name in variable_pool
+        ):
+            raise ValueError("variable_pool must contain unique identifier names.")
+        if not 1 <= max_candidates <= 100_000:
+            raise ValueError("max_candidates must be between 1 and 100,000.")
+        signature_sets = [_binary_relations(item) for item in training_contexts]
+        generated = []
+        for candidate in _candidate_rules(
+            tuple(sorted(set.intersection(*signature_sets))),
+            variable_pool,
+            max_body_atoms,
+            generation_metrics,
+        ):
+            generated.append(candidate)
+            if len(generated) > max_candidates:
+                raise ValueError(
+                    f"Candidate space exceeds max_candidates ({max_candidates})."
+                )
+        candidates = tuple(generated)
     else:
         if len(candidate_shapes) > max_candidates:
             raise ValueError(
@@ -509,6 +551,11 @@ def induce_relational_horn_rules(
         unknown_on_holdout=sum(
             item.status == "held_out_unknown" for item in accepted
         ),
+        candidate_atom_templates=generation_metrics["candidate_atom_templates"],
+        candidate_body_combinations_considered=generation_metrics["candidate_body_combinations_considered"],
+        candidate_body_combinations_rejected_disconnected=generation_metrics["candidate_body_combinations_rejected_disconnected"],
+        candidate_head_pairs_considered=generation_metrics["candidate_head_pairs_considered"],
+        candidate_shapes_emitted=generation_metrics["candidate_shapes_emitted"],
         training_entailment_checks=training_entailment_checks,
         training_support_resolution_steps=training_support_resolution_steps,
         training_support_model_search_interpretations=training_support_model_search_interpretations,
