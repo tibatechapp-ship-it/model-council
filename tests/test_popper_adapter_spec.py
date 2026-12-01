@@ -4,12 +4,12 @@ These tests validate the source-task fixture and its conservative admission
 status. They do NOT claim semantic equivalence with Popper.
 """
 import json
-import pathlib
+from pathlib import Path
 import unittest
 
 
 FIXTURE = (
-    pathlib.Path(__file__).resolve().parents[1]
+    Path(__file__).resolve().parents[1]
     / "benchmarks"
     / "popper_adapter"
     / "bcd_source_cases.json"
