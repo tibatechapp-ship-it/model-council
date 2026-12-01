@@ -26,6 +26,8 @@ def test_finite_model_finder_returns_independently_verified_countermodel():
     )
     result = find_finite_first_order_model(clauses)
     assert result.status == "model_found"
+    assert result.candidates_checked > 0
+    assert result.assignment_checks > 0
     assert result.certificate is not None
     verified = verify_finite_model(clauses, result.certificate)
     assert verified.valid
@@ -88,4 +90,5 @@ def test_assignment_budget_is_shared_across_candidate_interpretations():
     )
     assert result.status == "budget_exhausted"
     assert result.candidates_checked == 1
+    assert result.assignment_checks == 1
     assert result.certificate is None
