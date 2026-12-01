@@ -48,6 +48,12 @@ class EntailmentSupportReport(BaseModel):
     model_search_interpretations: int = Field(default=0, ge=0)
     model_search_assignment_checks: int = Field(default=0, ge=0)
     model_verification_assignment_checks: int = Field(default=0, ge=0)
+    clausification_expression_nodes: int = Field(default=0, ge=0)
+    clausification_recursive_calls: int = Field(default=0, ge=0)
+    clausification_distribution_pairs: int = Field(default=0, ge=0)
+    clausification_normalization_calls: int = Field(default=0, ge=0)
+    clausification_output_clauses: int = Field(default=0, ge=0)
+    clausification_output_literals: int = Field(default=0, ge=0)
     assurance: str
 
 
@@ -96,11 +102,20 @@ def minimize_entailment_support(
     model_search_interpretations = 0
     model_search_assignment_checks = 0
     model_verification_assignment_checks = 0
+    clausification_expression_nodes = 0
+    clausification_recursive_calls = 0
+    clausification_distribution_pairs = 0
+    clausification_normalization_calls = 0
+    clausification_output_clauses = 0
+    clausification_output_literals = 0
 
     def check(indices: list[int]):
         nonlocal checks, resolution_steps
         nonlocal model_search_interpretations, model_search_assignment_checks
         nonlocal model_verification_assignment_checks
+        nonlocal clausification_expression_nodes, clausification_recursive_calls
+        nonlocal clausification_distribution_pairs, clausification_normalization_calls
+        nonlocal clausification_output_clauses, clausification_output_literals
         if checks >= max_entailment_checks:
             return None
         checks += 1
@@ -117,6 +132,12 @@ def minimize_entailment_support(
         model_search_interpretations += outcome.model_search_interpretations
         model_search_assignment_checks += outcome.model_search_assignment_checks
         model_verification_assignment_checks += outcome.model_verification_assignment_checks
+        clausification_expression_nodes += outcome.clausification_expression_nodes
+        clausification_recursive_calls += outcome.clausification_recursive_calls
+        clausification_distribution_pairs += outcome.clausification_distribution_pairs
+        clausification_normalization_calls += outcome.clausification_normalization_calls
+        clausification_output_clauses += outcome.clausification_output_clauses
+        clausification_output_literals += outcome.clausification_output_literals
         return outcome
 
     initial = check(active)
@@ -140,6 +161,12 @@ def minimize_entailment_support(
             model_search_interpretations=model_search_interpretations,
             model_search_assignment_checks=model_search_assignment_checks,
             model_verification_assignment_checks=model_verification_assignment_checks,
+            clausification_expression_nodes=clausification_expression_nodes,
+            clausification_recursive_calls=clausification_recursive_calls,
+            clausification_distribution_pairs=clausification_distribution_pairs,
+            clausification_normalization_calls=clausification_normalization_calls,
+            clausification_output_clauses=clausification_output_clauses,
+            clausification_output_literals=clausification_output_literals,
             assurance=(
                 "The original premise set did not yield an independently "
                 "replayed proof within the configured budget. No support "
@@ -213,6 +240,12 @@ def minimize_entailment_support(
         model_search_interpretations=model_search_interpretations,
         model_search_assignment_checks=model_search_assignment_checks,
         model_verification_assignment_checks=model_verification_assignment_checks,
+        clausification_expression_nodes=clausification_expression_nodes,
+        clausification_recursive_calls=clausification_recursive_calls,
+        clausification_distribution_pairs=clausification_distribution_pairs,
+        clausification_normalization_calls=clausification_normalization_calls,
+        clausification_output_clauses=clausification_output_clauses,
+        clausification_output_literals=clausification_output_literals,
         assurance=(
             "The reported subset has an independently replayed proof. "
             "Deletion minimality is certified only when every one-premise "
