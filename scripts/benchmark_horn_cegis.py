@@ -207,6 +207,15 @@ def main() -> None:
                 "training_support_subsumption_literal_match_attempts": (
                     one_atom.training_support_subsumption_literal_match_attempts
                 ),
+                "training_support_binary_resolution_unification_attempts": (
+                    one_atom.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    one_atom.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    one_atom.training_support_subsumption_literal_match_attempts
+                ),
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
                 "accepted_candidates": one_atom.generated_candidates,
@@ -259,6 +268,15 @@ def main() -> None:
                 ),
                 "training_support_clausification_output_literals": (
                     full_search.training_support_clausification_output_literals
+                ),
+                "training_support_binary_resolution_unification_attempts": (
+                    full_search.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    full_search.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    full_search.training_support_subsumption_literal_match_attempts
                 ),
                 "training_support_binary_resolution_unification_attempts": (
                     full_search.training_support_binary_resolution_unification_attempts
@@ -328,6 +346,15 @@ def main() -> None:
                 ),
                 "training_support_clausification_output_literals": (
                     guided.training_support_clausification_output_literals
+                ),
+                "training_support_binary_resolution_unification_attempts": (
+                    guided.training_support_binary_resolution_unification_attempts
+                ),
+                "training_support_subsumption_calls": (
+                    guided.training_support_subsumption_calls
+                ),
+                "training_support_subsumption_literal_match_attempts": (
+                    guided.training_support_subsumption_literal_match_attempts
                 ),
                 "training_support_binary_resolution_unification_attempts": (
                     guided.training_support_binary_resolution_unification_attempts
