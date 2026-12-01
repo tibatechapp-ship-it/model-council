@@ -228,7 +228,7 @@ def main() -> None:
         )
         task_runs, task_metrics = repeated(
             task_id,
-            lambda: refine_relational_horn_rules_with_counterexamples(
+            lambda task_train=task_train, task_refinement=task_refinement, task_blind=task_blind: refine_relational_horn_rules_with_counterexamples(
                 task_train,
                 task_refinement,
                 task_blind,
