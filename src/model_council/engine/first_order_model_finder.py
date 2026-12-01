@@ -285,7 +285,8 @@ def _enumerate_domain(
     max_interpretations: int,
     max_assignment_checks: int,
     candidates_checked: int,
-) -> tuple[FiniteModelCertificate | None, int, bool, bool]:
+    assignment_checks_used: int,
+) -> tuple[FiniteModelCertificate | None, int, bool, bool, int]:
     chosen_functions: dict[tuple[str, int], tuple[int, ...]] = {}
     chosen_predicates: dict[tuple[str, int], tuple[bool, ...]] = {}
     found: FiniteModelCertificate | None = None
@@ -294,20 +295,27 @@ def _enumerate_domain(
 
     def visit(position: int) -> None:
         nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded
+        nonlocal assignment_checks_used
         if found is not None or exhausted:
             return
         if position == len(descriptors):
             if candidates_checked >= max_interpretations:
                 exhausted = True
                 return
+            remaining_checks = max_assignment_checks - assignment_checks_used
+            if remaining_checks <= 0:
+                exhausted = True
+                assignment_budget_exceeded = True
+                return
             candidates_checked += 1
-            holds, _, assignment_budget_exceeded = _clauses_hold(
+            holds, checked, assignment_budget_exceeded = _clauses_hold(
                 clauses,
                 chosen_functions,
                 chosen_predicates,
                 domain_size,
-                max_assignment_checks=max_assignment_checks,
+                max_assignment_checks=remaining_checks,
             )
+            assignment_checks_used += checked
             if assignment_budget_exceeded:
                 exhausted = True
                 return
@@ -351,7 +359,10 @@ def _enumerate_domain(
             chosen_predicates.pop(key, None)
 
     visit(0)
-    return found, candidates_checked, exhausted, assignment_budget_exceeded
+    return (
+        found, candidates_checked, exhausted, assignment_budget_exceeded,
+        assignment_checks_used,
+    )
 
 
 def find_finite_first_order_model(
@@ -370,6 +381,7 @@ def find_finite_first_order_model(
         raise ValueError("max_assignment_checks must be between 1 and 10,000,000.")
     function_signatures, predicate_signatures = _signature(clauses)
     candidates_checked = 0
+    assignment_checks_used = 0
     digest = _digest(clauses)
 
     for domain_size in range(1, max_domain_size + 1):
@@ -393,16 +405,18 @@ def find_finite_first_order_model(
             for symbol, arity in predicate_signatures
         ]
         descriptors.sort(key=lambda item: (item[0], item[1], item[2]))
-        found, candidates_checked, exhausted, assignment_budget_exceeded = (
-            _enumerate_domain(
-                clauses,
-                digest,
-                domain_size,
-                descriptors,
-                max_interpretations=max_interpretations,
-                max_assignment_checks=max_assignment_checks,
-                candidates_checked=candidates_checked,
-            )
+        (
+            found, candidates_checked, exhausted, assignment_budget_exceeded,
+            assignment_checks_used,
+        ) = _enumerate_domain(
+            clauses,
+            digest,
+            domain_size,
+            descriptors,
+            max_interpretations=max_interpretations,
+            max_assignment_checks=max_assignment_checks,
+            candidates_checked=candidates_checked,
+            assignment_checks_used=assignment_checks_used,
         )
         if found is not None:
             return FiniteModelSearchResult(
