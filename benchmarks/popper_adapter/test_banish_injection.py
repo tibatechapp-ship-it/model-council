@@ -113,7 +113,14 @@ def run_experiment(target_index: int = 0) -> dict[str, Any]:
         after_set = set(after_keys)
         removed = baseline_set - after_set
         unexpected = after_set - baseline_set
-        exact_single_removal = removed == {target_key} and not unexpected
+        baseline_has_unique_keys = len(baseline_keys) == len(baseline_set)
+        after_has_unique_keys = len(after_keys) == len(after_set)
+        exact_single_removal = (
+            removed == {target_key}
+            and not unexpected
+            and baseline_has_unique_keys
+            and after_has_unique_keys
+        )
 
         return {
             "schema_version": "1.0.0",
@@ -124,12 +131,14 @@ def run_experiment(target_index: int = 0) -> dict[str, Any]:
             "examples_loaded": False,
             "baseline_generator_count": len(baseline_programs),
             "baseline_unique_count": len(baseline_set),
+            "baseline_keys_unique": baseline_has_unique_keys,
             "target_index": target_index,
             "target_program": _program_text(target_program),
             "target_seen_during_injection_run": target_seen,
             "banish_injected_while_solve_iterator_suspended": injected,
             "same_iterator_consumed_after_injection": True,
             "post_injection_unique_count": len(after_set),
+            "post_injection_keys_unique": after_has_unique_keys,
             "removed_count": len(removed),
             "unexpected_count": len(unexpected),
             "exact_single_removal": exact_single_removal,
