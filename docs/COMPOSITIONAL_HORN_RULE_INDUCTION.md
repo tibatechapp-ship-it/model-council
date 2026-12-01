@@ -24,9 +24,16 @@ signatures in training contexts. A candidate must have independently replayed
 proofs and verified sufficient premise supports in the configured number of
 training contexts. It is then checked afresh against each holdout context.
 
-A verified holdout proof establishes entailment only in that exact formal
-context. A verified finite countermodel refutes the candidate in that context.
-Missing evidence and bounded-search exhaustion remain unknown.
+A holdout check requires only the predicate symbols used by that candidate,
+not every symbol in the wider training signature. A verified holdout proof
+establishes entailment only in that exact formal context. A verified finite
+countermodel refutes the candidate in that context. Missing evidence and
+bounded-search exhaustion remain unknown.
+
+The report distinguishes the full candidate-space size, candidates actually
+examined, candidates rejected for insufficient training evidence, and
+candidates that reached holdout evaluation. The experiment digest includes
+the configured search and model-checking budgets.
 
 ## Limits
 
