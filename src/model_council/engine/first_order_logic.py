@@ -299,6 +299,7 @@ def resolve_first_order_clauses(
     right: tuple[FirstOrderLiteral, ...],
     *,
     right_variable_prefix: str = "r_",
+    metrics: dict[str, int] | None = None,
 ) -> tuple[ResolutionInference, ...]:
     """Generate every single-pivot binary resolvent for two standardized clauses.
 
@@ -333,6 +334,8 @@ def resolve_first_order_clauses(
             for first, second in zip(
                 left_literal.arguments, right_literal.arguments, strict=True
             ):
+                if metrics is not None:
+                    metrics["binary_resolution_unification_attempts"] += 1
                 unified = unify_terms(
                     apply_term_substitution(first, substitution),
                     apply_term_substitution(second, substitution),
