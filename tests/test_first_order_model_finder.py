@@ -76,3 +76,16 @@ def test_entailment_uses_verified_finite_model_for_non_entailment():
     assert result.model_certificate is not None
     assert result.model_verification is not None
     assert result.model_verification.valid
+
+
+def test_assignment_budget_is_shared_across_candidate_interpretations():
+    clauses = ((lit("P", function("a")),),)
+    result = find_finite_first_order_model(
+        clauses,
+        max_domain_size=1,
+        max_interpretations=100,
+        max_assignment_checks=1,
+    )
+    assert result.status == "budget_exhausted"
+    assert result.candidates_checked == 1
+    assert result.certificate is None
