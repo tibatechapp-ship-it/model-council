@@ -89,6 +89,12 @@ class CounterexampleGuidedHornReport(BaseModel):
     training_support_model_search_interpretations: int = Field(default=0, ge=0)
     training_support_model_search_assignment_checks: int = Field(default=0, ge=0)
     training_support_model_verification_assignment_checks: int = Field(default=0, ge=0)
+    training_support_clausification_expression_nodes: int = Field(default=0, ge=0)
+    training_support_clausification_recursive_calls: int = Field(default=0, ge=0)
+    training_support_clausification_distribution_pairs: int = Field(default=0, ge=0)
+    training_support_clausification_normalization_calls: int = Field(default=0, ge=0)
+    training_support_clausification_output_clauses: int = Field(default=0, ge=0)
+    training_support_clausification_output_literals: int = Field(default=0, ge=0)
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     counterexample_replay_resolution_steps: int = Field(ge=0)
@@ -600,6 +606,30 @@ def refine_relational_horn_rules_with_counterexamples(
         training_support_model_verification_assignment_checks=(
             seeds.training_support_model_verification_assignment_checks
             + expanded.training_support_model_verification_assignment_checks
+        ),
+        training_support_clausification_expression_nodes=(
+            seeds.training_support_clausification_expression_nodes
+            + expanded.training_support_clausification_expression_nodes
+        ),
+        training_support_clausification_recursive_calls=(
+            seeds.training_support_clausification_recursive_calls
+            + expanded.training_support_clausification_recursive_calls
+        ),
+        training_support_clausification_distribution_pairs=(
+            seeds.training_support_clausification_distribution_pairs
+            + expanded.training_support_clausification_distribution_pairs
+        ),
+        training_support_clausification_normalization_calls=(
+            seeds.training_support_clausification_normalization_calls
+            + expanded.training_support_clausification_normalization_calls
+        ),
+        training_support_clausification_output_clauses=(
+            seeds.training_support_clausification_output_clauses
+            + expanded.training_support_clausification_output_clauses
+        ),
+        training_support_clausification_output_literals=(
+            seeds.training_support_clausification_output_literals
+            + expanded.training_support_clausification_output_literals
         ),
         holdout_resolution_steps=(
             seeds.holdout_resolution_steps + expanded.holdout_resolution_steps
