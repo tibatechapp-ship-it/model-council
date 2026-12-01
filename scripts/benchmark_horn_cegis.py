@@ -30,7 +30,11 @@ from model_council.engine.first_order_logic import (
 
 
 def context(
-    context_id: str, *, negative: bool = False, bridge: str = "U"
+    context_id: str,
+    *,
+    negative: bool = False,
+    bridge: str = "U",
+    guarded_bridge: bool = False,
 ) -> RelationPremiseContext:
     x, y = variable("x"), variable("y")
     target = forall(
@@ -74,13 +78,19 @@ def context(
         )
     else:
         bridge_atom = predicate(bridge, x, y)
+        bridge_antecedent = predicate("R", x, y)
+        if guarded_bridge:
+            bridge_antecedent = FirstOrderFormula(
+                operator="and",
+                operands=(bridge_antecedent, predicate("S", x, y)),
+            )
         bridge_left = forall(
             "x",
             forall(
                 "y",
                 FirstOrderFormula(
                     operator="implies",
-                    operands=(predicate("R", x, y), bridge_atom),
+                    operands=(bridge_antecedent, bridge_atom),
                 ),
             ),
         )
@@ -112,7 +122,7 @@ def context(
 
 TRAIN = (context("train-a", bridge="U"), context("train-b", bridge="V"))
 REFINEMENT = (context("refine-negative", negative=True),)
-BLIND = (context("blind-a", bridge="W"),)
+BLIND = (context("blind-a", bridge="W", guarded_bridge=True),)
 TARGET_BODY = ("R(x,y)", "S(x,y)")
 TARGET_HEAD = "S(y,x)"
 BUDGETS = {
@@ -287,13 +297,19 @@ def structured_case(task_id: str, guard: str):
             ),
         ),
     )
-    def bridge_premises(symbol: str):
+    def bridge_premises(symbol: str, *, guarded: bool = False):
         bridge_atom = predicate(symbol, x, y)
+        bridge_antecedent = seed_body
+        if guarded:
+            bridge_antecedent = FirstOrderFormula(
+                operator="and",
+                operands=(seed_body, guard_atom),
+            )
         left = universal(
             ("x", "y"),
             FirstOrderFormula(
                 operator="implies",
-                operands=(predicate("R", x, y), bridge_atom),
+                operands=(bridge_antecedent, bridge_atom),
             ),
         )
         right = universal(
@@ -316,14 +332,14 @@ def structured_case(task_id: str, guard: str):
     )
     blind = RelationPremiseContext(
         context_id=f"{task_id}-blind",
-        premises=bridge_premises("W") + (background_blind,),
+        premises=bridge_premises("W", guarded=True) + (background_blind,),
     )
     if any(
         target in context_item.premises or seed in context_item.premises
         for context_item in training + (blind,)
     ):
         raise RuntimeError("Seed/target rule leaked into a positive benchmark context.")
-    return training, (negative,), (blind,), body, head, variable_names
+    return training, (negative,), (blind,), body, head, variable_names, seed, target
 
 
 def main() -> None:
@@ -348,6 +364,57 @@ def main() -> None:
     one_atom = one_atom_runs[0]
     full_search = full_search_runs[0]
     guided = guided_runs[0]
+    core_blind_seed = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), predicate("S", y, x)),
+            ),
+        ),
+    )
+    core_blind_target = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(
+                    FirstOrderFormula(
+                        operator="and",
+                        operands=(predicate("R", x, y), predicate("S", x, y)),
+                    ),
+                    predicate("S", y, x),
+                ),
+            ),
+        ),
+    )
+    core_blind_seed_result = prove_first_order_entailment(
+        BLIND[0].premises,
+        core_blind_seed,
+        max_resolution_steps=2_000,
+        max_clauses=1_000,
+        max_model_domain_size=2,
+        max_model_interpretations=500,
+        max_model_assignment_checks=8_000,
+    )
+    core_blind_target_result = prove_first_order_entailment(
+        BLIND[0].premises,
+        core_blind_target,
+        max_resolution_steps=2_000,
+        max_clauses=1_000,
+        max_model_domain_size=2,
+        max_model_interpretations=500,
+        max_model_assignment_checks=8_000,
+    )
+    if (
+        core_blind_seed_result.status != "not_entailed_verified"
+        or core_blind_seed_result.model_verification is None
+        or not core_blind_seed_result.model_verification.valid
+        or core_blind_target_result.status != "entailed_verified"
+    ):
+        raise RuntimeError("Core blind holdout failed discriminating seed/target checks.")
     for runs in (one_atom_runs, full_search_runs, guided_runs):
         first_digest = runs[0].experiment_digest
         if any(item.experiment_digest != first_digest for item in runs[1:]):
@@ -374,6 +441,8 @@ def main() -> None:
             task_body,
             task_head,
             task_variable_pool,
+            task_seed,
+            task_target,
         ) = structured_case(task_id, guard)
         def run_structured_task(
             task_train=task_train,
@@ -402,6 +471,39 @@ def main() -> None:
         if any(item.experiment_digest != task_digest for item in task_runs[1:]):
             raise RuntimeError(
                 f"{task_id} repeated runs produced non-deterministic digests."
+            )
+        blind_seed_result = prove_first_order_entailment(
+            task_blind[0].premises,
+            task_seed,
+            max_resolution_steps=2_000,
+            max_clauses=1_000,
+            max_model_domain_size=2,
+            max_model_interpretations=500,
+            max_model_assignment_checks=8_000,
+        )
+        blind_target_result = prove_first_order_entailment(
+            task_blind[0].premises,
+            task_target,
+            max_resolution_steps=2_000,
+            max_clauses=1_000,
+            max_model_domain_size=2,
+            max_model_interpretations=500,
+            max_model_assignment_checks=8_000,
+        )
+        if blind_seed_result.status != "not_entailed_verified":
+            raise RuntimeError(
+                f"{task_id} blind holdout did not independently refute its seed: "
+                f"{blind_seed_result.status}"
+            )
+        if (
+            blind_seed_result.model_verification is None
+            or not blind_seed_result.model_verification.valid
+        ):
+            raise RuntimeError(f"{task_id} blind seed countermodel was not verified.")
+        if blind_target_result.status != "entailed_verified":
+            raise RuntimeError(
+                f"{task_id} blind holdout did not verify its refined target: "
+                f"{blind_target_result.status}"
             )
         discovered = next(
             (
@@ -435,13 +537,25 @@ def main() -> None:
                 "target_blind_status": (
                     discovered.status if discovered is not None else "not_refined"
                 ),
+                "blind_seed_status": blind_seed_result.status,
+                "blind_seed_countermodel_verified": (
+                    blind_seed_result.model_verification.valid
+                ),
+                "blind_target_status": blind_target_result.status,
             }
         )
 
     output = {
-        "schema_version": 11,
+        "schema_version": 12,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
+        "core_blind_discrimination": {
+            "seed_status": core_blind_seed_result.status,
+            "seed_countermodel_verified": (
+                core_blind_seed_result.model_verification.valid
+            ),
+            "refined_target_status": core_blind_target_result.status,
+        },
         "experiment": "synthetic_relational_horn_counterexample_refinement",
         "python": platform.python_version(),
         "target_rule": {"body": TARGET_BODY, "head": TARGET_HEAD},
