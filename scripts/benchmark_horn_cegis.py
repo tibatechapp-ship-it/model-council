@@ -226,9 +226,12 @@ def main() -> None:
         task_train, task_refinement, task_blind, task_body, task_head = (
             structured_case(task_id, guard)
         )
-        task_runs, task_metrics = repeated(
-            task_id,
-            lambda task_train=task_train, task_refinement=task_refinement, task_blind=task_blind: refine_relational_horn_rules_with_counterexamples(
+        def run_structured_task(
+            task_train=task_train,
+            task_refinement=task_refinement,
+            task_blind=task_blind,
+        ):
+            return refine_relational_horn_rules_with_counterexamples(
                 task_train,
                 task_refinement,
                 task_blind,
@@ -241,8 +244,9 @@ def main() -> None:
                 max_model_domain_size=2,
                 max_model_interpretations=500,
                 max_model_assignment_checks=8_000,
-            ),
-        )
+            )
+
+        task_runs, task_metrics = repeated(task_id, run_structured_task)
         task_report = task_runs[0]
         task_digest = task_report.experiment_digest
         if any(item.experiment_digest != task_digest for item in task_runs[1:]):
