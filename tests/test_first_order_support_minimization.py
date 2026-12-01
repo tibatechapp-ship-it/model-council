@@ -61,6 +61,9 @@ def test_finds_sufficient_support_and_certifies_each_retained_premise():
     assert report.clausification_recursive_calls > 0
     assert report.clausification_output_clauses > 0
     assert report.clausification_output_literals > 0
+    assert report.binary_resolution_unification_attempts > 0
+    assert report.subsumption_calls > 0
+    assert report.subsumption_literal_match_attempts > 0
 
 
 def test_does_not_claim_support_when_original_entailment_is_unproved():
