@@ -156,6 +156,50 @@ def _candidate_rules(
                 yield body, head
 
 
+def generate_relational_horn_candidate_shapes(
+    training_contexts: tuple[RelationPremiseContext, ...],
+    *,
+    variable_pool: tuple[str, ...] = ("x", "y", "z"),
+    max_body_atoms: int = 2,
+    max_candidates: int = 4_096,
+) -> tuple[
+    tuple[
+        tuple[tuple[str, tuple[str, ...]], ...],
+        tuple[str, tuple[str, ...]],
+    ],
+    ...,
+]:
+    """Generate the bounded candidate grammar using training contexts only.
+
+    This API deliberately accepts no holdout argument: evaluation data cannot
+    influence the generated candidate identities, order, or count.
+    """
+    _validate_contexts(training_contexts, "training")
+    if not 1 <= max_body_atoms <= 2:
+        raise ValueError("max_body_atoms must be 1 or 2.")
+    if not 1 <= len(variable_pool) <= 3:
+        raise ValueError("variable_pool must contain one to three variables.")
+    if len(set(variable_pool)) != len(variable_pool) or any(
+        not name.isidentifier() for name in variable_pool
+    ):
+        raise ValueError("variable_pool must contain unique identifier names.")
+    if not 1 <= max_candidates <= 100_000:
+        raise ValueError("max_candidates must be between 1 and 100,000.")
+
+    signature_sets = [_binary_relations(item) for item in training_contexts]
+    relations = tuple(sorted(set.intersection(*signature_sets)))
+    candidates = []
+    for candidate in _candidate_rules(
+        relations, variable_pool, max_body_atoms
+    ):
+        candidates.append(candidate)
+        if len(candidates) > max_candidates:
+            raise ValueError(
+                f"Candidate space exceeds max_candidates ({max_candidates})."
+            )
+    return tuple(candidates)
+
+
 def induce_relational_horn_rules(
     training_contexts: tuple[RelationPremiseContext, ...],
     holdout_contexts: tuple[RelationPremiseContext, ...],
@@ -189,28 +233,15 @@ def induce_relational_horn_rules(
         raise ValueError("Training and holdout context IDs must be globally unique.")
     if not 1 <= min_training_contexts <= len(training_contexts):
         raise ValueError("min_training_contexts must fit the training context count.")
-    if not 1 <= max_body_atoms <= 2:
-        raise ValueError("max_body_atoms must be 1 or 2.")
-    if not 1 <= len(variable_pool) <= 3:
-        raise ValueError("variable_pool must contain one to three variables.")
-    if len(set(variable_pool)) != len(variable_pool) or any(
-        not name.isidentifier() for name in variable_pool
-    ):
-        raise ValueError("variable_pool must contain unique identifier names.")
-    if not 1 <= max_candidates <= 100_000:
-        raise ValueError("max_candidates must be between 1 and 100,000.")
-
-    signature_sets = [_binary_relations(item) for item in training_contexts]
-    relations = tuple(sorted(set.intersection(*signature_sets)))
-    candidates = []
-    for candidate in _candidate_rules(
-        relations, variable_pool, max_body_atoms
-    ):
-        candidates.append(candidate)
-        if len(candidates) > max_candidates:
-            raise ValueError(
-                f"Candidate space exceeds max_candidates ({max_candidates})."
-            )
+    candidates = generate_relational_horn_candidate_shapes(
+        training_contexts,
+        variable_pool=variable_pool,
+        max_body_atoms=max_body_atoms,
+        max_candidates=max_candidates,
+    )
+    relations = tuple(sorted(set.intersection(
+        *[_binary_relations(item) for item in training_contexts]
+    )))
     candidate_space_size = len(candidates)
 
     accepted: list[HornRuleCandidate] = []

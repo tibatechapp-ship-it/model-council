@@ -8,6 +8,7 @@ from model_council.engine.first_order_cross_context_generalization import (
 from model_council.engine.first_order_horn_rule_induction import (
     _build_rule,
     _candidate_rules,
+    generate_relational_horn_candidate_shapes,
     induce_relational_horn_rules,
 )
 from model_council.engine.first_order_logic import (
@@ -134,3 +135,28 @@ def test_candidate_budget_and_variable_pool_are_enforced():
             holdout_contexts=(_rule_context("holdout"),),
             variable_pool=("x", "x"),
         )
+
+
+
+def test_candidate_shape_generation_has_no_holdout_input():
+    training = (_rule_context("train-a"), _rule_context("train-b"))
+    first = generate_relational_horn_candidate_shapes(
+        training,
+        variable_pool=("x", "y"),
+        max_body_atoms=2,
+        max_candidates=4_096,
+    )
+    second = generate_relational_horn_candidate_shapes(
+        training,
+        variable_pool=("x", "y"),
+        max_body_atoms=2,
+        max_candidates=4_096,
+    )
+
+    assert first == second
+    assert len(first) > 48
+    assert all(
+        relation in {"R", "S"}
+        for body, head in first
+        for relation, _ in body + (head,)
+    )
