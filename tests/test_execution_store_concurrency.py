@@ -2,6 +2,7 @@
 import concurrent.futures  # noqa: I001
 import datetime
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import threading
@@ -139,7 +140,7 @@ os._exit(23)
     assert process.returncode == 23
     restored = SQLiteExecutionStore(path).get(initial.execution_id)
     assert restored == initial
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         row = connection.execute(
             "SELECT status FROM executions WHERE execution_id = ?",
             (initial.execution_id,),
