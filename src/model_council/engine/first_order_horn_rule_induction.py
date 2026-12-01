@@ -460,6 +460,7 @@ def induce_relational_horn_rules(
         "max_model_domain_size": max_model_domain_size,
         "max_model_interpretations": max_model_interpretations,
         "max_model_assignment_checks": max_model_assignment_checks,
+        "candidate_shapes": candidates,
     }
     return HornRuleInductionReport(
         training_context_ids=tuple(
