@@ -1,4 +1,4 @@
-""""Tests for provenance-bearing theorem catalogue records."""
+"""Tests for provenance-bearing theorem catalogue records.
 import hashlib
 
 import pytest
