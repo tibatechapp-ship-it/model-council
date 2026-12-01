@@ -172,3 +172,17 @@ def test_existential_formula_can_be_used_in_refutation():
     conclusion = exists("x", predicate("P", variable("x")))
     result = prove_first_order_entailment((premise,), conclusion)
     assert result.status == "entailed_verified"
+
+
+def test_search_prunes_resolvent_subsumed_by_an_existing_clause():
+    clauses = (
+        (lit("P", variable("x")),),
+        (
+            lit("S", function("a"), negated=True),
+            lit("P", function("a")),
+        ),
+        (lit("S", function("a")),),
+    )
+    result = build_first_order_resolution_refutation(clauses)
+    assert result.status == "no_refutation_found"
+    assert result.generated_steps == 0
