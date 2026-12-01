@@ -91,6 +91,12 @@ class HornRuleInductionReport(BaseModel):
     training_support_model_search_interpretations: int = Field(default=0, ge=0)
     training_support_model_search_assignment_checks: int = Field(default=0, ge=0)
     training_support_model_verification_assignment_checks: int = Field(default=0, ge=0)
+    training_support_clausification_expression_nodes: int = Field(default=0, ge=0)
+    training_support_clausification_recursive_calls: int = Field(default=0, ge=0)
+    training_support_clausification_distribution_pairs: int = Field(default=0, ge=0)
+    training_support_clausification_normalization_calls: int = Field(default=0, ge=0)
+    training_support_clausification_output_clauses: int = Field(default=0, ge=0)
+    training_support_clausification_output_literals: int = Field(default=0, ge=0)
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     candidates: tuple[HornRuleCandidate, ...]
@@ -334,6 +340,12 @@ def induce_relational_horn_rules(
     training_support_model_search_interpretations = 0
     training_support_model_search_assignment_checks = 0
     training_support_model_verification_assignment_checks = 0
+    training_support_clausification_expression_nodes = 0
+    training_support_clausification_recursive_calls = 0
+    training_support_clausification_distribution_pairs = 0
+    training_support_clausification_normalization_calls = 0
+    training_support_clausification_output_clauses = 0
+    training_support_clausification_output_literals = 0
     holdout_resolution_steps = 0
     holdout_model_assignment_checks = 0
     for body, head in candidates:
@@ -356,6 +368,12 @@ def induce_relational_horn_rules(
             training_support_model_search_interpretations += report.model_search_interpretations
             training_support_model_search_assignment_checks += report.model_search_assignment_checks
             training_support_model_verification_assignment_checks += report.model_verification_assignment_checks
+            training_support_clausification_expression_nodes += report.clausification_expression_nodes
+            training_support_clausification_recursive_calls += report.clausification_recursive_calls
+            training_support_clausification_distribution_pairs += report.clausification_distribution_pairs
+            training_support_clausification_normalization_calls += report.clausification_normalization_calls
+            training_support_clausification_output_clauses += report.clausification_output_clauses
+            training_support_clausification_output_literals += report.clausification_output_literals
             if (
                 report.status == "sufficient_verified"
                 and report.proof_certificate_digest is not None
@@ -561,6 +579,12 @@ def induce_relational_horn_rules(
         training_support_model_search_interpretations=training_support_model_search_interpretations,
         training_support_model_search_assignment_checks=training_support_model_search_assignment_checks,
         training_support_model_verification_assignment_checks=training_support_model_verification_assignment_checks,
+        training_support_clausification_expression_nodes=training_support_clausification_expression_nodes,
+        training_support_clausification_recursive_calls=training_support_clausification_recursive_calls,
+        training_support_clausification_distribution_pairs=training_support_clausification_distribution_pairs,
+        training_support_clausification_normalization_calls=training_support_clausification_normalization_calls,
+        training_support_clausification_output_clauses=training_support_clausification_output_clauses,
+        training_support_clausification_output_literals=training_support_clausification_output_literals,
         holdout_resolution_steps=holdout_resolution_steps,
         holdout_model_assignment_checks=holdout_model_assignment_checks,
         candidates=tuple(accepted),
