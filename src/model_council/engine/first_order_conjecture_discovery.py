@@ -155,7 +155,11 @@ def discover_unary_implications(
                     status = "unknown"
                     assurance = "The proof result lacked a valid independent certificate."
             elif outcome.status == "not_entailed_verified":
-                if outcome.model_certificate is not None and outcome.model_verification is not None and outcome.model_verification.valid:
+                if (
+                    outcome.model_certificate is not None
+                    and outcome.model_verification is not None
+                    and outcome.model_verification.valid
+                ):
                     model_digest = _digest(outcome.model_certificate.model_dump(mode="json"))
                     model_domain_size = outcome.model_certificate.domain_size
                     status = "refuted_by_finite_model"
