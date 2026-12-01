@@ -66,7 +66,7 @@ def _run(blind_context: RelationPremiseContext):
         refinement_contexts=(_context("refine-negative", counterexample=True),),
         blind_holdout_contexts=(blind_context,),
         variable_pool=("x", "y"),
-        max_candidates=256,
+        max_candidates=1_024,
         max_resolution_steps=2_000,
         max_clauses=1_000,
         max_model_domain_size=2,
