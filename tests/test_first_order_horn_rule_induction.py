@@ -13,7 +13,6 @@ from model_council.engine.first_order_horn_rule_induction import (
 from model_council.engine.first_order_logic import (
     FirstOrderFormula,
     forall,
-    function,
     predicate,
     variable,
 )
