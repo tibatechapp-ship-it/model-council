@@ -234,5 +234,24 @@ implementations over the declared candidate universe. It does not prove
 unbounded logical equivalence, does not prove a Popper encoding, and does not
 change the direct Popper translation decision from `not_comparable`.
 
-**Verification status:** CI Run #883 is executing this test suite. Results
-must be checked before this gate is marked passed.
+### Verification result
+
+The first equivalence-test attempt exposed a test-harness error: proper
+sub-body minimality was checked against all interpretations rather than only
+models of the premise theory. The C case consequently returned seven
+incorrect minimal candidates instead of the pinned reference's empty set.
+The test was corrected to restrict subset checks to the already enumerated
+premise models.
+
+The corrected implementation passed CI Run #885 at commit
+`2853c9d0e4fd7204f80770cb5503090c93072a21`:
+
+- 580 tests passed on each of Python 3.11, 3.12, 3.13, 3.14, and 3.15;
+- all seven workflow jobs passed, including dependency audit and benchmark smoke;
+- all 56 candidate verdicts per problem agreed at primary sizes 1–3;
+- all 56 candidate verdicts per problem agreed at the independent size-4 bound;
+- reconstructed bounded-reference sets matched exactly: B=1, C=0, D=5.
+
+This closes the finite-scope checker-versus-v2.3.1 equivalence gate for the
+declared candidate grammar and bounds. It does not establish unbounded
+validity, Popper task equivalence, or comparative performance.
