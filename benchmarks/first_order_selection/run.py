@@ -71,9 +71,19 @@ CORPUS = {
 }
 
 STRATEGIES = ("fifo", "weighted")
+EXPECTED_STATUSES = {
+    "direct_ground_refutation": "refutation_found",
+    "linear_first_order_chain": "refutation_found",
+    "two_branch_refutation": "refutation_found",
+    "nested_function_refutation": "refutation_found",
+    "ground_saturation_without_refutation": "no_refutation_found",
+    "irrelevant_clauses_plus_refutation": "refutation_found",
+}
 
 
-def run_sample(clauses: tuple, strategy: str) -> dict[str, Any]:
+def run_sample(
+    clauses: tuple, strategy: str, expected_status: str
+) -> dict[str, Any]:
     tracemalloc.start()
     started = time.perf_counter()
     result = build_first_order_resolution_refutation(
@@ -87,6 +97,11 @@ def run_sample(clauses: tuple, strategy: str) -> dict[str, Any]:
     elapsed_ms = (time.perf_counter() - started) * 1_000
     _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
+
+    if result.status != expected_status:
+        raise RuntimeError(
+            f"{strategy} returned {result.status}; expected {expected_status}"
+        )
 
     certificate_valid = None
     if result.certificate is not None:
@@ -147,7 +162,9 @@ def main() -> None:
         for repeat in range(args.repeats):
             order = STRATEGIES if repeat % 2 == 0 else tuple(reversed(STRATEGIES))
             for strategy in order:
-                strategy_samples[strategy].append(run_sample(clauses, strategy))
+                strategy_samples[strategy].append(
+                    run_sample(clauses, strategy, EXPECTED_STATUSES[case_name])
+                )
         results[case_name] = {
             strategy: summarize(samples)
             for strategy, samples in strategy_samples.items()
