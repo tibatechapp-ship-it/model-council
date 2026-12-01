@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sqlite3
+from contextlib import contextmanager
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -305,7 +306,7 @@ class _PrivateSQLiteStore:
             raise AttestationError("cannot restrict SQLite state directory permissions") from exc
         if self.database.is_symlink():
             raise AttestationError("SQLite database must not be a symlink")
-        with self._connect() as connection:
+        with self._connection() as connection
             connection.execute("PRAGMA journal_mode=DELETE")
             connection.execute("PRAGMA synchronous=FULL")
         try:
@@ -319,13 +320,26 @@ class _PrivateSQLiteStore:
         connection.execute("PRAGMA busy_timeout=10000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        """Yield a connection and always close it, including exceptional paths."""
+        connection = self._connect()
+        try:
+            yield connection
+        except BaseException:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+        finally:
+            connection.close()
+
 
 class SQLiteReviewerTrustStore(_PrivateSQLiteStore):
     """Persistent operator-managed Ed25519 public-key allow-list and revocation ledger."""
 
     def __init__(self, database: str | Path) -> None:
         super().__init__(database)
-        with self._connect() as connection:
+        with self._connection() as connection
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS reviewer_keys (
@@ -360,7 +374,7 @@ class SQLiteReviewerTrustStore(_PrivateSQLiteStore):
         )
         now = datetime.now().astimezone().isoformat()
         try:
-            with self._connect() as connection:
+            with self._connection() as connection
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     "INSERT INTO reviewer_keys(key_id, reviewer_id, public_key, created_at) VALUES (?, ?, ?, ?)",
@@ -377,7 +391,7 @@ class SQLiteReviewerTrustStore(_PrivateSQLiteStore):
 
     def revoke(self, key_id: str) -> None:
         now = datetime.now().astimezone().isoformat()
-        with self._connect() as connection:
+        with self._connection() as connection
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 "UPDATE reviewer_keys SET revoked_at = ? WHERE key_id = ? AND revoked_at IS NULL",
@@ -393,7 +407,7 @@ class SQLiteReviewerTrustStore(_PrivateSQLiteStore):
             connection.commit()
 
     def resolve(self, key_id: str) -> ReviewerKey:
-        with self._connect() as connection:
+        with self._connection() as connection
             row = connection.execute(
                 "SELECT reviewer_id, public_key, revoked_at FROM reviewer_keys WHERE key_id = ?",
                 (key_id,),
@@ -411,7 +425,7 @@ class SQLiteReplayStore(_PrivateSQLiteStore):
 
     def __init__(self, database: str | Path) -> None:
         super().__init__(database)
-        with self._connect() as connection:
+        with self._connection() as connection
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS consumed_nonces (
@@ -426,7 +440,7 @@ class SQLiteReplayStore(_PrivateSQLiteStore):
             raise AttestationError("nonce batch must be non-empty and unique")
         now = datetime.now().astimezone().isoformat()
         try:
-            with self._connect() as connection:
+            with self._connection() as connection
                 connection.execute("BEGIN IMMEDIATE")
                 connection.executemany(
                     "INSERT INTO consumed_nonces(nonce, consumed_at) VALUES (?, ?)",
@@ -437,7 +451,7 @@ class SQLiteReplayStore(_PrivateSQLiteStore):
             raise AttestationError("attestation nonce has already been used") from exc
 
     def contains(self, nonce: str) -> bool:
-        with self._connect() as connection:
+        with self._connection() as connection
             row = connection.execute(
                 "SELECT 1 FROM consumed_nonces WHERE nonce = ?", (nonce,)
             ).fetchone()
