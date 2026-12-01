@@ -212,7 +212,7 @@ def build_first_order_resolution_refutation(
     records: list[tuple[Clause, str]] = []
     for index, clause in enumerate(clauses):
         key = _clause_key(clause)
-        if key in known or _is_forward_subsumed(resolvent, records):
+        if key in known:
             continue
         clause_id = f"p{index:06d}"
         known[key] = clause_id
