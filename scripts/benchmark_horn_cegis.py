@@ -1,0 +1,206 @@
+"""Reproducible bounded comparison of Horn induction strategies.
+
+Run with: uv run python scripts/benchmark_horn_cegis.py
+The synthetic target is known by construction. Timings are descriptive, not
+proof of general superiority. Each strategy receives the same per-call solver
+ceilings; total candidate and proof-work counters are reported separately.
+"""
+from __future__ import annotations
+
+import json
+import platform
+import time
+
+from model_council.engine.first_order_cross_context_generalization import (
+    RelationPremiseContext,
+)
+from model_council.engine.first_order_horn_cegis import (
+    refine_relational_horn_rules_with_counterexamples,
+)
+from model_council.engine.first_order_horn_rule_induction import (
+    induce_relational_horn_rules,
+)
+from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
+    forall,
+    predicate,
+    variable,
+)
+
+
+def context(context_id: str, *, negative: bool = False) -> RelationPremiseContext:
+    x, y = variable("x"), variable("y")
+    target = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(
+                    FirstOrderFormula(
+                        operator="and",
+                        operands=(predicate("R", x, y), predicate("S", x, y)),
+                    ),
+                    predicate("S", y, x),
+                ),
+            ),
+        ),
+    )
+    seed = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), predicate("S", y, x)),
+            ),
+        ),
+    )
+    if negative:
+        premises = (
+            forall("x", forall("y", predicate("R", x, y))),
+            forall(
+                "x",
+                forall(
+                    "y",
+                    FirstOrderFormula(
+                        operator="not", operands=(predicate("S", x, y),)
+                    ),
+                ),
+            ),
+        )
+    else:
+        premises = (seed, target)
+    return RelationPremiseContext(context_id=context_id, premises=premises)
+
+
+TRAIN = (context("train-a"), context("train-b"))
+REFINEMENT = (context("refine-negative", negative=True),)
+BLIND = (context("blind-a"),)
+TARGET_BODY = ("R(x,y)", "S(x,y)")
+TARGET_HEAD = "S(y,x)"
+BUDGETS = {
+    "variable_pool": ("x", "y"),
+    "min_training_contexts": 2,
+    "max_candidates": 256,
+    "max_entailment_checks": 128,
+    "max_resolution_steps": 2_000,
+    "max_clauses": 1_000,
+    "max_model_domain_size": 2,
+    "max_model_interpretations": 500,
+    "max_model_assignment_checks": 8_000,
+}
+
+
+def timed(label: str, operation):
+    started = time.perf_counter()
+    report = operation()
+    elapsed = time.perf_counter() - started
+    return report, {
+        "strategy": label,
+        "elapsed_seconds": round(elapsed, 6),
+    }
+
+
+def main() -> None:
+    one_atom, one_metrics = timed(
+        "unguided_one_atom",
+        lambda: induce_relational_horn_rules(
+            TRAIN, REFINEMENT + BLIND, max_body_atoms=1, **BUDGETS
+        ),
+    )
+    full_search, full_metrics = timed(
+        "unguided_two_atom",
+        lambda: induce_relational_horn_rules(
+            TRAIN, REFINEMENT + BLIND, max_body_atoms=2, **BUDGETS
+        ),
+    )
+    guided, guided_metrics = timed(
+        "counterexample_guided",
+        lambda: refine_relational_horn_rules_with_counterexamples(
+            TRAIN, REFINEMENT, BLIND, **BUDGETS
+        ),
+    )
+
+    def contains_target(items) -> bool:
+        return any(
+            item.body_atoms == TARGET_BODY and item.head_atom == TARGET_HEAD
+            for item in items
+        )
+
+    output = {
+        "schema_version": 1,
+        "experiment": "synthetic_relational_horn_counterexample_refinement",
+        "python": platform.python_version(),
+        "target_rule": {"body": TARGET_BODY, "head": TARGET_HEAD},
+        "context_split": {
+            "training": [item.context_id for item in TRAIN],
+            "refinement": [item.context_id for item in REFINEMENT],
+            "blind_holdout": [item.context_id for item in BLIND],
+        },
+        "budgets_per_solver_call": BUDGETS,
+        "strategies": [
+            {
+                **one_metrics,
+                "candidate_shapes_examined": one_atom.examined_candidates,
+                "accepted_candidates": one_atom.generated_candidates,
+                "target_discovered": contains_target(one_atom.candidates),
+                "target_blind_status": next(
+                    (
+                        item.status
+                        for item in one_atom.candidates
+                        if item.body_atoms == TARGET_BODY
+                        and item.head_atom == TARGET_HEAD
+                    ),
+                    "not_in_grammar",
+                ),
+            },
+            {
+                **full_metrics,
+                "candidate_shapes_examined": full_search.examined_candidates,
+                "accepted_candidates": full_search.generated_candidates,
+                "target_discovered": contains_target(full_search.candidates),
+                "target_blind_status": next(
+                    (
+                        item.status
+                        for item in full_search.candidates
+                        if item.body_atoms == TARGET_BODY
+                        and item.head_atom == TARGET_HEAD
+                    ),
+                    "not_in_grammar",
+                ),
+            },
+            {
+                **guided_metrics,
+                "candidate_shapes_examined": (
+                    guided.seed_candidates_examined
+                    + guided.refinement_candidates_examined
+                ),
+                "accepted_candidates": len(guided.refined_candidates),
+                "verified_counterexamples": guided.verified_counterexamples,
+                "refinement_traces": len(guided.refinement_traces),
+                "target_discovered": contains_target(guided.refined_candidates),
+                "target_blind_status": next(
+                    (
+                        item.status
+                        for item in guided.refined_candidates
+                        if item.body_atoms == TARGET_BODY
+                        and item.head_atom == TARGET_HEAD
+                    ),
+                    "not_refined",
+                ),
+            },
+        ],
+        "interpretation_limits": [
+            "Synthetic finite benchmark; not evidence of broad scientific superiority.",
+            "Per-call solver ceilings are equal; aggregate work can differ by strategy.",
+            "Wall-clock timings are environment-dependent and should be repeated.",
+            "The blind holdout is evaluated after candidate generation and does not guide refinement.",
+            "Unknown is not counted as proof or successful discovery.",
+        ],
+    }
+    print(json.dumps(output, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
