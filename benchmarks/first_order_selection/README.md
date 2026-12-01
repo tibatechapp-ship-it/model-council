@@ -13,15 +13,18 @@ python benchmarks/first_order_selection/run.py --repeats 7 --output benchmark-re
 The fixed corpus contains actual first-order clause sets: direct and multi-step
 refutations, branching and nested-function cases, a saturated non-refutation,
 irrelevant clauses alongside a contradiction, same-polarity factoring, equality
-superposition, multi-argument unification, and variable-only saturation. The
-suite is a transparent public challenge corpus, not a blind or independently
+superposition, multi-argument unification, and variable-only saturation. It also generates deterministic linear chains
+of increasing depth and versions with unrelated premises. The suite is a
+transparent public challenge/tuning corpus, not a blind or independently
 curated held-out benchmark. The runner invokes the
 production search implementation and independently replays every certificate
 it receives.
 
 The JSON preserves raw samples and reports medians for wall-clock time,
 generated inference steps, and Python allocation peak measured by
-`tracemalloc`. The memory metric is **not** process RSS. The runner records
+`tracemalloc`. It additionally reports paired per-case timing ratios and
+step-count differences; these are descriptive measurements, not significance
+tests or universal performance claims. The memory metric is **not** process RSS. The runner records
 the Python/platform/revision metadata and explicit search budgets.
 
 Do not interpret a single run as proof of superiority. Repeat on the same
