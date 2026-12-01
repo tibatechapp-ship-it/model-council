@@ -846,6 +846,9 @@ def prove_first_order_entailment(
                 model_certificate=model_search.certificate,
                 model_verification=model_verification,
                 search_steps=search.generated_steps,
+                binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                subsumption_calls=search.subsumption_calls,
+                subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
                 model_search_interpretations=model_search.candidates_checked,
                 model_search_assignment_checks=model_search.assignment_checks,
                 model_verification_assignment_checks=model_verification.checked_assignments,
@@ -859,6 +862,9 @@ def prove_first_order_entailment(
             return FirstOrderEntailmentResult(
                 status="no_refutation_found",
                 search_steps=search.generated_steps,
+                binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                subsumption_calls=search.subsumption_calls,
+                subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
                 model_search_interpretations=model_search.candidates_checked,
                 model_search_assignment_checks=model_search.assignment_checks,
                 assurance=(
@@ -869,6 +875,9 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
             model_search_interpretations=model_search.candidates_checked,
             model_search_assignment_checks=model_search.assignment_checks,
             assurance=search.assurance + " " + model_search.assurance,
@@ -878,6 +887,9 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
             assurance=search.assurance,
             **provenance,
         )
@@ -891,6 +903,9 @@ def prove_first_order_entailment(
             certificate=search.certificate,
             verification=verification,
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
             assurance="Independent proof replay rejected the generated certificate.",
             **provenance,
         )
@@ -899,6 +914,9 @@ def prove_first_order_entailment(
         certificate=search.certificate,
         verification=verification,
         search_steps=search.generated_steps,
+        binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+        subsumption_calls=search.subsumption_calls,
+        subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
         assurance="A first-order resolution refutation was independently replayed.",
         **provenance,
     )
