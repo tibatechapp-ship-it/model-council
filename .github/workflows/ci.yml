@@ -136,3 +136,35 @@ jobs:
           name: propositional-proof-benchmark
           path: propositional-proof-results.json
           if-no-files-found: error
+
+  popper-domain2-audit:
+    name: Popper domain-2 exhaustive candidate audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv and sync locked environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "uv==0.13.10"
+          uv sync --locked --all-extras --python "$(command -v python)"
+
+      - name: Generate exhaustive B/C/D ground-truth audit
+        run: >-
+          uv run --locked --python "$(command -v python)"
+          python -m benchmarks.popper_adapter.domain2_candidate_audit
+          --case B --case C --case D
+          --output ground_truth.json
+
+      - name: Preserve domain-2 ground-truth audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: popper-domain2-ground-truth
+          path: ground_truth.json
+          if-no-files-found: error
