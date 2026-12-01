@@ -434,6 +434,10 @@ def build_first_order_resolution_refutation(
                 break
             if left_id == right_id or left_id not in active_ids:
                 continue
+            # FIFO must retain the historical "previous clauses only" pairing
+            # order; weighted mode pairs every active unordered pair once.
+            if given_clause_strategy == "fifo" and left_id not in processed_ids:
+                continue
             pair_id = tuple(sorted((left_id, right_id)))
             if pair_id in paired_ids:
                 continue
