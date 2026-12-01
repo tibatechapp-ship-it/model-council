@@ -427,22 +427,41 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
                 ),
             ),
         )
+        def bridge_premises(symbol):
+            bridge_atom = predicate(symbol, x, y)
+            left = universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), bridge_atom),
+                ),
+            )
+            right = universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(bridge_atom, predicate("T", x, y)),
+                ),
+            )
+            return left, right
+
         training = (
             RelationPremiseContext(
                 context_id=f"{task_id}-train-a",
-                premises=(seed_rule, background_a),
+                premises=bridge_premises("U") + (background_a,),
             ),
             RelationPremiseContext(
                 context_id=f"{task_id}-train-b",
-                premises=(seed_rule, background_b),
+                premises=bridge_premises("V") + (background_b,),
             ),
         )
         blind = RelationPremiseContext(
             context_id=f"{task_id}-blind",
-            premises=(seed_rule, background_blind),
+            premises=bridge_premises("W") + (background_blind,),
         )
         assert all(
-            target_rule not in context_item.premises
+            seed_rule not in context_item.premises
+            and target_rule not in context_item.premises
             for context_item in training + (blind,)
         )
 
@@ -536,12 +555,32 @@ def test_cegis_refines_three_variable_path_join():
             ),
         ),
     )
+    def bridge_premises(symbol):
+        bridge_atom = predicate(symbol, x, y)
+        left = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), bridge_atom),
+            ),
+        )
+        right = universal(
+            ("x", "y", "z"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(bridge_atom, predicate("T", x, z)),
+            ),
+        )
+        return left, right
+
     training = (
         RelationPremiseContext(
-            context_id="path-join-train-a", premises=(seed, background_a)
+            context_id="path-join-train-a",
+            premises=bridge_premises("U") + (background_a,),
         ),
         RelationPremiseContext(
-            context_id="path-join-train-b", premises=(seed, background_b)
+            context_id="path-join-train-b",
+            premises=bridge_premises("V") + (background_b,),
         ),
     )
     refinement = RelationPremiseContext(
@@ -563,10 +602,12 @@ def test_cegis_refines_three_variable_path_join():
         ),
     )
     blind = RelationPremiseContext(
-        context_id="path-join-blind", premises=(seed, background_blind)
+        context_id="path-join-blind", premises=bridge_premises("W") + (background_blind,)
     )
     assert all(
-        target not in context_item.premises for context_item in training + (blind,)
+        seed not in context_item.premises
+        and target not in context_item.premises
+        for context_item in training + (blind,)
     )
 
     report = refine_relational_horn_rules_with_counterexamples(
@@ -659,12 +700,32 @@ def test_cegis_refines_three_variable_fork_join():
             ),
         ),
     )
+    def bridge_premises(symbol):
+        bridge_atom = predicate(symbol, x, y)
+        left = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), bridge_atom),
+            ),
+        )
+        right = universal(
+            ("x", "y", "z"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(bridge_atom, predicate("T", y, z)),
+            ),
+        )
+        return left, right
+
     training = (
         RelationPremiseContext(
-            context_id="fork-join-train-a", premises=(seed, background_a)
+            context_id="fork-join-train-a",
+            premises=bridge_premises("U") + (background_a,),
         ),
         RelationPremiseContext(
-            context_id="path-join-train-b", premises=(seed, background_b)
+            context_id="fork-join-train-b",
+            premises=bridge_premises("V") + (background_b,),
         ),
     )
     refinement = RelationPremiseContext(
@@ -686,10 +747,12 @@ def test_cegis_refines_three_variable_fork_join():
         ),
     )
     blind = RelationPremiseContext(
-        context_id="fork-join-blind", premises=(seed, background_blind)
+        context_id="fork-join-blind", premises=bridge_premises("W") + (background_blind,)
     )
     assert all(
-        target not in context_item.premises for context_item in training + (blind,)
+        seed not in context_item.premises
+        and target not in context_item.premises
+        for context_item in training + (blind,)
     )
 
     report = refine_relational_horn_rules_with_counterexamples(
