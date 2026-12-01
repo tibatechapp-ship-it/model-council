@@ -51,3 +51,27 @@ witness extraction are not handled and are skipped rather than guessed.
 It does not synthesize new predicate symbols, equality guards, function terms,
 or arbitrary rewrites. No novelty claim follows. Finite-model and resolution
 budgets still apply; unknown remains inconclusive.
+
+
+## Solver-work accounting
+
+The reports expose training support-minimization work separately from the
+candidate-level training entailment-check count. For every entailment attempt
+inside greedy support minimization, the accounting records:
+
+- resolution-search steps generated;
+- finite interpretations examined by model search;
+- clause-assignment checks performed while searching candidate models;
+- clause-assignment checks performed by the independent model verifier.
+
+These values are accumulated across the initial support proof and each
+premise-removal attempt, including attempts that do not establish a support.
+They are reported as distinct primitive counters and must not be summed into
+a single "total work" score. The model-search counters distinguish candidate
+interpretations from assignment checks; verifier checks are a separate pass.
+
+The accounting still does not include every CPU operation: clausification,
+unification/subsumption matcher comparisons, Python object work, and candidate
+shape construction are not represented by these counters. Wall-clock timing
+remains a separate empirical measurement. No claim of complete computational
+cost accounting is made.
