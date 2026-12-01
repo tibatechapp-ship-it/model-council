@@ -162,6 +162,14 @@ def main() -> None:
             {
                 **one_metrics,
                 "candidate_shapes_examined": one_atom.examined_candidates,
+                "training_entailment_checks": one_atom.training_entailment_checks,
+                "holdout_resolution_steps": one_atom.holdout_resolution_steps,
+                "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
+                "aggregate_reported_proof_work": (
+                    one_atom.training_entailment_checks
+                    + one_atom.holdout_resolution_steps
+                    + one_atom.holdout_model_assignment_checks
+                ),
                 "accepted_candidates": one_atom.generated_candidates,
                 "target_discovered": contains_target(one_atom.candidates),
                 "target_blind_status": next(
@@ -177,6 +185,14 @@ def main() -> None:
             {
                 **full_metrics,
                 "candidate_shapes_examined": full_search.examined_candidates,
+                "training_entailment_checks": full_search.training_entailment_checks,
+                "holdout_resolution_steps": full_search.holdout_resolution_steps,
+                "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
+                "aggregate_reported_proof_work": (
+                    full_search.training_entailment_checks
+                    + full_search.holdout_resolution_steps
+                    + full_search.holdout_model_assignment_checks
+                ),
                 "accepted_candidates": full_search.generated_candidates,
                 "target_discovered": contains_target(full_search.candidates),
                 "target_blind_status": next(
@@ -196,6 +212,22 @@ def main() -> None:
                     + guided.refinement_candidates_examined
                 ),
                 "accepted_candidates": len(guided.refined_candidates),
+                "training_entailment_checks": guided.training_entailment_checks,
+                "holdout_resolution_steps": guided.holdout_resolution_steps,
+                "holdout_model_assignment_checks": guided.holdout_model_assignment_checks,
+                "counterexample_replay_resolution_steps": (
+                    guided.counterexample_replay_resolution_steps
+                ),
+                "counterexample_replay_model_assignment_checks": (
+                    guided.counterexample_replay_model_assignment_checks
+                ),
+                "aggregate_reported_proof_work": (
+                    guided.training_entailment_checks
+                    + guided.holdout_resolution_steps
+                    + guided.holdout_model_assignment_checks
+                    + guided.counterexample_replay_resolution_steps
+                    + guided.counterexample_replay_model_assignment_checks
+                ),
                 "verified_counterexamples": guided.verified_counterexamples,
                 "refinement_traces": len(guided.refinement_traces),
                 "target_discovered": contains_target(guided.refined_candidates),
@@ -212,7 +244,7 @@ def main() -> None:
         ],
         "interpretation_limits": [
             "Synthetic finite benchmark; not evidence of broad scientific superiority.",
-            "Per-call solver ceilings are equal; aggregate work can differ by strategy and is not claimed equal.",
+            "Aggregate proof-work counters include induction entailment checks, holdout resolution steps, verified holdout model assignments, and CEGIS counterexample replay work. They are reported as separate primitive counts and are not dimensionally interchangeable.",
             "Wall-clock timings are reported as median/min/max over repeated runs.",
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
