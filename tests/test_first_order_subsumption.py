@@ -45,3 +45,11 @@ def test_matching_budget_exhaustion_is_unknown_not_false():
     patterns = tuple(lit("P", variable(f"x{i}")) for i in range(4))
     targets = tuple(lit("P", function(f"c{i}")) for i in range(8))
     assert first_order_clause_subsumes(patterns, targets, max_match_attempts=1) is None
+
+
+def test_nested_function_matching_checks_symbol_and_argument_structure():
+    pattern = (lit("P", function("f", variable("x"))),)
+    matching = (lit("P", function("f", function("a"))),)
+    different_symbol = (lit("P", function("g", function("a"))),)
+    assert first_order_clause_subsumes(pattern, matching) is True
+    assert first_order_clause_subsumes(pattern, different_symbol) is False
