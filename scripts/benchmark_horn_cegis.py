@@ -265,6 +265,7 @@ def main() -> None:
             task_train=task_train,
             task_refinement=task_refinement,
             task_blind=task_blind,
+            variable_pool=variable_pool,
         ):
             return refine_relational_horn_rules_with_counterexamples(
                 task_train,
