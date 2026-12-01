@@ -82,10 +82,7 @@ CORPUS = {
     ),
     "multi_argument_unification_refutation": (
         (lit("R", variable("x"), function("f", variable("x"))),),
-        (
-            lit("R", function("a"), function("f", function("a"))),
-            negated=True,
-        ),
+        (lit("R", function("a"), function("f", function("a")), negated=True),),
     ),
     "variable_saturation_without_refutation": (
         (lit("P", variable("x")),),
