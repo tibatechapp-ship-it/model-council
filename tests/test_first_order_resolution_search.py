@@ -282,3 +282,50 @@ def test_given_clause_selection_skips_inactive_and_processed_clauses():
         records, {"p000001"}, {"p000001"}, 10
     )
     assert selected is None
+
+
+def test_fifo_given_clause_selection_preserves_insertion_order():
+    records = [
+        ((lit("P", function("f", function("a"))),), "p000000"),
+        ((lit("Q", function("b")),), "p000001"),
+    ]
+    selected = _select_next_given_clause(
+        records,
+        {"p000000", "p000001"},
+        set(),
+        0,
+        strategy="fifo",
+    )
+    assert selected == records[0]
+
+
+def test_search_strategies_both_produce_independently_verified_refutations():
+    clauses = (
+        (lit("P", function("a")),),
+        (
+            lit("P", variable("x"), negated=True),
+            lit("Q", variable("x")),
+        ),
+        (lit("Q", function("a"), negated=True),),
+    )
+    for strategy in ("fifo", "weighted"):
+        result = build_first_order_resolution_refutation(
+            clauses, given_clause_strategy=strategy
+        )
+        assert result.status == "refutation_found"
+        assert result.certificate is not None
+        assert verify_first_order_resolution_refutation(
+            clauses, result.certificate
+        ).valid
+
+
+def test_unknown_given_clause_strategy_is_rejected():
+    clauses = ((lit("P", function("a")),),)
+    try:
+        build_first_order_resolution_refutation(
+            clauses, given_clause_strategy="random"
+        )
+    except ValueError as exc:
+        assert "given_clause_strategy" in str(exc)
+    else:
+        raise AssertionError("An unsupported selection strategy was accepted.")
