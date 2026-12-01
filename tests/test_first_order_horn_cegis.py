@@ -146,6 +146,34 @@ def test_blind_holdout_is_reported_but_never_becomes_a_refinement_source():
 
 
 
+
+def test_blind_holdout_changes_cannot_change_refinement_decisions():
+    positive = _run(_context("blind-a"))
+    negative = _run(_context("blind-negative", counterexample=True))
+
+    assert positive.seed_candidates_examined == negative.seed_candidates_examined
+    assert (
+        positive.refinement_candidates_examined
+        == negative.refinement_candidates_examined
+    )
+    assert positive.refinement_traces == negative.refinement_traces
+    assert {
+        item.conjecture_digest for item in positive.refined_candidates
+    } == {
+        item.conjecture_digest for item in negative.refined_candidates
+    }
+    assert all(
+        evidence.context_id == "blind-a"
+        for candidate in positive.refined_candidates
+        for evidence in candidate.holdout_evidence
+    )
+    assert all(
+        evidence.context_id == "blind-negative"
+        for candidate in negative.refined_candidates
+        for evidence in candidate.holdout_evidence
+    )
+
+
 def test_dependent_skolem_function_is_rejected_with_structured_diagnostic():
     candidate = HornRuleCandidate.model_construct(
         rule_id="candidate",
