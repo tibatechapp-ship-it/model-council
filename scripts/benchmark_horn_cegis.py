@@ -71,7 +71,19 @@ def context(context_id: str, *, negative: bool = False) -> RelationPremiseContex
             ),
         )
     else:
-        premises = (seed, target)
+        background = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("S", x, y), predicate("S", x, y)),
+                ),
+            ),
+        )
+        premises = (seed, background)
+        if target in premises:
+            raise RuntimeError("Target rule leaked into a positive benchmark context.")
     return RelationPremiseContext(context_id=context_id, premises=premises)
 
 
@@ -219,20 +231,58 @@ def structured_case(task_id: str, guard: str):
         context_id=f"{task_id}-refinement",
         premises=negative_premises,
     )
+    background_a = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(predicate("S", x, y), predicate("S", x, y)),
+        ),
+    )
+    background_b = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("R", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
+    background_blind = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("T", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
     training = (
         RelationPremiseContext(
             context_id=f"{task_id}-train-a",
-            premises=(seed, target),
+            premises=(seed, background_a),
         ),
         RelationPremiseContext(
             context_id=f"{task_id}-train-b",
-            premises=(seed, target),
+            premises=(seed, background_b),
         ),
     )
     blind = RelationPremiseContext(
         context_id=f"{task_id}-blind",
-        premises=(target,),
+        premises=(seed, background_blind),
     )
+    if any(
+        target in context_item.premises
+        for context_item in training + (blind,)
+    ):
+        raise RuntimeError("Target rule leaked into a positive benchmark context.")
     return training, (negative,), (blind,), body, head, variable_names
 
 
