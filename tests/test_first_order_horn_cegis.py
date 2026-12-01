@@ -399,3 +399,90 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
             and trace.added_atom_truth_at_witness is False
             for trace in report.refinement_traces
         )
+
+
+def test_cegis_refines_three_variable_path_join():
+    x, y, z = variable("x"), variable("y"), variable("z")
+
+    def universal(names, formula):
+        for name in reversed(names):
+            formula = forall(name, formula)
+        return formula
+
+    seed = universal(
+        ("x", "y", "z"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(predicate("R", x, y), predicate("T", x, z)),
+        ),
+    )
+    target = universal(
+        ("x", "y", "z"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("R", x, y), predicate("S", y, z)),
+                ),
+                predicate("T", x, z),
+            ),
+        ),
+    )
+    training = (
+        RelationPremiseContext(
+            context_id="path-join-train-a", premises=(seed, target)
+        ),
+        RelationPremiseContext(
+            context_id="path-join-train-b", premises=(seed, target)
+        ),
+    )
+    refinement = RelationPremiseContext(
+        context_id="path-join-refinement",
+        premises=(
+            universal(("x", "y"), predicate("R", x, y)),
+            universal(
+                ("x", "z"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("T", x, z),)
+                ),
+            ),
+            universal(
+                ("y", "z"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("S", y, z),)
+                ),
+            ),
+        ),
+    )
+    blind = RelationPremiseContext(
+        context_id="path-join-blind", premises=(target,)
+    )
+
+    report = refine_relational_horn_rules_with_counterexamples(
+        training_contexts=training,
+        refinement_contexts=(refinement,),
+        blind_holdout_contexts=(blind,),
+        variable_pool=("x", "y", "z"),
+        max_candidates=512,
+        max_resolution_steps=2_000,
+        max_clauses=1_000,
+        max_model_domain_size=2,
+        max_model_interpretations=500,
+        max_model_assignment_checks=8_000,
+    )
+
+    candidate = next(
+        item
+        for item in report.refined_candidates
+        if item.body_atoms == ("R(x,y)", "S(y,z)")
+        and item.head_atom == "T(x,z)"
+    )
+    assert candidate.status == "held_out_verified"
+    assert report.verified_counterexamples > 0
+    assert any(
+        trace.refined_candidate_digest == candidate.conjecture_digest
+        and trace.added_body_atom == "S(y,z)"
+        and trace.added_atom_truth_at_witness is False
+        for trace in report.refinement_traces
+    )
