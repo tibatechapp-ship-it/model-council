@@ -13,9 +13,9 @@ on one generator.
 
 import argparse
 import json
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Any
+import pathlib
+import tempfile
+import typing
 
 
 SYNTHETIC_BIAS = """max_vars(3).
@@ -25,7 +25,7 @@ body_pred(edge,2).
 """
 
 
-def _new_generator(bias_path: Path) -> tuple[Any, Any, Any]:
+def _new_generator(bias_path: pathlib.Path) -> tuple[typing.Any, typing.Any, typing.Any]:
     """Create the same noiseless non-recursive generator class Popper selects."""
     # Imports are local so importing this diagnostic does not make Popper a
     # mandatory dependency of MODEL-COUNCIL's ordinary test suite.
@@ -50,24 +50,24 @@ def _new_generator(bias_path: Path) -> tuple[Any, Any, Any]:
     return generator, state, settings
 
 
-def _program_key(program: Any) -> Any:
+def _program_key(program: typing.Any) -> typing.Any:
     from popper.util import get_raw_prog
 
     return get_raw_prog(program)
 
 
-def _program_text(program: Any) -> str:
+def _program_text(program: typing.Any) -> str:
     from popper.util import format_prog
 
     return format_prog(program)
 
 
-def run_experiment(target_index: int = 0) -> dict[str, Any]:
+def run_experiment(target_index: int = 0) -> dict[str, typing.Any]:
     if target_index < 0:
         raise ValueError("target_index must be non-negative")
 
-    with TemporaryDirectory(prefix="popper-banish-") as temp_dir:
-        bias_path = Path(temp_dir) / "bias.pl"
+    with tempfile.TemporaryDirectory(prefix="popper-banish-") as temp_dir:
+        bias_path = pathlib.Path(temp_dir) / "bias.pl"
         bias_path.write_text(SYNTHETIC_BIAS, encoding="utf-8")
 
         # Baseline is a complete, independent run with no injected constraint.
@@ -165,7 +165,7 @@ def main() -> int:
         default=0,
         help="zero-based index of the baseline Popper program to banish",
     )
-    parser.add_argument("--output", type=Path)
+    parser.add_argument("--output", type=pathlib.Path)
     args = parser.parse_args()
 
     report = run_experiment(args.target_index)
