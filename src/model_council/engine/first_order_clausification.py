@@ -59,8 +59,16 @@ class ClausificationResult(BaseModel):
     standardized_variables: tuple[str, ...] = ()
     skolem_symbols: tuple[str, ...] = ()
     skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    standardized_variable_bindings: tuple[tuple[str, str], ...] = ()
+    skolem_bindings: tuple[tuple[str, str], ...] = ()
     input_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str
+    expression_nodes_visited: int = Field(default=0, ge=0)
+    cnf_recursive_calls: int = Field(default=0, ge=0)
+    cnf_distribution_pairs: int = Field(default=0, ge=0)
+    cnf_normalization_calls: int = Field(default=0, ge=0)
+    output_clause_count: int = Field(default=0, ge=0)
+    output_literal_count: int = Field(default=0, ge=0)
 
 
 def _term_symbols(term: Term) -> set[str]:
@@ -110,6 +118,7 @@ def _nnf(
     environment: dict[str, str],
     fresh_names: set[str],
     standardized: list[str],
+    standardized_bindings: list[tuple[str, str]],
 ) -> _Expr:
     op = formula.operator
     if op == "predicate":
@@ -124,19 +133,36 @@ def _nnf(
 
     if op == "not":
         return _nnf(
-            formula.operands[0], not negated, environment, fresh_names, standardized
+            formula.operands[0],
+            not negated,
+            environment,
+            fresh_names,
+            standardized,
+            standardized_bindings,
         )
 
     if op == "implies":
         left, right = formula.operands
         if negated:
             return _And((
-                _nnf(left, False, environment, fresh_names, standardized),
-                _nnf(right, True, environment, fresh_names, standardized),
+                _nnf(
+                    left, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    right, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             ))
         return _Or((
-            _nnf(left, True, environment, fresh_names, standardized),
-            _nnf(right, False, environment, fresh_names, standardized),
+            _nnf(
+                left, True, environment, fresh_names, standardized,
+                standardized_bindings,
+            ),
+            _nnf(
+                right, False, environment, fresh_names, standardized,
+                standardized_bindings,
+            ),
         ))
 
     if op == "iff":
@@ -144,29 +170,56 @@ def _nnf(
         if negated:
             return _Or((
                 _And((
-                    _nnf(left, False, environment, fresh_names, standardized),
-                    _nnf(right, True, environment, fresh_names, standardized),
+                    _nnf(
+                        left, False, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
+                    _nnf(
+                        right, True, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
                 )),
                 _And((
-                    _nnf(left, True, environment, fresh_names, standardized),
-                    _nnf(right, False, environment, fresh_names, standardized),
+                    _nnf(
+                        left, True, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
+                    _nnf(
+                        right, False, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
                 )),
             ))
         return _And((
             _Or((
-                _nnf(left, True, environment, fresh_names, standardized),
-                _nnf(right, False, environment, fresh_names, standardized),
+                _nnf(
+                    left, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    right, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             )),
             _Or((
-                _nnf(right, True, environment, fresh_names, standardized),
-                _nnf(left, False, environment, fresh_names, standardized),
+                _nnf(
+                    right, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    left, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             )),
         ))
 
     if op in {"and", "or"}:
         use_and = (op == "and") != negated
         children = tuple(
-            _nnf(child, negated, environment, fresh_names, standardized)
+            _nnf(
+                child, negated, environment, fresh_names, standardized,
+                standardized_bindings,
+            )
             for child in formula.operands
         )
         return _And(children) if use_and else _Or(children)
@@ -180,6 +233,7 @@ def _nnf(
             fresh = f"v_{index}"
         fresh_names.add(fresh)
         standardized.append(fresh)
+        standardized_bindings.append((fresh, formula.variable))
         nested_environment = dict(environment)
         nested_environment[formula.variable] = fresh
         body = _nnf(
@@ -188,6 +242,7 @@ def _nnf(
             nested_environment,
             fresh_names,
             standardized,
+            standardized_bindings,
         )
         existential = (op == "exists") != negated
         return _Exists(fresh, body) if existential else _Forall(fresh, body)
@@ -228,6 +283,7 @@ def _skolemize(
     used_symbols: set[str],
     skolem_symbols: list[str],
     skolem_dependencies: list[tuple[str, tuple[str, ...]]],
+    skolem_bindings: list[tuple[str, str]],
 ) -> _Expr:
     if isinstance(expr, FirstOrderLiteral):
         return expr
@@ -235,7 +291,7 @@ def _skolemize(
         return _And(tuple(
             _skolemize(
                 item, universals, used_symbols, skolem_symbols,
-                skolem_dependencies
+                skolem_dependencies, skolem_bindings
             )
             for item in expr.items
         ))
@@ -243,14 +299,14 @@ def _skolemize(
         return _Or(tuple(
             _skolemize(
                 item, universals, used_symbols, skolem_symbols,
-                skolem_dependencies
+                skolem_dependencies, skolem_bindings
             )
             for item in expr.items
         ))
     if isinstance(expr, _Forall):
         return _skolemize(
             expr.body, universals + (expr.name,), used_symbols, skolem_symbols,
-            skolem_dependencies
+            skolem_dependencies, skolem_bindings
         )
     if isinstance(expr, _Exists):
         index = len(skolem_symbols)
@@ -261,6 +317,7 @@ def _skolemize(
         used_symbols.add(name)
         skolem_symbols.append(name)
         skolem_dependencies.append((name, universals))
+        skolem_bindings.append((name, expr.name))
         replacement = function(
             name, *(variable(item) for item in universals)
         )
@@ -270,6 +327,7 @@ def _skolemize(
             used_symbols,
             skolem_symbols,
             skolem_dependencies,
+            skolem_bindings,
         )
     raise TypeError("Unknown clausification expression node.")
 
@@ -300,14 +358,17 @@ def _to_cnf(
     *,
     max_clauses: int,
     max_literals: int,
+    metrics: dict[str, int] | None = None,
 ) -> tuple[_Clause, ...]:
+    if metrics is not None:
+        metrics["cnf_recursive_calls"] += 1
     if isinstance(expr, FirstOrderLiteral):
         return ((expr,),)
     if isinstance(expr, _And):
         clauses: list[_Clause] = []
         for item in expr.items:
             clauses.extend(_to_cnf(
-                item, max_clauses=max_clauses, max_literals=max_literals
+                item, max_clauses=max_clauses, max_literals=max_literals, metrics=metrics
             ))
             if len(clauses) > max_clauses:
                 raise OverflowError("CNF clause budget exceeded.")
@@ -318,7 +379,7 @@ def _to_cnf(
         result: tuple[_Clause, ...] | None = None
         for item in expr.items:
             right = _to_cnf(
-                item, max_clauses=max_clauses, max_literals=max_literals
+                item, max_clauses=max_clauses, max_literals=max_literals, metrics=metrics
             )
             if not right:
                 return ()
@@ -330,6 +391,9 @@ def _to_cnf(
             combined: list[_Clause] = []
             for left_clause in result:
                 for right_clause in right:
+                    if metrics is not None:
+                        metrics["cnf_distribution_pairs"] += 1
+                        metrics["cnf_normalization_calls"] += 1
                     normalized = _normalize_clause(left_clause + right_clause)
                     if normalized is not None:
                         combined.append(normalized)
@@ -343,6 +407,14 @@ def _to_cnf(
             raise OverflowError("CNF literal budget exceeded.")
         return result
     raise ValueError("Quantifiers must be eliminated before CNF distribution.")
+
+
+def _expression_node_count(expr: _Expr) -> int:
+    if isinstance(expr, (_And, _Or)):
+        return 1 + sum(_expression_node_count(item) for item in expr.items)
+    if isinstance(expr, (_Forall, _Exists)):
+        return 1 + _expression_node_count(expr.body)
+    return 1
 
 
 def clausify_first_order_formula(
@@ -367,20 +439,34 @@ def clausify_first_order_formula(
 
     digest = _digest(formula)
     standardized: list[str] = []
+    standardized_bindings: list[tuple[str, str]] = []
     fresh_names = _formula_symbols(formula)
     expression = _nnf(
-        formula, False, {}, fresh_names, standardized
+        formula, False, {}, fresh_names, standardized, standardized_bindings
     )
     skolem_symbols: list[str] = []
     skolem_dependencies: list[tuple[str, tuple[str, ...]]] = []
+    skolem_bindings: list[tuple[str, str]] = []
     skolemized = _skolemize(
-        expression, (), set(fresh_names), skolem_symbols, skolem_dependencies
+        expression,
+        (),
+        set(fresh_names),
+        skolem_symbols,
+        skolem_dependencies,
+        skolem_bindings,
     )
+    metrics = {
+        "cnf_recursive_calls": 0,
+        "cnf_distribution_pairs": 0,
+        "cnf_normalization_calls": 0,
+    }
+    expression_nodes_visited = _expression_node_count(skolemized)
     try:
         clauses = _to_cnf(
             skolemized,
             max_clauses=max_clauses,
             max_literals=max_literals,
+            metrics=metrics,
         )
     except OverflowError as exc:
         return ClausificationResult(
@@ -388,12 +474,19 @@ def clausify_first_order_formula(
             standardized_variables=tuple(standardized),
             skolem_symbols=tuple(skolem_symbols),
             skolem_dependencies=tuple(skolem_dependencies),
+            standardized_variable_bindings=tuple(standardized_bindings),
+            skolem_bindings=tuple(skolem_bindings),
             input_digest=digest,
             reason=str(exc),
+            expression_nodes_visited=expression_nodes_visited,
+            cnf_recursive_calls=metrics["cnf_recursive_calls"],
+            cnf_distribution_pairs=metrics["cnf_distribution_pairs"],
+            cnf_normalization_calls=metrics["cnf_normalization_calls"],
         )
 
     normalized: list[_Clause] = []
     for clause in clauses:
+        metrics["cnf_normalization_calls"] += 1
         item = _normalize_clause(clause)
         if item is not None and item not in normalized:
             normalized.append(item)
@@ -403,6 +496,14 @@ def clausify_first_order_formula(
         standardized_variables=tuple(standardized),
         skolem_symbols=tuple(skolem_symbols),
         skolem_dependencies=tuple(skolem_dependencies),
+        standardized_variable_bindings=tuple(standardized_bindings),
+        skolem_bindings=tuple(skolem_bindings),
         input_digest=digest,
         reason="Formula transformed to bounded Skolem CNF.",
+        expression_nodes_visited=expression_nodes_visited,
+        cnf_recursive_calls=metrics["cnf_recursive_calls"],
+        cnf_distribution_pairs=metrics["cnf_distribution_pairs"],
+        cnf_normalization_calls=metrics["cnf_normalization_calls"],
+        output_clause_count=len(normalized),
+        output_literal_count=sum(len(clause) for clause in normalized),
     )

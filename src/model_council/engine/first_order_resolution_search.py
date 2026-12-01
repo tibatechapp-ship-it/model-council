@@ -85,6 +85,9 @@ class FirstOrderResolutionSearchResult(BaseModel):
     status: TypingLiteral["refutation_found", "no_refutation_found", "unknown"]
     certificate: FirstOrderResolutionCertificate | None = None
     generated_steps: int = Field(ge=0)
+    binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    subsumption_calls: int = Field(default=0, ge=0)
+    subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     assurance: TypingLiteral[
         "certificate_generated_not_yet_verified",
         "search_exhausted_without_refutation_not_a_model",
@@ -109,6 +112,18 @@ class FirstOrderEntailmentResult(BaseModel):
     model_certificate: FiniteModelCertificate | None = None
     model_verification: FiniteModelVerification | None = None
     search_steps: int = Field(ge=0)
+    model_search_interpretations: int = Field(default=0, ge=0)
+    model_search_assignment_checks: int = Field(default=0, ge=0)
+    model_verification_assignment_checks: int = Field(default=0, ge=0)
+    binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    subsumption_calls: int = Field(default=0, ge=0)
+    subsumption_literal_match_attempts: int = Field(default=0, ge=0)
+    clausification_expression_nodes: int = Field(default=0, ge=0)
+    clausification_recursive_calls: int = Field(default=0, ge=0)
+    clausification_distribution_pairs: int = Field(default=0, ge=0)
+    clausification_normalization_calls: int = Field(default=0, ge=0)
+    clausification_output_clauses: int = Field(default=0, ge=0)
+    clausification_output_literals: int = Field(default=0, ge=0)
     assurance: str
     input_formula_digest: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$"
@@ -117,6 +132,8 @@ class FirstOrderEntailmentResult(BaseModel):
     standardized_variables: tuple[str, ...] = ()
     skolem_symbols: tuple[str, ...] = ()
     skolem_dependencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    standardized_variable_bindings: tuple[tuple[str, str], ...] = ()
+    skolem_bindings: tuple[tuple[str, str], ...] = ()
 
 
 def _term_key(term: Term) -> tuple:
@@ -166,6 +183,8 @@ def _is_forward_subsumed(
     candidate: Clause,
     records: list[tuple[Clause, str]],
     active_ids: set[str],
+    *,
+    metrics: dict[str, int] | None = None,
 ) -> bool:
     """Prune only when an active clause positively proves subsumption."""
     checked = 0
@@ -176,7 +195,7 @@ def _is_forward_subsumed(
             break
         checked += 1
         if first_order_clause_subsumes(
-            existing, candidate, max_match_attempts=32
+            existing, candidate, max_match_attempts=32, metrics=metrics
         ) is True:
             return True
     return False
@@ -189,6 +208,7 @@ def _apply_backward_subsumption(
     active_ids: set[str],
     *,
     max_records: int = 256,
+    metrics: dict[str, int] | None = None,
 ) -> int:
     """Deactivate redundant active clauses without deleting proof history.
 
@@ -207,7 +227,7 @@ def _apply_backward_subsumption(
             break
         checked += 1
         if first_order_clause_subsumes(
-            candidate, existing, max_match_attempts=32
+            candidate, existing, max_match_attempts=32, metrics=metrics
         ) is True:
             active_ids.discard(existing_id)
             deactivated += 1
@@ -293,6 +313,11 @@ def build_first_order_resolution_refutation(
     if not 1 <= max_literals_per_clause <= 256:
         raise ValueError("max_literals_per_clause must be between 1 and 256.")
 
+    work_metrics = {
+        "binary_resolution_unification_attempts": 0,
+        "subsumption_calls": 0,
+        "subsumption_literal_match_attempts": 0,
+    }
     digest = _clauses_digest(clauses)
     if len(clauses) > max_clauses or any(
         not _clause_within_bounds(
@@ -305,6 +330,11 @@ def build_first_order_resolution_refutation(
         return FirstOrderResolutionSearchResult(
             status="unknown",
             generated_steps=0,
+            binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+            subsumption_calls=work_metrics["subsumption_calls"],
+            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
             assurance="resource_budget_or_term_bound_reached",
         )
     known: dict[tuple, str] = {}
@@ -320,7 +350,7 @@ def build_first_order_resolution_refutation(
         records.append((clause, clause_id))
         active_ids.add(clause_id)
         _apply_backward_subsumption(
-            clause, clause_id, records, active_ids
+            clause, clause_id, records, active_ids, metrics=work_metrics
         )
         if not clause:
             certificate = FirstOrderResolutionCertificate(
@@ -330,6 +360,11 @@ def build_first_order_resolution_refutation(
                 status="refutation_found",
                 certificate=certificate,
                 generated_steps=0,
+                binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                subsumption_calls=work_metrics["subsumption_calls"],
+                subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                 assurance="certificate_generated_not_yet_verified",
             )
 
@@ -363,12 +398,17 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids, metrics=work_metrics):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
                     status="unknown",
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="resource_budget_or_term_bound_reached",
                 )
             step_id = f"f{len(steps):06d}"
@@ -382,7 +422,7 @@ def build_first_order_resolution_refutation(
             records.append((resolvent, step_id))
             active_ids.add(step_id)
             _apply_backward_subsumption(
-                resolvent, step_id, records, active_ids
+                resolvent, step_id, records, active_ids, metrics=work_metrics
             )
             if not resolvent:
                 certificate = FirstOrderResolutionCertificate(
@@ -394,6 +434,11 @@ def build_first_order_resolution_refutation(
                     status="refutation_found",
                     certificate=certificate,
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="certificate_generated_not_yet_verified",
                 )
 
@@ -407,12 +452,17 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids, metrics=work_metrics):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
                     status="unknown",
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="resource_budget_or_term_bound_reached",
                 )
             step_id = f"f{len(steps):06d}"
@@ -426,7 +476,7 @@ def build_first_order_resolution_refutation(
             records.append((resolvent, step_id))
             active_ids.add(step_id)
             _apply_backward_subsumption(
-                resolvent, step_id, records, active_ids
+                resolvent, step_id, records, active_ids, metrics=work_metrics
             )
             if not resolvent:
                 certificate = FirstOrderResolutionCertificate(
@@ -438,6 +488,11 @@ def build_first_order_resolution_refutation(
                     status="refutation_found",
                     certificate=certificate,
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="certificate_generated_not_yet_verified",
                 )
 
@@ -454,7 +509,9 @@ def build_first_order_resolution_refutation(
             if pair_id in paired_ids:
                 continue
             paired_ids.add(pair_id)
-            for inference in resolve_first_order_clauses(left_clause, right_clause):
+            for inference in resolve_first_order_clauses(
+                left_clause, right_clause, metrics=work_metrics
+            ):
                 resolvent = inference.resolvent
                 if not _clause_within_bounds(
                     resolvent,
@@ -464,12 +521,19 @@ def build_first_order_resolution_refutation(
                     pruned = True
                     continue
                 key = _clause_key(resolvent)
-                if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+                if key in known or _is_forward_subsumed(
+                    resolvent, records, active_ids, metrics=work_metrics
+                ):
                     continue
                 if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                     return FirstOrderResolutionSearchResult(
                         status="unknown",
                         generated_steps=len(steps),
+                        binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                        subsumption_calls=work_metrics["subsumption_calls"],
+                        subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                         assurance="resource_budget_or_term_bound_reached",
                     )
                 step_id = f"f{len(steps):06d}"
@@ -484,7 +548,7 @@ def build_first_order_resolution_refutation(
                 records.append((resolvent, step_id))
                 active_ids.add(step_id)
                 _apply_backward_subsumption(
-                    resolvent, step_id, records, active_ids
+                    resolvent, step_id, records, active_ids, metrics=work_metrics
                 )
                 if not resolvent:
                     certificate = FirstOrderResolutionCertificate(
@@ -496,6 +560,11 @@ def build_first_order_resolution_refutation(
                         status="refutation_found",
                         certificate=certificate,
                         generated_steps=len(steps),
+                        binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                        subsumption_calls=work_metrics["subsumption_calls"],
+                        subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                         assurance="certificate_generated_not_yet_verified",
                     )
             for source_clause, source_id, target_clause, target_id in (
@@ -515,7 +584,7 @@ def build_first_order_resolution_refutation(
                         continue
                     key = _clause_key(resolvent)
                     if key in known or _is_forward_subsumed(
-                        resolvent, records, active_ids
+                        resolvent, records, active_ids, metrics=work_metrics
                     ):
                         continue
                     if (
@@ -525,6 +594,11 @@ def build_first_order_resolution_refutation(
                         return FirstOrderResolutionSearchResult(
                             status="unknown",
                             generated_steps=len(steps),
+                            binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                            subsumption_calls=work_metrics["subsumption_calls"],
+                            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                             assurance="resource_budget_or_term_bound_reached",
                         )
                     step_id = f"f{len(steps):06d}"
@@ -538,7 +612,7 @@ def build_first_order_resolution_refutation(
                     records.append((resolvent, step_id))
                     active_ids.add(step_id)
                     _apply_backward_subsumption(
-                        resolvent, step_id, records, active_ids
+                        resolvent, step_id, records, active_ids, metrics=work_metrics
                     )
                     if not resolvent:
                         certificate = FirstOrderResolutionCertificate(
@@ -550,17 +624,32 @@ def build_first_order_resolution_refutation(
                             status="refutation_found",
                             certificate=certificate,
                             generated_steps=len(steps),
+                            binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+                            subsumption_calls=work_metrics["subsumption_calls"],
+                            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                             assurance="certificate_generated_not_yet_verified",
                         )
     if pruned:
         return FirstOrderResolutionSearchResult(
             status="unknown",
             generated_steps=len(steps),
+            binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+            subsumption_calls=work_metrics["subsumption_calls"],
+            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
             assurance="resource_budget_or_term_bound_reached",
         )
     return FirstOrderResolutionSearchResult(
         status="no_refutation_found",
         generated_steps=len(steps),
+        binary_resolution_unification_attempts=(
+                                work_metrics["binary_resolution_unification_attempts"]
+                            ),
+        subsumption_calls=work_metrics["subsumption_calls"],
+        subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
         assurance="search_exhausted_without_refutation_not_a_model",
     )
 
@@ -711,19 +800,33 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="clausification_budget_exceeded",
             search_steps=0,
+            clausification_expression_nodes=cnf.expression_nodes_visited,
+            clausification_recursive_calls=cnf.cnf_recursive_calls,
+            clausification_distribution_pairs=cnf.cnf_distribution_pairs,
+            clausification_normalization_calls=cnf.cnf_normalization_calls,
             assurance=cnf.reason,
             input_formula_digest=cnf.input_digest,
             standardized_variables=cnf.standardized_variables,
             skolem_symbols=cnf.skolem_symbols,
             skolem_dependencies=cnf.skolem_dependencies,
+            standardized_variable_bindings=cnf.standardized_variable_bindings,
+            skolem_bindings=cnf.skolem_bindings,
         )
 
     provenance = {
+        "clausification_expression_nodes": cnf.expression_nodes_visited,
+        "clausification_recursive_calls": cnf.cnf_recursive_calls,
+        "clausification_distribution_pairs": cnf.cnf_distribution_pairs,
+        "clausification_normalization_calls": cnf.cnf_normalization_calls,
+        "clausification_output_clauses": cnf.output_clause_count,
+        "clausification_output_literals": cnf.output_literal_count,
         "input_formula_digest": cnf.input_digest,
         "clauses": cnf.clauses,
         "standardized_variables": cnf.standardized_variables,
         "skolem_symbols": cnf.skolem_symbols,
         "skolem_dependencies": cnf.skolem_dependencies,
+        "standardized_variable_bindings": cnf.standardized_variable_bindings,
+        "skolem_bindings": cnf.skolem_bindings,
     }
     search = build_first_order_resolution_refutation(
         cnf.clauses,
@@ -752,6 +855,12 @@ def prove_first_order_entailment(
                     model_certificate=model_search.certificate,
                     model_verification=model_verification,
                     search_steps=search.generated_steps,
+                    binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                    subsumption_calls=search.subsumption_calls,
+                    subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
+                    model_search_interpretations=model_search.candidates_checked,
+                    model_search_assignment_checks=model_search.assignment_checks,
+                    model_verification_assignment_checks=model_verification.checked_assignments,
                     assurance=(
                         "The independent finite-model checker rejected the "
                         "candidate interpretation."
@@ -763,6 +872,12 @@ def prove_first_order_entailment(
                 model_certificate=model_search.certificate,
                 model_verification=model_verification,
                 search_steps=search.generated_steps,
+                binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                subsumption_calls=search.subsumption_calls,
+                subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
+                model_search_interpretations=model_search.candidates_checked,
+                model_search_assignment_checks=model_search.assignment_checks,
+                model_verification_assignment_checks=model_verification.checked_assignments,
                 assurance=(
                     "An independently checked finite model satisfies the "
                     "Skolemized premises plus negated conclusion."
@@ -773,6 +888,11 @@ def prove_first_order_entailment(
             return FirstOrderEntailmentResult(
                 status="no_refutation_found",
                 search_steps=search.generated_steps,
+                binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                subsumption_calls=search.subsumption_calls,
+                subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
+                model_search_interpretations=model_search.candidates_checked,
+                model_search_assignment_checks=model_search.assignment_checks,
                 assurance=(
                     search.assurance + " " + model_search.assurance
                 ),
@@ -781,6 +901,11 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
+            model_search_interpretations=model_search.candidates_checked,
+            model_search_assignment_checks=model_search.assignment_checks,
             assurance=search.assurance + " " + model_search.assurance,
             **provenance,
         )
@@ -788,6 +913,9 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
             assurance=search.assurance,
             **provenance,
         )
@@ -801,6 +929,9 @@ def prove_first_order_entailment(
             certificate=search.certificate,
             verification=verification,
             search_steps=search.generated_steps,
+            binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+            subsumption_calls=search.subsumption_calls,
+            subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
             assurance="Independent proof replay rejected the generated certificate.",
             **provenance,
         )
@@ -809,6 +940,9 @@ def prove_first_order_entailment(
         certificate=search.certificate,
         verification=verification,
         search_steps=search.generated_steps,
+        binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+        subsumption_calls=search.subsumption_calls,
+        subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
         assurance="A first-order resolution refutation was independently replayed.",
         **provenance,
     )

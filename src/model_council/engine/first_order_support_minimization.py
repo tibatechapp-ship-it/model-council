@@ -44,6 +44,19 @@ class EntailmentSupportReport(BaseModel):
     removal_witnesses: tuple[PremiseRemovalWitness, ...]
     unresolved_removal_indices: tuple[int, ...]
     entailment_checks: int = Field(ge=0)
+    resolution_steps: int = Field(default=0, ge=0)
+    model_search_interpretations: int = Field(default=0, ge=0)
+    model_search_assignment_checks: int = Field(default=0, ge=0)
+    model_verification_assignment_checks: int = Field(default=0, ge=0)
+    clausification_expression_nodes: int = Field(default=0, ge=0)
+    clausification_recursive_calls: int = Field(default=0, ge=0)
+    clausification_distribution_pairs: int = Field(default=0, ge=0)
+    clausification_normalization_calls: int = Field(default=0, ge=0)
+    clausification_output_clauses: int = Field(default=0, ge=0)
+    clausification_output_literals: int = Field(default=0, ge=0)
+    binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    subsumption_calls: int = Field(default=0, ge=0)
+    subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     assurance: str
 
 
@@ -88,13 +101,33 @@ def minimize_entailment_support(
     conclusion_digest = _formula_digest(conclusion)
     active = list(range(len(premises)))
     checks = 0
+    resolution_steps = 0
+    model_search_interpretations = 0
+    model_search_assignment_checks = 0
+    model_verification_assignment_checks = 0
+    clausification_expression_nodes = 0
+    clausification_recursive_calls = 0
+    clausification_distribution_pairs = 0
+    clausification_normalization_calls = 0
+    clausification_output_clauses = 0
+    clausification_output_literals = 0
+    binary_resolution_unification_attempts = 0
+    subsumption_calls = 0
+    subsumption_literal_match_attempts = 0
 
     def check(indices: list[int]):
-        nonlocal checks
+        nonlocal checks, resolution_steps
+        nonlocal model_search_interpretations, model_search_assignment_checks
+        nonlocal model_verification_assignment_checks
+        nonlocal clausification_expression_nodes, clausification_recursive_calls
+        nonlocal clausification_distribution_pairs, clausification_normalization_calls
+        nonlocal clausification_output_clauses, clausification_output_literals
+        nonlocal binary_resolution_unification_attempts, subsumption_calls
+        nonlocal subsumption_literal_match_attempts
         if checks >= max_entailment_checks:
             return None
         checks += 1
-        return prove_first_order_entailment(
+        outcome = prove_first_order_entailment(
             tuple(premises[index] for index in indices),
             conclusion,
             max_resolution_steps=max_resolution_steps,
@@ -103,6 +136,20 @@ def minimize_entailment_support(
             max_model_interpretations=max_model_interpretations,
             max_model_assignment_checks=max_model_assignment_checks,
         )
+        resolution_steps += outcome.search_steps
+        model_search_interpretations += outcome.model_search_interpretations
+        model_search_assignment_checks += outcome.model_search_assignment_checks
+        model_verification_assignment_checks += outcome.model_verification_assignment_checks
+        clausification_expression_nodes += outcome.clausification_expression_nodes
+        clausification_recursive_calls += outcome.clausification_recursive_calls
+        clausification_distribution_pairs += outcome.clausification_distribution_pairs
+        clausification_normalization_calls += outcome.clausification_normalization_calls
+        clausification_output_clauses += outcome.clausification_output_clauses
+        clausification_output_literals += outcome.clausification_output_literals
+        binary_resolution_unification_attempts += outcome.binary_resolution_unification_attempts
+        subsumption_calls += outcome.subsumption_calls
+        subsumption_literal_match_attempts += outcome.subsumption_literal_match_attempts
+        return outcome
 
     initial = check(active)
     if initial is None or initial.status != "entailed_verified" or (
@@ -121,6 +168,19 @@ def minimize_entailment_support(
             removal_witnesses=(),
             unresolved_removal_indices=tuple(active),
             entailment_checks=checks,
+            resolution_steps=resolution_steps,
+            model_search_interpretations=model_search_interpretations,
+            model_search_assignment_checks=model_search_assignment_checks,
+            model_verification_assignment_checks=model_verification_assignment_checks,
+            clausification_expression_nodes=clausification_expression_nodes,
+            clausification_recursive_calls=clausification_recursive_calls,
+            clausification_distribution_pairs=clausification_distribution_pairs,
+            clausification_normalization_calls=clausification_normalization_calls,
+            clausification_output_clauses=clausification_output_clauses,
+            clausification_output_literals=clausification_output_literals,
+            binary_resolution_unification_attempts=binary_resolution_unification_attempts,
+            subsumption_calls=subsumption_calls,
+            subsumption_literal_match_attempts=subsumption_literal_match_attempts,
             assurance=(
                 "The original premise set did not yield an independently "
                 "replayed proof within the configured budget. No support "
@@ -190,6 +250,19 @@ def minimize_entailment_support(
         ),
         unresolved_removal_indices=tuple(sorted(unresolved)),
         entailment_checks=checks,
+        resolution_steps=resolution_steps,
+        model_search_interpretations=model_search_interpretations,
+        model_search_assignment_checks=model_search_assignment_checks,
+        model_verification_assignment_checks=model_verification_assignment_checks,
+        clausification_expression_nodes=clausification_expression_nodes,
+        clausification_recursive_calls=clausification_recursive_calls,
+        clausification_distribution_pairs=clausification_distribution_pairs,
+        clausification_normalization_calls=clausification_normalization_calls,
+        clausification_output_clauses=clausification_output_clauses,
+        clausification_output_literals=clausification_output_literals,
+        binary_resolution_unification_attempts=binary_resolution_unification_attempts,
+        subsumption_calls=subsumption_calls,
+        subsumption_literal_match_attempts=subsumption_literal_match_attempts,
         assurance=(
             "The reported subset has an independently replayed proof. "
             "Deletion minimality is certified only when every one-premise "

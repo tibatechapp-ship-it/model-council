@@ -75,6 +75,10 @@ def test_induces_cross_predicate_rule_and_checks_holdout():
         if item.body_atoms == ("R(x,y)",)
         and item.head_atom == "S(y,x)"
     ]
+    assert report.candidate_atom_templates == 8
+    assert report.candidate_body_combinations_considered > 0
+    assert report.candidate_head_pairs_considered > 0
+    assert report.candidate_shapes_emitted == report.examined_candidates
     assert len(matching) == 1
     assert matching[0].status == "held_out_verified"
     assert len(matching[0].training_supports) == 2

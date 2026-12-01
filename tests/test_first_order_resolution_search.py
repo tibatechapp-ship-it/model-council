@@ -157,6 +157,8 @@ def test_formula_entailment_returns_only_independently_verified_proofs():
     assert result.clauses is not None
     assert result.standardized_variables
     assert result.skolem_dependencies
+    assert result.standardized_variable_bindings
+    assert result.skolem_bindings
 
 
 def test_formula_entailment_verifies_non_entailment_with_a_finite_model():
@@ -167,6 +169,23 @@ def test_formula_entailment_verifies_non_entailment_with_a_finite_model():
     assert result.model_certificate is not None
     assert result.model_verification is not None
     assert result.model_verification.valid
+
+
+def test_finite_countermodel_preserves_the_exact_universal_witness_binding():
+    result = prove_first_order_entailment(
+        (), forall("x", predicate("P", variable("x")))
+    )
+    assert result.status == "not_entailed_verified"
+    assert result.model_certificate is not None
+    assert result.model_verification is not None
+    assert result.model_verification.valid
+    assert result.standardized_variable_bindings == (("v_0", "x"),)
+    assert result.skolem_bindings == (("skolem_0", "v_0"),)
+    skolem_constant = next(
+        item for item in result.model_certificate.functions
+        if item.symbol == "skolem_0" and item.arity == 0
+    )
+    assert len(skolem_constant.values) == 1
 
 
 def test_existential_formula_can_be_used_in_refutation():

@@ -60,6 +60,7 @@ class FiniteModelSearchResult(BaseModel):
     status: Literal["model_found", "no_model_within_bounds", "budget_exhausted"]
     certificate: FiniteModelCertificate | None = None
     candidates_checked: int = Field(ge=0)
+    assignment_checks: int = Field(default=0, ge=0)
     assurance: str
 
 
@@ -391,6 +392,7 @@ def find_finite_first_order_model(
             return FiniteModelSearchResult(
                 status="budget_exhausted",
                 candidates_checked=candidates_checked,
+                assignment_checks=assignment_checks_used,
                 assurance=(
                     "A function or predicate table exceeded the 10,000-cell "
                     "representation bound."
@@ -422,6 +424,7 @@ def find_finite_first_order_model(
                 status="model_found",
                 certificate=found,
                 candidates_checked=candidates_checked,
+                assignment_checks=assignment_checks_used,
                 assurance=(
                     "A finite structure satisfying every input clause was found; "
                     "independent replay is still required."
@@ -436,6 +439,7 @@ def find_finite_first_order_model(
             return FiniteModelSearchResult(
                 status="budget_exhausted",
                 candidates_checked=candidates_checked,
+                assignment_checks=assignment_checks_used,
                 assurance=reason + " No conclusion about satisfiability follows.",
             )
 
