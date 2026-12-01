@@ -248,7 +248,7 @@ def test_dependent_skolem_function_is_rejected_with_structured_diagnostic():
 
 
 def test_cegis_handles_independently_shaped_guard_and_join_refinements():
-    x, y, z = variable("x"), variable("y"), variable("z")
+    x, y = variable("x"), variable("y")
 
     def universal(names, formula):
         for name in reversed(names):
