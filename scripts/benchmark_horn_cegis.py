@@ -112,6 +112,79 @@ def repeated(label: str, operation):
     }
 
 
+def universal(names: tuple[str, ...], formula: FirstOrderFormula) -> FirstOrderFormula:
+    for name in reversed(names):
+        formula = forall(name, formula)
+    return formula
+
+
+def structured_case(task_id: str, guard: str):
+    x, y = variable("x"), variable("y")
+    seed = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(predicate("R", x, y), predicate("T", x, y)),
+        ),
+    )
+    guard_atom = (
+        predicate("S", x, x)
+        if guard == "diagonal"
+        else predicate("S", y, x)
+    )
+    target = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("R", x, y), guard_atom),
+                ),
+                predicate("T", x, y),
+            ),
+        ),
+    )
+    negative = RelationPremiseContext(
+        context_id=f"{task_id}-refinement",
+        premises=(
+            universal(("x", "y"), predicate("R", x, y)),
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("T", x, y),)
+                ),
+            ),
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("S", x, y),)
+                ),
+            ),
+        ),
+    )
+    training = (
+        RelationPremiseContext(
+            context_id=f"{task_id}-train-a",
+            premises=(seed, target),
+        ),
+        RelationPremiseContext(
+            context_id=f"{task_id}-train-b",
+            premises=(seed, target),
+        ),
+    )
+    blind = RelationPremiseContext(
+        context_id=f"{task_id}-blind",
+        premises=(target,),
+    )
+    body = (
+        ("R(x,y)", "S(x,x)")
+        if guard == "diagonal"
+        else ("R(x,y)", "S(y,x)")
+    )
+    return training, (negative,), (blind,), body, "T(x,y)"
+
+
 def main() -> None:
     one_atom_runs, one_metrics = repeated(
         "unguided_one_atom",
@@ -145,8 +218,74 @@ def main() -> None:
             for item in items
         )
 
+    independent_structural_tasks = []
+    for task_id, guard in (
+        ("diagonal_guard", "diagonal"),
+        ("reverse_edge_guard", "reverse"),
+    ):
+        task_train, task_refinement, task_blind, task_body, task_head = (
+            structured_case(task_id, guard)
+        )
+        task_runs, task_metrics = repeated(
+            task_id,
+            lambda: refine_relational_horn_rules_with_counterexamples(
+                task_train,
+                task_refinement,
+                task_blind,
+                variable_pool=("x", "y"),
+                min_training_contexts=2,
+                max_candidates=512,
+                max_entailment_checks=128,
+                max_resolution_steps=2_000,
+                max_clauses=1_000,
+                max_model_domain_size=2,
+                max_model_interpretations=500,
+                max_model_assignment_checks=8_000,
+            ),
+        )
+        task_report = task_runs[0]
+        task_digest = task_report.experiment_digest
+        if any(item.experiment_digest != task_digest for item in task_runs[1:]):
+            raise RuntimeError(
+                f"{task_id} repeated runs produced non-deterministic digests."
+            )
+        discovered = next(
+            (
+                item
+                for item in task_report.refined_candidates
+                if item.body_atoms == task_body and item.head_atom == task_head
+            ),
+            None,
+        )
+        independent_structural_tasks.append(
+            {
+                **task_metrics,
+                "target_rule": {"body": task_body, "head": task_head},
+                "context_split": {
+                    "training": [item.context_id for item in task_train],
+                    "refinement": [item.context_id for item in task_refinement],
+                    "blind_holdout": [item.context_id for item in task_blind],
+                },
+                "experiment_digest": task_digest,
+                "candidate_shapes_examined": (
+                    task_report.seed_candidates_examined
+                    + task_report.refinement_candidates_examined
+                ),
+                "verified_counterexamples": task_report.verified_counterexamples,
+                "refinement_traces": len(task_report.refinement_traces),
+                "guided_generation_attempts": task_report.guided_generation_attempts,
+                "guided_generation_unique_shapes": (
+                    task_report.guided_generation_unique_shapes
+                ),
+                "target_discovered": discovered is not None,
+                "target_blind_status": (
+                    discovered.status if discovered is not None else "not_refined"
+                ),
+            }
+        )
+
     output = {
-        "schema_version": 6,
+        "schema_version": 7,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -158,6 +297,7 @@ def main() -> None:
             "blind_holdout": [item.context_id for item in BLIND],
         },
         "budgets_per_solver_call": BUDGETS,
+        "independent_structural_tasks": independent_structural_tasks,
         "strategies": [
             {
                 **one_metrics,
@@ -378,6 +518,7 @@ def main() -> None:
             "Wall-clock timings are reported as median/min/max over repeated runs.",
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
+            "The additional diagonal-guard and reverse-edge-guard tasks are synthetic structural probes, not an external benchmark corpus.",
         ],
     }
     print(json.dumps(output, indent=2, sort_keys=True))
