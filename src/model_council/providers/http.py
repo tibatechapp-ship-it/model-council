@@ -41,7 +41,7 @@ def post_json_response(
             response = httpx.post(
                 url, headers=headers, json=payload, timeout=timeout
             )
-        except httpx.HTTPError as exc:
+        except httpx.HTTPError:
             last_error = ProviderRequestError(
                 "Provider request failed; endpoint details redacted."
             )

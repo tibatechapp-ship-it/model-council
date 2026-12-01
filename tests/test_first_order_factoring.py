@@ -1,14 +1,14 @@
 """Adversarial tests for first-order factoring and its proof integration."""
 
-from model_council.engine.first_order_logic import (
-    FirstOrderLiteral,
-    function,
-    variable,
-)
 from model_council.engine.first_order_factoring import (
     factor_first_order_clause,
     has_first_order_factoring_opportunity,
     verify_first_order_factoring_inference,
+)
+from model_council.engine.first_order_logic import (
+    FirstOrderLiteral,
+    function,
+    variable,
 )
 from model_council.engine.first_order_resolution_search import (
     build_first_order_resolution_refutation,

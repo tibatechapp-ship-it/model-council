@@ -19,7 +19,6 @@ from model_council.engine.first_order_logic import (
     variable,
 )
 
-
 EQUALITY = "="
 
 
