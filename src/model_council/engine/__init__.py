@@ -1,6 +1,25 @@
 """MODEL-COUNCIL deliberation and agent-intelligence engine."""
 
 from model_council.engine.agents import AgentManager, GovernanceReport
+from model_council.engine.autonomous_research import (
+    AutonomousResearchEngine,
+    ResearchCycle,
+    ResearchSessionResult,
+)
+from model_council.engine.creative_research import (
+    ExperimentAssessment,
+    ExperimentDecision,
+    ExperimentEvidence,
+    ExperimentProposal,
+    ExperimentPortfolioAssessment,
+    MetricComparison,
+    MetricDirection,
+    PlaybookVersion,
+    SandboxProfile,
+    approve_playbook,
+    assess_experiment,
+    rank_experiment_portfolio,
+)
 from model_council.engine.config import DeliberationConfig
 from model_council.engine.council import Council, CouncilMember
 from model_council.engine.dpll_search import (
@@ -125,6 +144,21 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "AutonomousResearchEngine",
+    "ResearchCycle",
+    "ResearchSessionResult",
+    "ExperimentAssessment",
+    "ExperimentDecision",
+    "ExperimentEvidence",
+    "ExperimentProposal",
+    "ExperimentPortfolioAssessment",
+    "MetricComparison",
+    "MetricDirection",
+    "PlaybookVersion",
+    "SandboxProfile",
+    "approve_playbook",
+    "assess_experiment",
+    "rank_experiment_portfolio",
     "FirstOrderFormula",
     "FirstOrderLiteral",
     "ResolutionInference",
