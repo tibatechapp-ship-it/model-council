@@ -157,12 +157,14 @@ def test_formula_entailment_returns_only_independently_verified_proofs():
     assert result.skolem_dependencies
 
 
-def test_formula_entailment_does_not_claim_non_entailment_without_model():
+def test_formula_entailment_verifies_non_entailment_with_a_finite_model():
     result = prove_first_order_entailment(
         (), predicate("P", function("a"))
     )
-    assert result.status == "no_refutation_found"
-    assert "not_a_model" in result.assurance
+    assert result.status == "not_entailed_verified"
+    assert result.model_certificate is not None
+    assert result.model_verification is not None
+    assert result.model_verification.valid
 
 
 def test_existential_formula_can_be_used_in_refutation():
