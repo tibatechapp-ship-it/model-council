@@ -22,7 +22,10 @@ from model_council.engine.first_order_model_finder import (
     FiniteModelCertificate,
     FiniteModelVerification,
 )
-from model_council.engine.first_order_resolution_search import FirstOrderEntailmentResult
+from model_council.engine.first_order_resolution_search import (
+    FirstOrderEntailmentResult,
+    prove_first_order_entailment,
+)
 
 
 def _context(context_id: str, *, counterexample: bool = False):
@@ -59,13 +62,19 @@ def _context(context_id: str, *, counterexample: bool = False):
             "train-b": "V",
         }.get(context_id, "W")
         bridge_atom = predicate(bridge_symbol, x, y)
+        bridge_antecedent = predicate("R", x, y)
+        if context_id.startswith("blind"):
+            bridge_antecedent = FirstOrderFormula(
+                operator="and",
+                operands=(bridge_antecedent, predicate("S", x, y)),
+            )
         bridge_left = forall(
             "x",
             forall(
                 "y",
                 FirstOrderFormula(
                     operator="implies",
-                    operands=(predicate("R", x, y), bridge_atom),
+                    operands=(bridge_antecedent, bridge_atom),
                 ),
             ),
         )
@@ -122,6 +131,57 @@ def _run(blind_context):
         max_model_domain_size=2,
         max_model_interpretations=500,
         max_model_assignment_checks=8_000,
+    )
+
+
+def test_blind_holdout_distinguishes_refinement_from_seed():
+    blind = _context("blind-discriminating")
+    x, y = variable("x"), variable("y")
+    seed = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("R", x, y), predicate("S", y, x)),
+            ),
+        ),
+    )
+    refined = forall(
+        "x",
+        forall(
+            "y",
+            FirstOrderFormula(
+                operator="implies",
+                operands=(
+                    FirstOrderFormula(
+                        operator="and",
+                        operands=(predicate("R", x, y), predicate("S", x, y)),
+                    ),
+                    predicate("S", y, x),
+                ),
+            ),
+        ),
+    )
+    kwargs = {
+        "max_resolution_steps": 2_000,
+        "max_clauses": 1_000,
+        "max_model_domain_size": 2,
+        "max_model_interpretations": 500,
+        "max_model_assignment_checks": 8_000,
+    }
+    seed_result = prove_first_order_entailment(blind.premises, seed, **kwargs)
+    refined_result = prove_first_order_entailment(blind.premises, refined, **kwargs)
+    assert seed_result.status == "not_entailed_verified"
+    assert seed_result.model_certificate is not None
+    assert seed_result.model_verification is not None
+    assert seed_result.model_verification.valid
+    assert refined_result.status == "entailed_verified"
+    report = _run(blind)
+    assert any(
+        candidate.body_atoms == ("R(x,y)", "S(x,y)")
+        and candidate.status == "held_out_verified"
+        for candidate in report.refined_candidates
     )
 
 
