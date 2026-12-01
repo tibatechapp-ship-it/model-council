@@ -34,9 +34,6 @@ from model_council.engine.first_order_support_minimization import (
     minimize_entailment_support,
 )
 
-HornStatus = Literal["proved", "refuted_by_finite_model", "unknown"]
-
-
 class HornTrainingSupport(BaseModel):
     """Independently proved support for a candidate in one training context."""
 
@@ -90,10 +87,6 @@ def _digest(value: object) -> str:
         value, ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
-
-
-def _atom_key(atom: tuple[str, tuple[str, ...]]) -> tuple[str, tuple[str, ...]]:
-    return atom
 
 
 def _atom_text(atom: tuple[str, tuple[str, ...]]) -> str:
@@ -160,7 +153,7 @@ def induce_relational_horn_rules(
     variable_pool: tuple[str, ...] = ("x", "y", "z"),
     max_body_atoms: int = 2,
     min_training_contexts: int = 2,
-    max_candidates: int = 10_000,
+    max_candidates: int = 4_096,
     max_entailment_checks: int = 128,
     max_resolution_steps: int = 2_000,
     max_clauses: int = 1_000,
@@ -199,15 +192,16 @@ def induce_relational_horn_rules(
 
     signature_sets = [_binary_relations(item) for item in training_contexts]
     relations = tuple(sorted(set.intersection(*signature_sets)))
-    candidates = list(
-        _candidate_rules(relations, variable_pool, max_body_atoms)
-    )
+    candidates = []
+    for candidate in _candidate_rules(
+        relations, variable_pool, max_body_atoms
+    ):
+        candidates.append(candidate)
+        if len(candidates) > max_candidates:
+            raise ValueError(
+                f"Candidate space exceeds max_candidates ({max_candidates})."
+            )
     candidate_space_size = len(candidates)
-    if candidate_space_size > max_candidates:
-        raise ValueError(
-            f"Candidate space ({candidate_space_size}) exceeds "
-            f"max_candidates ({max_candidates})."
-        )
 
     accepted: list[HornRuleCandidate] = []
     for body, head in candidates:
