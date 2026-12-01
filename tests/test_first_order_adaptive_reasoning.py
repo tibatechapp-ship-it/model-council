@@ -3,7 +3,7 @@
 from model_council.engine.first_order_adaptive_reasoning import (
     prove_first_order_entailment_adaptive,
 )
-from model_council.engine.first_order_logic import predicate, function
+from model_council.engine.first_order_logic import function, predicate
 
 
 def test_adaptive_portfolio_stops_after_independently_verified_proof():
