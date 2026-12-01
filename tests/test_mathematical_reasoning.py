@@ -136,29 +136,42 @@ def test_proof_obligation_graph_rejects_unknown_dependencies():
         )
 
 
-def test_discharged_obligation_requires_evidence_reference():
-    with pytest.raises(ValueError, match="evidence reference"):
+def test_evidence_submission_requires_a_reference():
+    with pytest.raises(ValueError, match="Submitted evidence"):
         ProofObligation(
-            obligation_id="a", claim="A", status="discharged"
+            obligation_id="a", claim="A", status="evidence_submitted"
         )
 
 
-def test_discharged_obligation_cannot_skip_unresolved_dependency():
-    with pytest.raises(ValueError, match="unresolved obligations"):
+def test_evidence_submission_cannot_skip_unresolved_dependency():
+    with pytest.raises(ValueError, match="without submitted evidence"):
         build_proof_obligation_graph(
             (
-                ProofObligation(
-                    obligation_id="a", claim="A", status="open"
-                ),
+                ProofObligation(obligation_id="a", claim="A", status="open"),
                 ProofObligation(
                     obligation_id="b",
                     claim="B",
                     depends_on=("a",),
-                    status="discharged",
+                    status="evidence_submitted",
                     evidence_ref="proof-check:case-17",
                 ),
             )
         )
+
+
+def test_evidence_reference_is_not_a_verified_discharge():
+    graph = build_proof_obligation_graph(
+        (
+            ProofObligation(
+                obligation_id="a",
+                claim="A",
+                status="evidence_submitted",
+                evidence_ref="untrusted://claimed-proof",
+            ),
+        )
+    )
+    assert graph.obligations[0].status == "evidence_submitted"
+    assert graph.obligations[0].status != "discharged"
 
 
 def test_duplicate_obligation_ids_are_rejected():
