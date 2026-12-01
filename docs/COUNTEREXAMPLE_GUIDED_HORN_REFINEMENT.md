@@ -107,11 +107,13 @@ of complete computational cost accounting is made.
 
 ## Structural benchmark scope
 
-The benchmark's schema v8 retains the five-run one-atom/two-atom/CEGIS
-comparison and adds three separate five-run synthetic probes: a diagonal guard,
-a reverse-edge guard, and a shared-edge guard. Each probe uses its own training,
-refinement, and blind-holdout contexts, checks repeated experiment-digest
-determinism, and reports target discovery and guided-generation counts. These
-are structurally different hand-designed tests, not an external or independently
-curated benchmark corpus. Broad efficiency claims still require a larger suite
-of independently authored problem families and external reference cases.
+The benchmark's schema v9 retains the five-run one-atom/two-atom/CEGIS
+comparison and adds four separate five-run synthetic probes: diagonal,
+reverse-edge, and shared-edge guards, plus a three-variable path join
+R(x,y) ∧ S(y,z) → T(x,z). The path-join probe requires a third variable and a
+shared intermediate variable across two relational atoms. Each probe has
+separate training, refinement, and blind-holdout contexts and checks repeated
+experiment-digest determinism. These remain hand-designed synthetic tests, not
+an external or independently curated benchmark corpus. Broad efficiency claims
+still require a larger suite of independently authored problem families and
+external reference cases.
