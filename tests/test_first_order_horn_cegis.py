@@ -101,6 +101,10 @@ def test_verified_counterexample_guides_body_atom_refinement():
     assert 0 < report.refinement_candidates_examined < exhaustive_shape_count
     assert report.verified_counterexamples == 4
     assert report.training_entailment_checks > 0
+    assert report.training_support_resolution_steps > 0
+    assert report.training_support_model_search_interpretations > 0
+    assert report.training_support_model_search_assignment_checks > 0
+    assert report.training_support_model_verification_assignment_checks > 0
     assert report.holdout_resolution_steps > 0
     assert report.holdout_model_assignment_checks > 0
     assert report.counterexample_replay_resolution_steps >= 0
