@@ -37,6 +37,7 @@ def test_implication_is_eliminated_and_quantifier_is_standardized():
     result = clausify_first_order_formula(formula)
     assert result.status == "complete"
     assert result.standardized_variables == ("v_0",)
+    assert result.standardized_variable_bindings == (("v_0", "x"),)
     assert len(result.clauses) == 1
     assert {item.predicate: item.negated for item in result.clauses[0]} == {
         "Human": True,
@@ -53,6 +54,7 @@ def test_existential_without_universal_scope_uses_skolem_constant():
     assert result.status == "complete"
     assert result.skolem_symbols == ("skolem_0",)
     assert result.skolem_dependencies == (("skolem_0", ()),)
+    assert result.skolem_bindings == (("skolem_0", "v_0"),)
     assert result.clauses[0][0].arguments == (function("skolem_0"),)
 
 
@@ -68,6 +70,7 @@ def test_existential_inside_universal_scope_uses_skolem_function():
     assert result.status == "complete"
     assert result.skolem_symbols == ("skolem_0",)
     assert result.skolem_dependencies == (("skolem_0", ("v_0",)),)
+    assert result.skolem_bindings == (("skolem_0", "v_1"),)
     atom = result.clauses[0][0]
     assert atom.arguments == (
         variable("v_0"),
@@ -193,6 +196,7 @@ def test_negated_universal_quantifier_becomes_existential_skolem_witness():
     result = clausify_first_order_formula(formula)
     assert result.status == "complete"
     assert result.skolem_symbols == ("skolem_0",)
+    assert result.skolem_bindings == (("skolem_0", "v_0"),)
     assert result.clauses[0][0].negated
     assert result.clauses[0][0].arguments == (function("skolem_0"),)
 

@@ -426,8 +426,14 @@ def clausify_first_order_formula(
     )
     skolem_symbols: list[str] = []
     skolem_dependencies: list[tuple[str, tuple[str, ...]]] = []
+    skolem_bindings: list[tuple[str, str]] = []
     skolemized = _skolemize(
-        expression, (), set(fresh_names), skolem_symbols, skolem_dependencies, skolem_bindings
+        expression,
+        (),
+        set(fresh_names),
+        skolem_symbols,
+        skolem_dependencies,
+        skolem_bindings,
     )
     try:
         clauses = _to_cnf(
