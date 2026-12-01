@@ -8,9 +8,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from model_council.engine.first_order_logic import function, variable
+
 from .adaptive import choose_adaptive_strategy
 from .run import build_chain_case, lit, median_absolute_deviation, run_sample
-from model_council.engine.first_order_logic import function, variable
 
 
 def _unit_noise(count: int) -> tuple:
