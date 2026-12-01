@@ -383,6 +383,8 @@ def refine_relational_horn_rules_with_counterexamples(
                         assignment,
                         _domain,
                         model,
+                        _replay_steps,
+                        _assignment_checks,
                     ) in witnesses_by_seed[seed.conjecture_digest]:
                         try:
                             if not _model_atom_value(
@@ -466,7 +468,15 @@ def refine_relational_horn_rules_with_counterexamples(
                     "assurance": assurance,
                 }
             )
-            for context_id, countermodel_digest, assignment, domain_size, _model in blocking_witnesses:
+            for (
+                context_id,
+                countermodel_digest,
+                assignment,
+                domain_size,
+                _model,
+                _replay_steps,
+                _assignment_checks,
+            ) in blocking_witnesses:
                 trace = HornRefinementTrace(
                     parent_candidate_digest=seed.conjecture_digest,
                     counterexample_context_id=context_id,
