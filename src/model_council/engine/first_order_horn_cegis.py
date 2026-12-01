@@ -82,6 +82,8 @@ class CounterexampleGuidedHornReport(BaseModel):
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     counterexample_replay_resolution_steps: int = Field(ge=0)
+    counterexample_replay_model_search_interpretations: int = Field(default=0, ge=0)
+    counterexample_replay_model_search_assignment_checks: int = Field(default=0, ge=0)
     counterexample_replay_model_assignment_checks: int = Field(ge=0)
     experiment_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -228,6 +230,7 @@ def _verified_counterexamples(
 ) -> tuple[
     tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate, int, int], ...],
     tuple[HornWitnessExtractionRejection, ...],
+    tuple[int, int, int, int],
 ]:
     body = tuple(_parse_atom(item) for item in seed.body_atoms)
     head = _parse_atom(seed.head_atom)
@@ -240,6 +243,10 @@ def _verified_counterexamples(
     }
     witnesses = []
     rejections = []
+    replay_resolution_steps = 0
+    replay_model_search_interpretations = 0
+    replay_model_search_assignment_checks = 0
+    replay_model_verification_assignment_checks = 0
     for context in refinement_contexts:
         evidence = evidence_by_context.get(context.context_id)
         if evidence is None:
@@ -253,6 +260,13 @@ def _verified_counterexamples(
             max_model_interpretations=max_model_interpretations,
             max_model_assignment_checks=max_model_assignment_checks,
         )
+        replay_resolution_steps += outcome.search_steps
+        replay_model_search_interpretations += outcome.model_search_interpretations
+        replay_model_search_assignment_checks += outcome.model_search_assignment_checks
+        if outcome.model_verification is not None:
+            replay_model_verification_assignment_checks += (
+                outcome.model_verification.checked_assignments
+            )
         if outcome.model_certificate is None:
             continue
         digest = _digest(outcome.model_certificate.model_dump(mode="json"))
@@ -271,7 +285,16 @@ def _verified_counterexamples(
                 outcome.search_steps,
                 outcome.model_verification.checked_assignments,
             ))
-    return tuple(witnesses), tuple(rejections)
+    return (
+        tuple(witnesses),
+        tuple(rejections),
+        (
+            replay_resolution_steps,
+            replay_model_search_interpretations,
+            replay_model_search_assignment_checks,
+            replay_model_verification_assignment_checks,
+        ),
+    )
 
 def refine_relational_horn_rules_with_counterexamples(
     training_contexts: tuple[RelationPremiseContext, ...],
@@ -332,6 +355,8 @@ def refine_relational_horn_rules_with_counterexamples(
     trace_map: dict[tuple[str, str, str], HornRefinementTrace] = {}
     verified_counterexample_witnesses = 0
     counterexample_replay_resolution_steps = 0
+    counterexample_replay_model_search_interpretations = 0
+    counterexample_replay_model_search_assignment_checks = 0
     counterexample_replay_model_assignment_checks = 0
     witness_extraction_rejections = []
     witnesses_by_seed: dict[str, tuple] = {}
@@ -339,7 +364,7 @@ def refine_relational_horn_rules_with_counterexamples(
     # Extract and verify counterexamples before constructing the two-atom
     # candidate set. Only verified refinement witnesses can expand a seed.
     for seed in counterexample_seeds:
-        witnesses, rejections = _verified_counterexamples(
+        witnesses, rejections, replay_work = _verified_counterexamples(
             seed,
             refinement_contexts,
             max_resolution_steps=max_resolution_steps,
@@ -351,12 +376,10 @@ def refine_relational_horn_rules_with_counterexamples(
         witnesses_by_seed[seed.conjecture_digest] = witnesses
         witness_extraction_rejections.extend(rejections)
         verified_counterexample_witnesses += len(witnesses)
-        counterexample_replay_resolution_steps += sum(
-            witness[5] for witness in witnesses
-        )
-        counterexample_replay_model_assignment_checks += sum(
-            witness[6] for witness in witnesses
-        )
+        counterexample_replay_resolution_steps += replay_work[0]
+        counterexample_replay_model_search_interpretations += replay_work[1]
+        counterexample_replay_model_search_assignment_checks += replay_work[2]
+        counterexample_replay_model_assignment_checks += replay_work[3]
 
     # Generate only one-atom extensions of refuted seeds. The added atom is
     # restricted to the seed's variables and must touch the original body.
@@ -553,6 +576,12 @@ def refine_relational_horn_rules_with_counterexamples(
         ),
         counterexample_replay_resolution_steps=(
             counterexample_replay_resolution_steps
+        ),
+        counterexample_replay_model_search_interpretations=(
+            counterexample_replay_model_search_interpretations
+        ),
+        counterexample_replay_model_search_assignment_checks=(
+            counterexample_replay_model_search_assignment_checks
         ),
         counterexample_replay_model_assignment_checks=(
             counterexample_replay_model_assignment_checks
