@@ -42,6 +42,20 @@ class HornRefinementTrace(BaseModel):
     refinement_operator: str = "add_body_atom_to_block_counterexample_trigger"
 
 
+class HornWitnessExtractionRejection(BaseModel):
+    """Structured reason why a verified model did not yield a rule witness."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    context_id: str
+    reason: str
+    skolem_symbol: str | None = None
+    dependency_variables: tuple[str, ...] = ()
+    expected_arity: int | None = Field(default=None, ge=0)
+    actual_arity: int | None = Field(default=None, ge=0)
+
+
 class CounterexampleGuidedHornReport(BaseModel):
     """Two-stage CEGIS result with a separate blind holdout channel."""
 
@@ -55,6 +69,7 @@ class CounterexampleGuidedHornReport(BaseModel):
     refinement_candidates_examined: int = Field(ge=0)
     refined_candidates: tuple[HornRuleCandidate, ...]
     refinement_traces: tuple[HornRefinementTrace, ...]
+    witness_extraction_rejections: tuple[HornWitnessExtractionRejection, ...] = ()
     blind_verified: int = Field(ge=0)
     blind_refuted: int = Field(ge=0)
     blind_unknown: int = Field(ge=0)
@@ -98,7 +113,9 @@ def _model_atom_value(
 def _counterexample_assignment(
     candidate: HornRuleCandidate,
     outcome: FirstOrderEntailmentResult,
-) -> dict[str, int] | None:
+    *,
+    context_id: str,
+) -> tuple[dict[str, int] | None, HornWitnessExtractionRejection | None]:
     model = outcome.model_certificate
     if (
         outcome.status != "not_entailed_verified"
@@ -106,33 +123,87 @@ def _counterexample_assignment(
         or outcome.model_verification is None
         or not outcome.model_verification.valid
     ):
-        return None
+        return None, None
+
     standardized_to_source = dict(outcome.standardized_variable_bindings)
     skolem_to_standardized = dict(outcome.skolem_bindings)
-    zero_arity_values = {
-        item.symbol: item.values[0]
-        for item in model.functions
-        if item.arity == 0 and len(item.values) == 1
-    }
+    dependencies_by_skolem = dict(outcome.skolem_dependencies)
+    functions_by_symbol = {item.symbol: item for item in model.functions}
     assignment: dict[str, int] = {}
+
+    def reject(
+        reason: str,
+        *,
+        symbol: str | None = None,
+        dependencies: tuple[str, ...] = (),
+        expected_arity: int | None = None,
+        actual_arity: int | None = None,
+    ) -> tuple[None, HornWitnessExtractionRejection]:
+        return None, HornWitnessExtractionRejection(
+            candidate_digest=candidate.conjecture_digest,
+            context_id=context_id,
+            reason=reason,
+            skolem_symbol=symbol,
+            dependency_variables=dependencies,
+            expected_arity=expected_arity,
+            actual_arity=actual_arity,
+        )
+
     for skolem, standardized in skolem_to_standardized.items():
         source = standardized_to_source.get(standardized)
-        value = zero_arity_values.get(skolem)
-        if source is not None and value is not None:
-            assignment[source] = value
+        if source is None or source not in candidate.variables:
+            continue
+        if skolem not in dependencies_by_skolem:
+            return reject("missing_skolem_dependency_provenance", symbol=skolem)
+        dependencies = dependencies_by_skolem[skolem]
+        interpretation = functions_by_symbol.get(skolem)
+        if interpretation is None:
+            return reject(
+                "missing_skolem_function_interpretation",
+                symbol=skolem,
+                dependencies=dependencies,
+                expected_arity=len(dependencies),
+            )
+        if interpretation.arity != len(dependencies):
+            return reject(
+                "skolem_function_arity_mismatch",
+                symbol=skolem,
+                dependencies=dependencies,
+                expected_arity=len(dependencies),
+                actual_arity=interpretation.arity,
+            )
+        if dependencies:
+            return reject(
+                "dependent_skolem_function_not_supported_for_rule_witness",
+                symbol=skolem,
+                dependencies=dependencies,
+                expected_arity=len(dependencies),
+                actual_arity=interpretation.arity,
+            )
+        if interpretation.arity != 0 or len(interpretation.values) != 1:
+            return reject(
+                "invalid_zero_arity_skolem_interpretation",
+                symbol=skolem,
+                expected_arity=0,
+                actual_arity=interpretation.arity,
+            )
+        value = interpretation.values[0]
+        if not 0 <= value < model.domain_size:
+            return reject("skolem_interpretation_value_outside_domain", symbol=skolem)
+        if source in assignment and assignment[source] != value:
+            return reject("conflicting_skolem_witness_assignments", symbol=skolem)
+        assignment[source] = value
+
     if set(candidate.variables) != set(assignment):
-        return None
+        return reject("incomplete_original_rule_variable_assignment")
     try:
-        if not all(
-            _model_atom_value(atom, assignment, model)
-            for atom in candidate.body_atoms
-        ):
-            return None
+        if not all(_model_atom_value(atom, assignment, model) for atom in candidate.body_atoms):
+            return reject("countermodel_does_not_satisfy_candidate_body")
         if _model_atom_value(candidate.head_atom, assignment, model):
-            return None
-    except (KeyError, StopIteration, ValueError):
-        return None
-    return assignment
+            return reject("countermodel_does_not_falsify_candidate_head")
+    except (KeyError, StopIteration, ValueError, IndexError):
+        return reject("countermodel_witness_could_not_be_evaluated")
+    return assignment, None
 
 
 def _verified_counterexamples(
@@ -144,7 +215,7 @@ def _verified_counterexamples(
     max_model_domain_size: int,
     max_model_interpretations: int,
     max_model_assignment_checks: int,
-) -> tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate], ...]:
+) -> tuple[tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate], ...], tuple[HornWitnessExtractionRejection, ...]]:
     body = tuple(_parse_atom(item) for item in seed.body_atoms)
     head = _parse_atom(seed.head_atom)
     conjecture, _ = _build_rule(body, head)
@@ -155,6 +226,7 @@ def _verified_counterexamples(
         and item.countermodel_digest is not None
     }
     witnesses = []
+    rejections = []
     for context in refinement_contexts:
         evidence = evidence_by_context.get(context.context_id)
         if evidence is None:
@@ -173,7 +245,9 @@ def _verified_counterexamples(
         digest = _digest(outcome.model_certificate.model_dump(mode="json"))
         if digest != evidence.countermodel_digest:
             continue
-        assignment = _counterexample_assignment(seed, outcome)
+        assignment, rejection = _counterexample_assignment(seed, outcome, context_id=context.context_id)
+        if rejection is not None:
+            rejections.append(rejection)
         if assignment is not None:
             witnesses.append((
                 context.context_id,
@@ -182,7 +256,7 @@ def _verified_counterexamples(
                 outcome.model_certificate.domain_size,
                 outcome.model_certificate,
             ))
-    return tuple(witnesses)
+    return tuple(witnesses), tuple(rejections)
 
 def refine_relational_horn_rules_with_counterexamples(
     training_contexts: tuple[RelationPremiseContext, ...],
@@ -246,10 +320,11 @@ def refine_relational_horn_rules_with_counterexamples(
     selected: dict[str, HornRuleCandidate] = {}
     trace_map: dict[tuple[str, str, str], HornRefinementTrace] = {}
     verified_counterexample_witnesses = 0
+    witness_extraction_rejections = []
 
     for seed in counterexample_seeds:
         seed_atom = seed.body_atoms[0]
-        witnesses = _verified_counterexamples(
+        witnesses, rejections = _verified_counterexamples(
             seed,
             refinement_contexts,
             max_resolution_steps=max_resolution_steps,
@@ -258,6 +333,7 @@ def refine_relational_horn_rules_with_counterexamples(
             max_model_interpretations=max_model_interpretations,
             max_model_assignment_checks=max_model_assignment_checks,
         )
+        witness_extraction_rejections.extend(rejections)
         if not witnesses:
             continue
         verified_counterexample_witnesses += len(witnesses)
@@ -357,6 +433,7 @@ def refine_relational_horn_rules_with_counterexamples(
         refinement_candidates_examined=expanded.examined_candidates,
         refined_candidates=candidates,
         refinement_traces=traces,
+        witness_extraction_rejections=tuple(witness_extraction_rejections),
         blind_verified=sum(c.status == "held_out_verified" for c in candidates),
         blind_refuted=sum(c.status == "held_out_refuted" for c in candidates),
         blind_unknown=sum(c.status == "held_out_unknown" for c in candidates),

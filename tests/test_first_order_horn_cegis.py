@@ -4,8 +4,16 @@ from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
 )
 from model_council.engine.first_order_horn_cegis import (
+    _counterexample_assignment,
     refine_relational_horn_rules_with_counterexamples,
 )
+from model_council.engine.first_order_horn_rule_induction import HornRuleCandidate
+from model_council.engine.first_order_model_finder import (
+    FiniteFunctionInterpretation,
+    FiniteModelCertificate,
+    FiniteModelVerification,
+)
+from model_council.engine.first_order_resolution_search import FirstOrderEntailmentResult
 from model_council.engine.first_order_logic import (
     FirstOrderFormula,
     forall,
@@ -118,3 +126,58 @@ def test_blind_holdout_is_reported_but_never_becomes_a_refinement_source():
     assert tuple(item.context_id for item in matching.holdout_evidence) == (
         "blind-negative",
     )
+
+
+
+def test_dependent_skolem_function_is_rejected_with_structured_diagnostic():
+    candidate = HornRuleCandidate.model_construct(
+        rule_id="candidate",
+        body_atoms=("R(x)",),
+        head_atom="S(x)",
+        variables=("x",),
+        conjecture_digest="a" * 64,
+        training_supports=(),
+        holdout_evidence=(),
+        status="held_out_refuted",
+        assurance="test fixture",
+    )
+    model = FiniteModelCertificate(
+        input_digest="b" * 64,
+        domain_size=2,
+        functions=(
+            FiniteFunctionInterpretation(
+                symbol="skolem_0",
+                arity=1,
+                values=(0, 1),
+            ),
+        ),
+        predicates=(),
+    )
+    outcome = FirstOrderEntailmentResult.model_construct(
+        status="not_entailed_verified",
+        model_certificate=model,
+        model_verification=FiniteModelVerification(
+            valid=True,
+            checked_clauses=1,
+            checked_assignments=2,
+            reason="synthetic verified fixture",
+        ),
+        standardized_variable_bindings=(("v_0", "x"),),
+        skolem_bindings=(("skolem_0", "v_0"),),
+        skolem_dependencies=(("skolem_0", ("v_1",)),),
+    )
+
+    assignment, rejection = _counterexample_assignment(
+        candidate, outcome, context_id="dependent-skolem-context"
+    )
+
+    assert assignment is None
+    assert rejection is not None
+    assert rejection.candidate_digest == candidate.conjecture_digest
+    assert rejection.context_id == "dependent-skolem-context"
+    assert rejection.reason == (
+        "dependent_skolem_function_not_supported_for_rule_witness"
+    )
+    assert rejection.skolem_symbol == "skolem_0"
+    assert rejection.dependency_variables == ("v_1",)
+    assert rejection.expected_arity == rejection.actual_arity == 1
