@@ -67,6 +67,15 @@ def _digest(value: object) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _candidate_id(
+    left_relation: str, right_relation: str, result_relation: str
+) -> str:
+    """Return an unambiguous stable ID independent of predicate punctuation."""
+    return "binary-composition:" + _digest(
+        [left_relation, right_relation, result_relation]
+    )
+
+
 def _predicate_arities(
     premises: tuple[FirstOrderFormula, ...],
 ) -> dict[str, set[int]]:
@@ -214,9 +223,8 @@ def discover_binary_relation_compositions(
 
                 results.append(
                     BinaryCompositionCandidate(
-                        conjecture_id=(
-                            f"binary-composition:{left_relation},"
-                            f"{right_relation}->{result_relation}"
+                        conjecture_id=_candidate_id(
+                            left_relation, right_relation, result_relation
                         ),
                         left_relation=left_relation,
                         right_relation=right_relation,
