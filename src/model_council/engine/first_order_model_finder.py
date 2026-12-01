@@ -276,6 +276,84 @@ def verify_finite_model(
         )
 
 
+def _enumerate_domain(
+    clauses: tuple[Clause, ...],
+    digest: str,
+    domain_size: int,
+    descriptors: list[tuple[str, str, int]],
+    *,
+    max_interpretations: int,
+    max_assignment_checks: int,
+    candidates_checked: int,
+) -> tuple[FiniteModelCertificate | None, int, bool, bool]:
+    chosen_functions: dict[tuple[str, int], tuple[int, ...]] = {}
+    chosen_predicates: dict[tuple[str, int], tuple[bool, ...]] = {}
+    found: FiniteModelCertificate | None = None
+    exhausted = False
+    assignment_budget_exceeded = False
+
+    def visit(position: int) -> None:
+        nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded
+        if found is not None or exhausted:
+            return
+        if position == len(descriptors):
+            if candidates_checked >= max_interpretations:
+                exhausted = True
+                return
+            candidates_checked += 1
+            holds, _, assignment_budget_exceeded = _clauses_hold(
+                clauses,
+                chosen_functions,
+                chosen_predicates,
+                domain_size,
+                max_assignment_checks=max_assignment_checks,
+            )
+            if assignment_budget_exceeded:
+                exhausted = True
+                return
+            if holds:
+                found = FiniteModelCertificate(
+                    input_digest=digest,
+                    domain_size=domain_size,
+                    functions=tuple(
+                        FiniteFunctionInterpretation(
+                            symbol=symbol, arity=arity, values=values
+                        )
+                        for (symbol, arity), values
+                        in sorted(chosen_functions.items())
+                    ),
+                    predicates=tuple(
+                        FinitePredicateInterpretation(
+                            symbol=symbol, arity=arity, truth_table=values
+                        )
+                        for (symbol, arity), values
+                        in sorted(chosen_predicates.items())
+                    ),
+                )
+            return
+
+        kind, symbol, arity = descriptors[position]
+        table_size = domain_size ** arity
+        key = (symbol, arity)
+        if kind == "function":
+            for table in itertools.product(range(domain_size), repeat=table_size):
+                chosen_functions[key] = tuple(table)
+                visit(position + 1)
+                if found is not None or exhausted:
+                    break
+            chosen_functions.pop(key, None)
+        else:
+            for table in itertools.product((False, True), repeat=table_size):
+                chosen_predicates[key] = tuple(table)
+                visit(position + 1)
+                if found is not None or exhausted:
+                    break
+            chosen_predicates.pop(key, None)
+
+    visit(0)
+    return found, candidates_checked, exhausted, assignment_budget_exceeded
+
+
 def find_finite_first_order_model(
     clauses: tuple[Clause, ...],
     *,
@@ -315,76 +393,17 @@ def find_finite_first_order_model(
             for symbol, arity in predicate_signatures
         ]
         descriptors.sort(key=lambda item: (item[0], item[1], item[2]))
-        chosen_functions: dict[tuple[str, int], tuple[int, ...]] = {}
-        chosen_predicates: dict[tuple[str, int], tuple[bool, ...]] = {}
-        found: FiniteModelCertificate | None = None
-        exhausted = False
-        assignment_budget_exceeded = False
-
-        def visit(position: int) -> None:
-            nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded
-            if found is not None or exhausted:
-                return
-            if position == len(descriptors):
-                if candidates_checked >= max_interpretations:
-                    exhausted = True
-                    return
-                candidates_checked += 1
-                holds, _, assignment_budget_exceeded = _clauses_hold(
-                    clauses,
-                    chosen_functions,
-                    chosen_predicates,
-                    domain_size,
-                    max_assignment_checks=max_assignment_checks,
-                )
-                if assignment_budget_exceeded:
-                    exhausted = True
-                    return
-                if holds:
-                    found = FiniteModelCertificate(
-                        input_digest=digest,
-                        domain_size=domain_size,
-                        functions=tuple(
-                            FiniteFunctionInterpretation(
-                                symbol=symbol, arity=arity, values=values
-                            )
-                            for (symbol, arity), values
-                            in sorted(chosen_functions.items())
-                        ),
-                        predicates=tuple(
-                            FinitePredicateInterpretation(
-                                symbol=symbol, arity=arity, truth_table=values
-                            )
-                            for (symbol, arity), values
-                            in sorted(chosen_predicates.items())
-                        ),
-                    )
-                return
-
-            kind, symbol, arity = descriptors[position]
-            table_size = domain_size ** arity
-            if kind == "function":
-                tables = itertools.product(
-                    range(domain_size), repeat=table_size
-                )
-                key = (symbol, arity)
-                for table in tables:
-                    chosen_functions[key] = tuple(table)
-                    visit(position + 1)
-                    if found is not None or exhausted:
-                        break
-                chosen_functions.pop(key, None)
-            else:
-                tables = itertools.product((False, True), repeat=table_size)
-                key = (symbol, arity)
-                for table in tables:
-                    chosen_predicates[key] = tuple(table)
-                    visit(position + 1)
-                    if found is not None or exhausted:
-                        break
-                chosen_predicates.pop(key, None)
-
-        visit(0)
+        found, candidates_checked, exhausted, assignment_budget_exceeded = (
+            _enumerate_domain(
+                clauses,
+                digest,
+                domain_size,
+                descriptors,
+                max_interpretations=max_interpretations,
+                max_assignment_checks=max_assignment_checks,
+                candidates_checked=candidates_checked,
+            )
+        )
         if found is not None:
             return FiniteModelSearchResult(
                 status="model_found",
@@ -396,18 +415,15 @@ def find_finite_first_order_model(
                 ),
             )
         if exhausted:
+            reason = (
+                "The clause-assignment budget was reached."
+                if assignment_budget_exceeded
+                else "The interpretation budget was reached."
+            )
             return FiniteModelSearchResult(
                 status="budget_exhausted",
                 candidates_checked=candidates_checked,
-                assurance=(
-                    (
-                        "The clause-assignment budget was reached. No conclusion "
-                        "about satisfiability follows."
-                        if assignment_budget_exceeded
-                        else "The interpretation budget was reached. No conclusion "
-                        "about satisfiability follows."
-                    )
-                ),
+                assurance=reason + " No conclusion about satisfiability follows.",
             )
 
     return FiniteModelSearchResult(
