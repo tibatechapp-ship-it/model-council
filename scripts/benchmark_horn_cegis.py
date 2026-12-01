@@ -146,7 +146,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 2,
+        "schema_version": 3,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -163,6 +163,10 @@ def main() -> None:
                 **one_metrics,
                 "candidate_shapes_examined": one_atom.examined_candidates,
                 "training_entailment_checks": one_atom.training_entailment_checks,
+                "training_support_resolution_steps": one_atom.training_support_resolution_steps,
+                "training_support_model_search_interpretations": one_atom.training_support_model_search_interpretations,
+                "training_support_model_search_assignment_checks": one_atom.training_support_model_search_assignment_checks,
+                "training_support_model_verification_assignment_checks": one_atom.training_support_model_verification_assignment_checks,
                 "holdout_resolution_steps": one_atom.holdout_resolution_steps,
                 "holdout_model_assignment_checks": one_atom.holdout_model_assignment_checks,
                 "accepted_candidates": one_atom.generated_candidates,
@@ -181,6 +185,10 @@ def main() -> None:
                 **full_metrics,
                 "candidate_shapes_examined": full_search.examined_candidates,
                 "training_entailment_checks": full_search.training_entailment_checks,
+                "training_support_resolution_steps": full_search.training_support_resolution_steps,
+                "training_support_model_search_interpretations": full_search.training_support_model_search_interpretations,
+                "training_support_model_search_assignment_checks": full_search.training_support_model_search_assignment_checks,
+                "training_support_model_verification_assignment_checks": full_search.training_support_model_verification_assignment_checks,
                 "holdout_resolution_steps": full_search.holdout_resolution_steps,
                 "holdout_model_assignment_checks": full_search.holdout_model_assignment_checks,
                 "accepted_candidates": full_search.generated_candidates,
@@ -203,6 +211,10 @@ def main() -> None:
                 ),
                 "accepted_candidates": len(guided.refined_candidates),
                 "training_entailment_checks": guided.training_entailment_checks,
+                "training_support_resolution_steps": guided.training_support_resolution_steps,
+                "training_support_model_search_interpretations": guided.training_support_model_search_interpretations,
+                "training_support_model_search_assignment_checks": guided.training_support_model_search_assignment_checks,
+                "training_support_model_verification_assignment_checks": guided.training_support_model_verification_assignment_checks,
                 "holdout_resolution_steps": guided.holdout_resolution_steps,
                 "holdout_model_assignment_checks": guided.holdout_model_assignment_checks,
                 "counterexample_replay_resolution_steps": (
@@ -228,7 +240,7 @@ def main() -> None:
         "interpretation_limits": [
             "Synthetic finite benchmark; not evidence of broad scientific superiority.",
             (
-                "Aggregate proof-work counters include induction entailment checks, "
+                "Proof-work counters now include support-minimization resolution steps, finite-model interpretations and assignment checks, plus induction and holdout work. "
                 "holdout resolution steps, verified holdout model assignments, "
                 "and CEGIS counterexample replay work. They are reported as "
                 "separate primitive counts and are not dimensionally interchangeable."
