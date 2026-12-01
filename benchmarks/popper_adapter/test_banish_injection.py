@@ -10,6 +10,7 @@ its single solve iterator is suspended at the target model. The post-injection
 enumeration continues on that SAME iterator; it never calls get_prog() twice
 on one generator.
 """
+
 from __future__ import annotations
 
 import argparse
