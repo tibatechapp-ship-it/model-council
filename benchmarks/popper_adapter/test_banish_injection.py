@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 
@@ -67,7 +67,7 @@ def run_experiment(target_index: int = 0) -> dict[str, Any]:
     if target_index < 0:
         raise ValueError("target_index must be non-negative")
 
-    with tempfile.TemporaryDirectory(prefix="popper-banish-") as temp_dir:
+    with TemporaryDirectory(prefix="popper-banish-") as temp_dir:
         bias_path = Path(temp_dir) / "bias.pl"
         bias_path.write_text(SYNTHETIC_BIAS, encoding="utf-8")
 
