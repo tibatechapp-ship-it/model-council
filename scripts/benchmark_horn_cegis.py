@@ -439,7 +439,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 10,
+        "schema_version": 11,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
