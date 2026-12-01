@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.popper_adapter.domain2_candidate_audit import (
-    CASES, VARIABLES, ATOMS, candidate_universe, _as_rule,
+    CASES,
+    VARIABLES,
+    _as_rule,
+    candidate_universe,
 )
 
 EXPECTED_COUNTS = {"B": 1, "C": 0, "D": 5}
