@@ -272,7 +272,7 @@ def main() -> None:
                 task_blind,
                 variable_pool=task_variable_pool,
                 min_training_contexts=2,
-                max_candidates=512,
+                max_candidates=4_096,
                 max_entailment_checks=128,
                 max_resolution_steps=2_000,
                 max_clauses=1_000,
