@@ -87,8 +87,16 @@ def test_holdout_countermodel_refutes_a_training_derived_rule():
     holdout = RelationPremiseContext(
         context_id="holdout-open",
         premises=(
-            predicate("R", function("a"), function("b")),
-            predicate("S", function("a"), function("b")),
+            forall("x", forall("y", predicate("R", x, y))),
+            forall(
+                "x",
+                forall(
+                    "y",
+                    FirstOrderFormula(
+                        operator="not", operands=(predicate("S", x, y),)
+                    ),
+                ),
+            ),
         ),
     )
     report = induce_relational_horn_rules(
