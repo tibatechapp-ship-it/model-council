@@ -7,7 +7,10 @@ from model_council.engine.first_order_horn_cegis import (
     _counterexample_assignment,
     refine_relational_horn_rules_with_counterexamples,
 )
-from model_council.engine.first_order_horn_rule_induction import HornRuleCandidate
+from model_council.engine.first_order_horn_rule_induction import (
+    HornRuleCandidate,
+    generate_relational_horn_candidate_shapes,
+)
 from model_council.engine.first_order_logic import (
     FirstOrderFormula,
     forall,
@@ -87,6 +90,15 @@ def _run(blind_context):
 
 def test_verified_counterexample_guides_body_atom_refinement():
     report = _run(_context("blind-a"))
+    exhaustive_shape_count = len(
+        generate_relational_horn_candidate_shapes(
+            (_context("train-a"), _context("train-b")),
+            variable_pool=("x", "y"),
+            max_body_atoms=2,
+            max_candidates=256,
+        )
+    )
+    assert 0 < report.refinement_candidates_examined < exhaustive_shape_count
     assert report.verified_counterexamples == 4
     refined = next(
         item
