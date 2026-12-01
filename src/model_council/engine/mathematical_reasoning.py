@@ -277,7 +277,7 @@ def build_reasoning_plan(
 
 
 class ProofObligation(BaseModel):
-    """One explicit claim that must be discharged to complete a proof."""
+    """One explicit claim with submitted evidence, not verified-proof state."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -290,7 +290,7 @@ class ProofObligation(BaseModel):
     @model_validator(mode="after")
     def validate_evidence(self) -> ProofObligation:
         if self.status == "evidence_submitted" and not self.evidence_ref:
-            raise ValueError("Submitted evidence require an evidence reference.")
+            raise ValueError("Submitted evidence requires a reference.")
         if self.status != "evidence_submitted" and self.evidence_ref is not None:
             raise ValueError("Only evidence-submitted obligations may carry evidence.")
         if self.obligation_id in self.depends_on:
@@ -301,7 +301,7 @@ class ProofObligation(BaseModel):
 
 
 class ProofObligationGraph(BaseModel):
-    """Validated directed acyclic graph of proof obligations."""
+    """Validated DAG; evidence references are not verified proof certificates."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -327,7 +327,7 @@ class ProofObligationGraph(BaseModel):
                 ]
                 if unresolved:
                     raise ValueError(
-                        "A evidence-submitted obligation cannot depend on unresolved "
+                        "An evidence-submitted obligation cannot depend on unresolved "
                         f"obligations: {sorted(unresolved)}"
                     )
 
