@@ -3,6 +3,16 @@
 from model_council.engine.agents import AgentManager, GovernanceReport
 from model_council.engine.config import DeliberationConfig
 from model_council.engine.council import Council, CouncilMember
+from model_council.engine.dpll_search import (
+    CNFProblem,
+    FormulaEntailmentResult,
+    LogicClause,
+    LogicLiteral,
+    SATSearchResult,
+    SearchEvent,
+    check_formula_entailment,
+    solve_cnf,
+)
 from model_council.engine.execution import (
     ExecutionLedger,
     ExecutionSnapshot,
@@ -16,6 +26,23 @@ from model_council.engine.execution_controller import (
 from model_council.engine.execution_store import (
     ExecutionStoreError,
     SQLiteExecutionStore,
+)
+from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
+    FirstOrderLiteral,
+    ResolutionInference,
+    Term,
+    UnificationResult,
+    apply_formula_substitution,
+    apply_term_substitution,
+    exists,
+    forall,
+    free_variables,
+    function,
+    predicate,
+    resolve_first_order_clauses,
+    unify_terms,
+    variable,
 )
 from model_council.engine.intelligence import (
     ExpertRole,
@@ -40,7 +67,6 @@ from model_council.engine.orchestration import (
     build_council_from_plan,
     validate_management_plan,
 )
-from model_council.engine.planning import propose_management_plan
 from model_council.engine.mathematical_logic import (
     EntailmentResult,
     LogicFormula,
@@ -71,6 +97,7 @@ from model_council.engine.mathematical_reasoning import (
     match_theorems,
     propose_strategies,
 )
+from model_council.engine.planning import propose_management_plan
 from model_council.engine.project_memory import ProjectMemoryStore
 from model_council.engine.specialist_runtime import (
     SpecialistResult,
@@ -78,6 +105,16 @@ from model_council.engine.specialist_runtime import (
     SpecialistRuntime,
     SymbolicMathRequest,
     ToolObservation,
+)
+from model_council.engine.resolution_proofs import (
+    FormulaProofResult,
+    ResolutionCertificate,
+    ResolutionSearchResult,
+    ResolutionStep,
+    ResolutionVerification,
+    build_resolution_refutation,
+    prove_formula_entailment,
+    verify_resolution_refutation,
 )
 from model_council.engine.results import (
     CritiqueTurn,
@@ -88,6 +125,37 @@ from model_council.engine.results import (
 
 __all__ = [
     "AgentManager",
+    "FirstOrderFormula",
+    "FirstOrderLiteral",
+    "ResolutionInference",
+    "Term",
+    "UnificationResult",
+    "apply_formula_substitution",
+    "apply_term_substitution",
+    "exists",
+    "forall",
+    "free_variables",
+    "function",
+    "predicate",
+    "resolve_first_order_clauses",
+    "unify_terms",
+    "variable",
+    "FormulaProofResult",
+    "ResolutionCertificate",
+    "ResolutionSearchResult",
+    "ResolutionStep",
+    "ResolutionVerification",
+    "build_resolution_refutation",
+    "prove_formula_entailment",
+    "verify_resolution_refutation",
+    "CNFProblem",
+    "FormulaEntailmentResult",
+    "LogicClause",
+    "LogicLiteral",
+    "SATSearchResult",
+    "SearchEvent",
+    "check_formula_entailment",
+    "solve_cnf",
     "EntailmentResult",
     "LogicFormula",
     "TruthRow",
