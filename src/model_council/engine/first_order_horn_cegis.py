@@ -75,6 +75,10 @@ class CounterexampleGuidedHornReport(BaseModel):
     blind_refuted: int = Field(ge=0)
     blind_unknown: int = Field(ge=0)
     training_entailment_checks: int = Field(ge=0)
+    training_support_resolution_steps: int = Field(default=0, ge=0)
+    training_support_model_search_interpretations: int = Field(default=0, ge=0)
+    training_support_model_search_assignment_checks: int = Field(default=0, ge=0)
+    training_support_model_verification_assignment_checks: int = Field(default=0, ge=0)
     holdout_resolution_steps: int = Field(ge=0)
     holdout_model_assignment_checks: int = Field(ge=0)
     counterexample_replay_resolution_steps: int = Field(ge=0)
@@ -524,6 +528,21 @@ def refine_relational_horn_rules_with_counterexamples(
         blind_unknown=sum(c.status == "held_out_unknown" for c in candidates),
         training_entailment_checks=(
             seeds.training_entailment_checks + expanded.training_entailment_checks
+        ),
+        training_support_resolution_steps=(
+            seeds.training_support_resolution_steps + expanded.training_support_resolution_steps
+        ),
+        training_support_model_search_interpretations=(
+            seeds.training_support_model_search_interpretations
+            + expanded.training_support_model_search_interpretations
+        ),
+        training_support_model_search_assignment_checks=(
+            seeds.training_support_model_search_assignment_checks
+            + expanded.training_support_model_search_assignment_checks
+        ),
+        training_support_model_verification_assignment_checks=(
+            seeds.training_support_model_verification_assignment_checks
+            + expanded.training_support_model_verification_assignment_checks
         ),
         holdout_resolution_steps=(
             seeds.holdout_resolution_steps + expanded.holdout_resolution_steps
