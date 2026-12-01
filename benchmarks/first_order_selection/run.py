@@ -92,6 +92,21 @@ CORPUS = {
 
 
 
+STRATEGIES = ("fifo", "weighted")
+EXPECTED_STATUSES = {
+    "direct_ground_refutation": "refutation_found",
+    "linear_first_order_chain": "refutation_found",
+    "two_branch_refutation": "refutation_found",
+    "nested_function_refutation": "refutation_found",
+    "ground_saturation_without_refutation": "no_refutation_found",
+    "irrelevant_clauses_plus_refutation": "refutation_found",
+    "factoring_required_refutation": "refutation_found",
+    "equality_superposition_refutation": "refutation_found",
+    "multi_argument_unification_refutation": "refutation_found",
+    "variable_saturation_without_refutation": "no_refutation_found",
+}
+
+
 def build_chain_case(length: int, noise_count: int = 0) -> tuple:
     """Build a linear first-order refutation with optional unrelated premises."""
     if length < 1 or noise_count < 0:
@@ -120,19 +135,7 @@ for _noise in (4, 12):
     CORPUS[_name] = build_chain_case(4, noise_count=_noise)
     EXPECTED_STATUSES[_name] = "refutation_found"
 
-STRATEGIES = ("fifo", "weighted")
-EXPECTED_STATUSES = {
-    "direct_ground_refutation": "refutation_found",
-    "linear_first_order_chain": "refutation_found",
-    "two_branch_refutation": "refutation_found",
-    "nested_function_refutation": "refutation_found",
-    "ground_saturation_without_refutation": "no_refutation_found",
-    "irrelevant_clauses_plus_refutation": "refutation_found",
-    "factoring_required_refutation": "refutation_found",
-    "equality_superposition_refutation": "refutation_found",
-    "multi_argument_unification_refutation": "refutation_found",
-    "variable_saturation_without_refutation": "no_refutation_found",
-}
+
 
 
 def run_sample(
@@ -267,9 +270,15 @@ def main() -> None:
             "memory_metric": "tracemalloc peak Python allocations; not process RSS",
         },
         "corpus_size": len(CORPUS),
-        "corpus_notice": "Public deterministic challenge/tuning corpus; not blind or held out.",
+        "corpus_notice": (
+            "Public deterministic challenge/tuning corpus; "
+            "not blind or held out."
+        ),
         "paired_comparison": {
-            "case_time_ratio_definition": "median over paired repeats of FIFO elapsed_ms / weighted elapsed_ms; >1 favors weighted",
+            "case_time_ratio_definition": (
+                "Median paired FIFO elapsed_ms / weighted elapsed_ms; "
+                "values above 1 favor weighted."
+            ),
             "weighted_faster_case_count": wins,
             "weighted_slower_case_count": losses,
             "time_tie_case_count": ties,
