@@ -245,3 +245,125 @@ def test_dependent_skolem_function_is_rejected_with_structured_diagnostic():
     assert rejection.skolem_symbol == "skolem_0"
     assert rejection.dependency_variables == ("v_1",)
     assert rejection.expected_arity == rejection.actual_arity == 1
+
+
+def test_cegis_handles_independently_shaped_guard_and_join_refinements():
+    x, y, z = variable("x"), variable("y"), variable("z")
+
+    def universal(names, formula):
+        for name in reversed(names):
+            formula = forall(name, formula)
+        return formula
+
+    cases = (
+        (
+            "diagonal-guard",
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), predicate("T", x, y)),
+                ),
+            ),
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(
+                        FirstOrderFormula(
+                            operator="and",
+                            operands=(predicate("R", x, y), predicate("S", x, x)),
+                        ),
+                        predicate("T", x, y),
+                    ),
+                ),
+            ),
+            ("R(x,y)", "S(x,x)"),
+            "T(x,y)",
+        ),
+        (
+            "three-variable-join",
+            universal(
+                ("x", "y", "z"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), predicate("T", x, z)),
+                ),
+            ),
+            universal(
+                ("x", "y", "z"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(
+                        FirstOrderFormula(
+                            operator="and",
+                            operands=(predicate("R", x, y), predicate("S", y, z)),
+                        ),
+                        predicate("T", x, z),
+                    ),
+                ),
+            ),
+            ("R(x,y)", "S(y,z)"),
+            "T(x,z)",
+        ),
+    )
+
+    for task_id, seed_rule, target_rule, expected_body, expected_head in cases:
+        negative_context = RelationPremiseContext(
+            context_id=f"{task_id}-refinement",
+            premises=(
+                universal(
+                    ("x", "y"),
+                    predicate("R", x, y),
+                ),
+                universal(
+                    ("x", "y", "z"),
+                    FirstOrderFormula(
+                        operator="not",
+                        operands=(predicate("T", x, y),),
+                    ),
+                ),
+            ),
+        )
+        training = (
+            RelationPremiseContext(
+                context_id=f"{task_id}-train-a",
+                premises=(seed_rule, target_rule),
+            ),
+            RelationPremiseContext(
+                context_id=f"{task_id}-train-b",
+                premises=(seed_rule, target_rule),
+            ),
+        )
+        blind = RelationPremiseContext(
+            context_id=f"{task_id}-blind",
+            premises=(target_rule,),
+        )
+
+        report = refine_relational_horn_rules_with_counterexamples(
+            training_contexts=training,
+            refinement_contexts=(negative_context,),
+            blind_holdout_contexts=(blind,),
+            variable_pool=("x", "y", "z"),
+            max_candidates=512,
+            max_resolution_steps=2_000,
+            max_clauses=1_000,
+            max_model_domain_size=2,
+            max_model_interpretations=500,
+            max_model_assignment_checks=8_000,
+        )
+
+        target = next(
+            item
+            for item in report.refined_candidates
+            if item.body_atoms == expected_body
+            and item.head_atom == expected_head
+        )
+        assert target.status == "held_out_verified"
+        assert report.verified_counterexamples > 0
+        assert any(
+            trace.refined_candidate_digest == target.conjecture_digest
+            and trace.added_body_atom == expected_body[1]
+            and trace.added_atom_truth_at_witness is False
+            for trace in report.refinement_traces
+        )
