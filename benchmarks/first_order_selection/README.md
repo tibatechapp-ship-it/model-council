@@ -24,5 +24,6 @@ the Python/platform/revision metadata and explicit search budgets.
 Do not interpret a single run as proof of superiority. Repeat on the same
 hardware and Python build, compare per-problem results (not only aggregate
 medians), and retain the raw JSON. Timing is intentionally not a CI pass/fail
-threshold because shared runners are noisy. CI tests correctness and strategy
-selection; benchmark measurements must be run and reviewed separately.
+threshold because shared runners are noisy. CI runs a short smoke comparison
+and preserves its raw JSON artifact; longer repeated measurements should still
+be run and reviewed separately on a stable machine before drawing conclusions.
