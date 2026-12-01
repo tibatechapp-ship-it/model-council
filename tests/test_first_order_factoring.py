@@ -7,6 +7,7 @@ from model_council.engine.first_order_logic import (
 )
 from model_council.engine.first_order_factoring import (
     factor_first_order_clause,
+    has_first_order_factoring_opportunity,
     verify_first_order_factoring_inference,
 )
 from model_council.engine.first_order_resolution_search import (
@@ -86,3 +87,32 @@ def test_resolution_search_uses_factoring_for_classic_unsatisfiable_set():
     )
     assert verified.valid
     assert verified.checked_steps == len(result.certificate.steps)
+
+
+
+def test_factoring_opportunity_predicate_matches_generated_factor_presence():
+    cases = (
+        (lit("P", variable("x")), lit("P", function("a"))),
+        (lit("P", variable("x")), lit("P", variable("y"), negated=True)),
+        (lit("P", function("a")), lit("P", function("b"))),
+        (
+            lit("P", variable("x")),
+            lit("P", function("a")),
+            lit("Q", variable("x"), negated=True),
+            lit("Q", function("a")),
+        ),
+    )
+    for clause in cases:
+        assert has_first_order_factoring_opportunity(clause) is bool(
+            factor_first_order_clause(clause)
+        )
+
+
+def test_factoring_opportunity_detects_factor_without_materializing_all_results():
+    clause = (
+        lit("P", variable("x")),
+        lit("P", function("a")),
+        lit("Q", variable("y")),
+        lit("Q", function("b")),
+    )
+    assert has_first_order_factoring_opportunity(clause)
