@@ -14,7 +14,7 @@ def test_identity_rule_is_valid_with_empty_premise_theory():
     result = check_entailment([], rule([["x", "y"]], ["x", "y"]))
     assert result["status"] == "valid_bounded"
     assert result["domain_sizes"] == [1, 2, 3]
-    assert result["premise_models_examined"] == 1 + 16 + 512
+    assert result["premise_models_examined"] == 2 + 16 + 512
 
 
 def test_symmetry_does_not_follow_from_empty_premises():
