@@ -27,6 +27,9 @@ from model_council.engine.first_order_logic import (
     predicate,
     variable,
 )
+from model_council.engine.first_order_resolution_search import (
+    prove_first_order_entailment,
+)
 
 
 def context(
@@ -364,6 +367,7 @@ def main() -> None:
     one_atom = one_atom_runs[0]
     full_search = full_search_runs[0]
     guided = guided_runs[0]
+    x, y = variable("x"), variable("y")
     core_blind_seed = forall(
         "x",
         forall(
