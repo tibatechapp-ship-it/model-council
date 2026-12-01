@@ -103,3 +103,15 @@ entailment, support minimization, Horn induction, and CEGIS benchmark reports.
 Python object/runtime overhead and machine-level instruction counts remain
 unmeasured. Wall-clock timing remains a separate empirical measurement. No claim
 of complete computational cost accounting is made.
+
+
+## Structural benchmark scope
+
+The benchmark's schema v7 retains the five-run one-atom/two-atom/CEGIS
+comparison and adds two separate five-run synthetic probes: a diagonal guard
+and a reverse-edge guard. Each probe uses its own training, refinement, and
+blind-holdout contexts, checks repeated experiment-digest determinism, and
+reports target discovery and guided-generation counts. These are structurally
+different hand-designed tests, not an external or independently curated
+benchmark corpus. Broad efficiency claims still require a larger suite of
+independently authored problem families and external reference cases.
