@@ -127,19 +127,36 @@ def _nnf(
 
     if op == "not":
         return _nnf(
-            formula.operands[0], not negated, environment, fresh_names, standardized, standardized_bindings
+            formula.operands[0],
+            not negated,
+            environment,
+            fresh_names,
+            standardized,
+            standardized_bindings,
         )
 
     if op == "implies":
         left, right = formula.operands
         if negated:
             return _And((
-                _nnf(left, False, environment, fresh_names, standardized, standardized_bindings),
-                _nnf(right, True, environment, fresh_names, standardized, standardized_bindings),
+                _nnf(
+                    left, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    right, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             ))
         return _Or((
-            _nnf(left, True, environment, fresh_names, standardized, standardized_bindings),
-            _nnf(right, False, environment, fresh_names, standardized, standardized_bindings),
+            _nnf(
+                left, True, environment, fresh_names, standardized,
+                standardized_bindings,
+            ),
+            _nnf(
+                right, False, environment, fresh_names, standardized,
+                standardized_bindings,
+            ),
         ))
 
     if op == "iff":
@@ -147,29 +164,56 @@ def _nnf(
         if negated:
             return _Or((
                 _And((
-                    _nnf(left, False, environment, fresh_names, standardized, standardized_bindings),
-                    _nnf(right, True, environment, fresh_names, standardized, standardized_bindings),
+                    _nnf(
+                        left, False, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
+                    _nnf(
+                        right, True, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
                 )),
                 _And((
-                    _nnf(left, True, environment, fresh_names, standardized, standardized_bindings),
-                    _nnf(right, False, environment, fresh_names, standardized, standardized_bindings),
+                    _nnf(
+                        left, True, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
+                    _nnf(
+                        right, False, environment, fresh_names, standardized,
+                        standardized_bindings,
+                    ),
                 )),
             ))
         return _And((
             _Or((
-                _nnf(left, True, environment, fresh_names, standardized, standardized_bindings),
-                _nnf(right, False, environment, fresh_names, standardized, standardized_bindings),
+                _nnf(
+                    left, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    right, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             )),
             _Or((
-                _nnf(right, True, environment, fresh_names, standardized, standardized_bindings),
-                _nnf(left, False, environment, fresh_names, standardized, standardized_bindings),
+                _nnf(
+                    right, True, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
+                _nnf(
+                    left, False, environment, fresh_names, standardized,
+                    standardized_bindings,
+                ),
             )),
         ))
 
     if op in {"and", "or"}:
         use_and = (op == "and") != negated
         children = tuple(
-            _nnf(child, negated, environment, fresh_names, standardized, standardized_bindings)
+            _nnf(
+                child, negated, environment, fresh_names, standardized,
+                standardized_bindings,
+            )
             for child in formula.operands
         )
         return _And(children) if use_and else _Or(children)
@@ -192,6 +236,7 @@ def _nnf(
             nested_environment,
             fresh_names,
             standardized,
+            standardized_bindings,
         )
         existential = (op == "exists") != negated
         return _Exists(fresh, body) if existential else _Forall(fresh, body)
