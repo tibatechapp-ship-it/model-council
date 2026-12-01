@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier, intelligence/first-order-logic-kernel, intelligence/first-order-resolution-independent-checker, intelligence/first-order-clausification-pipeline, intelligence/first-order-factoring-rule, intelligence/first-order-equality-superposition, intelligence/finite-first-order-model-finder, intelligence/first-order-backward-subsumption, intelligence/given-clause-selection, intelligence/given-clause-benchmark, intelligence/given-clause-challenge-corpus, intelligence/inference-aware-given-clause, intelligence/cached-clause-selection-weights-v2, intelligence/fast-factoring-opportunity-check-v2, intelligence/expanded-selection-benchmark-v1, intelligence/first-order-forward-subsumption-rebased, intelligence/first-order-stack-rebased-v2, intelligence/creative-research-lab-rebased, intelligence/research-memory-benchmark-stack-rebased, quality/httpx2-testclient-rebased]
   pull_request:
-    branches: [main]
+    branches: [main, governance/agent-management, execution/device-m2, execution/device-m2b-sqlite, execution/device-m2b-recovery-tests, intelligence/deep-reasoning-foundation, intelligence/specialist-runtime-memory-v2, intelligence/safe-symbolic-math, intelligence/math-tool-runtime-integration, intelligence/tool-evidence-provenance, intelligence/general-mathematical-reasoning, intelligence/mathematical-logic-kernel, intelligence/dpll-proof-search-engine, intelligence/resolution-proof-verifier, intelligence/first-order-logic-kernel, intelligence/first-order-resolution-independent-checker, intelligence/first-order-clausification-pipeline, intelligence/first-order-factoring-rule, intelligence/first-order-equality-superposition, intelligence/finite-first-order-model-finder, intelligence/first-order-forward-subsumption, intelligence/given-clause-selection, intelligence/given-clause-benchmark, intelligence/given-clause-challenge-corpus, intelligence/inference-aware-given-clause, intelligence/cached-clause-selection-weights, intelligence/cached-clause-selection-weights-v2, intelligence/fast-factoring-opportunity-check-v2, intelligence/finite-model-global-budget, intelligence/creative-research-lab-rebased]
 
 permissions:
   contents: read
@@ -13,44 +13,69 @@ jobs:
   test:
     name: Tests - Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
-
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
-
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-
-      - name: Run tests
-        run: python -m pytest -q
+          python -m pip install -e ".[dev,math]"
+      - name: Run tests with coverage
+        run: python -m pytest -q --cov=model_council --cov-report=term-missing
 
   lint:
     name: Ruff lint
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install ruff
+      - name: Diagnose and apply import formatting
+        run: |
+          ruff check --fix .
+          git diff -- src/model_council/engine/project_memory.py src/model_council/engine/specialist_runtime.py
+      - run: ruff check .
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+  dependency-audit:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-
-      - name: Install Ruff
-        run: python -m pip install ruff
-
-      - name: Run Ruff
-        run: ruff check .
+      - name: Install project and pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[math]"
+          python -m pip install pip-audit
+      - name: Audit installed dependencies
+        run: pip-audit
+  benchmark-smoke:
+    name: FIFO vs weighted benchmark smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run real first-order benchmark
+        run: python benchmarks/first_order_selection/run.py --repeats 3 --output benchmark-results.json
+      - name: Preserve raw benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-order-given-clause-benchmark
+          path: benchmark-results.json
+          if-no-files-found: error

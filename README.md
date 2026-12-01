@@ -30,14 +30,14 @@ A single model answer is a claim. A council answer is *evidence about claims*:
 
 The 0.1.0 foundation (Pydantic domain models + CLI skeleton) is now a complete deliberation framework:
 
-- **Four-phase deliberation protocol** - POSITION -> CRITIQUE -> REVISE -> VOTE, with 0-5 configurable rounds.
+- **Four-phase deliberation protocol** - POSITION -> CRITIQUE -> REVISE -> VOTE, with 0-5 configurable rounds; councils are limited to ten members.
 - **Pseudonymised cross-critique** - members review `[Member A/B/C]`, never brand names, so popularity cannot bias review.
-- **Weighted Borda voting** - self-votes impossible, partial ballots handled, ties broken by consensus with the council, everything visible in the result.
+- **Weighted Borda voting** - self-votes impossible, partial ballots handled, positive-score ties broken transparently; councils with fewer than three members do not receive an artificial winner.
 - **Structured disagreement analysis** - token-Jaccard similarity matrix, clustering, per-pair severity, member-reported axes.
 - **Six providers** - OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama (local), plus the deterministic offline Echo council (no API keys needed, ever).
-- **REST API** - FastAPI service with OpenAPI docs, bounded in-memory store, Markdown transcript endpoint.
+- **REST API** - FastAPI service with API-key authentication, process-local rate/concurrency limits, bounded in-memory store, and Markdown transcript endpoint.
 - **Full CLI** - `providers`, `ask`, `deliberate`, `demo`, `serve` with JSON mode and transcript export.
-- **69 tests, ruff-clean, CI across Python 3.10-3.13.**
+- **Offline test suite, Ruff lint, Python 3.10-3.14 CI, coverage reporting, and pip-audit dependency scanning.**
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
@@ -107,23 +107,27 @@ Failure semantics: a member that errors in any phase is recorded (phase, message
 ## REST API
 
 ```bash
-model-council serve --host 0.0.0.0 --port 8000
+export MODEL_COUNCIL_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+model-council serve --host 127.0.0.1 --port 8000
 ```
 
 ```bash
 curl -s localhost:8000/health
-curl -s localhost:8000/v1/providers
+curl -s -H "X-API-Key: $MODEL_COUNCIL_API_KEY" localhost:8000/v1/providers
 curl -s -X POST localhost:8000/v1/deliberations \
+     -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
      -H 'content-type: application/json' \
      -d '{"question": "Should we adopt weekly council reviews?", "rounds": 1}'
-curl -s localhost:8000/v1/deliberations/<id>/transcript.md -o transcript.md
+curl -s -H "X-API-Key: $MODEL_COUNCIL_API_KEY" \
+     localhost:8000/v1/deliberations/<id>/transcript.md -o transcript.md
 ```
 
-Interactive OpenAPI docs ship at `/docs`. Credentials are read from the **server environment only** - never from request bodies, never echoed in responses.
+OpenAPI and interactive docs routes are disabled in this minimal authenticated deployment. Credentials are read from the **server environment only** - never from request bodies, never echoed in responses.
 
 ## Security and responsible use
 
-- **Credentials**: providers read keys from environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Keys are never logged, never stored in results, never sent anywhere except the provider endpoint.
+- **Credentials**: provider keys are sent only to their provider endpoints; Gemini uses the `x-goog-api-key` header. Provider URLs, response bodies, and exception details are redacted from errors and transcripts.
+- **API access**: all API routes except `/health` require `X-API-Key`; configure `MODEL_COUNCIL_API_KEY` (at least 32 characters). Requests are rate-limited and deliberations are concurrency- and token-budget-limited.
 - **Model output is untrusted data.** Transcripts and answers are reproduced verbatim for audit, not executed. MODEL-COUNCIL never runs model-generated commands.
 - **No hidden consensus**: agreement is reported as a lexical similarity heuristic and labelled as such. The `EchoProvider` is a deterministic test double - never present its output as real model output.
 - **Data retention**: the API store is bounded and process-local by design; there is no database by default.
@@ -133,11 +137,11 @@ Interactive OpenAPI docs ship at `/docs`. Credentials are read from the **server
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest -q          # 69 tests, fully offline
+python -m pytest -q --cov=model_council --cov-report=term-missing
 ruff check .                 # lint (E, F, I, B, UP)
 ```
 
-CI runs the suite on Python 3.10/3.11/3.12/3.13 plus a Ruff job - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+CI runs tests on Python 3.10-3.14, reports coverage, runs Ruff, and audits dependencies with pip-audit - see [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Project layout
 
@@ -145,11 +149,11 @@ CI runs the suite on Python 3.10/3.11/3.12/3.13 plus a Ruff job - see [.github/w
 src/model_council/
 ├── domain/       # legacy v0.1 Pydantic models (kept for compatibility)
 ├── providers/    # base + registry + 6 providers (+ deterministic echo)
-├── engine/       # config, protocol, voting, disagreement, transcripts, Council facade
+├── engine/       # config, protocol, voting, evidence retrieval, disagreement, transcripts
 ├── api/          # FastAPI app, schemas, bounded in-memory store
 └── cli/          # argparse CLI + terminal rendering
-tests/            # 69 offline tests across all layers
-docs/             # architecture, protocol, providers, API, CLI references
+tests/            # offline tests across all layers
+docs/             # architecture, protocol, evidence, providers, API, CLI references
 examples/         # runnable scripts
 ```
 

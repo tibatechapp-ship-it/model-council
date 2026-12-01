@@ -98,12 +98,15 @@ Parsing rules:
 
 With `n` council members, a ballot's first-ranked member earns `n-2`
 points, the next `n-3`, ... down to 0. Each voter's points are multiplied
-by the voter's `weight` (default 1.0). Highest weighted total wins.
+by the voter's `weight` (default 1.0). A winner is declared only when at
+least three members are active and the highest weighted total is positive.
+A two-member council has no positive Borda score and therefore returns
+`winner = null`; lexical similarity and stable ordering must not manufacture
+a winner from a zero-point tie.
 
-Tie-breaking (in order): (1) similarity to the rest of the council
-(mean Jaccard of the leader's final answer against the others), (2)
-stable member order. Both are deterministic and flagged
-(`tally.tie_broken`).
+For a positive-score tie, tie-breaking is (1) similarity to the rest of the
+council (mean Jaccard), then (2) stable member order. A zero-score tie is
+not tie-broken and has no winner.
 
 **Guarantee:** self-votes are structurally impossible - the vote prompt
 only contains other members' answers, and the tally rejects any
@@ -128,8 +131,10 @@ self-reference.
 | --- | --- |
 | Member fails in any phase | Recorded in `result.errors` (phase + message), member excluded from later phases, session continues |
 | All members fail | `status = failed`, no winner declared |
-| Some members fail | `status = partial`, survivors complete the protocol |
+| Some members fail | `status = partial`, surviving members continue; fewer than 3 survivors means no Borda winner |
 | Fewer than 2 active members at critique time | Critique/revision skipped, vote skipped, no winner |
+| Fewer than 3 active members at tally time | No Borda winner is declared |
+| More than 10 configured members | Rejected before execution; supported pseudonyms are A-J |
 | Unparsable ballot | Ballot kept with `counted=False` |
 
 ## Limits (stated honestly)
@@ -138,6 +143,8 @@ self-reference.
   shared vocabulary inflates it.
 - Confidence numbers are self-reported by models and are not calibrated
   probabilities.
+- The core protocol supports at most 10 members (pseudonyms A-J); larger
+  councils are rejected before execution.
 - Voting measures *convincingness among council members*, not ground
   truth. Evidence verification (fetching and checking sources) is a
   planned, separate engine stage and is deliberately not simulated here.

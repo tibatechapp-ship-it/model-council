@@ -18,10 +18,24 @@ With real providers (keys via environment variables)::
 """
 
 from model_council.engine import (
+    CandidateMember,
     Council,
     CouncilMember,
     DeliberationConfig,
     DeliberationResult,
+    ExecutionController,
+    ExecutionOutcome,
+    ExecutionStoreError,
+    ManagementPlan,
+    PlanPolicy,
+    PlanRejectedError,
+    PlanValidation,
+    RoleAssignment,
+    SQLiteExecutionStore,
+    TaskProfile,
+    build_council_from_plan,
+    propose_management_plan,
+    validate_management_plan,
 )
 from model_council.providers import (
     ProviderRegistry,
@@ -31,9 +45,23 @@ from model_council.providers import (
 __version__ = "20.0.0"
 
 __all__ = [
+    "CandidateMember",
+    "PlanRejectedError",
+    "build_council_from_plan",
+    "propose_management_plan",
+    "ManagementPlan",
+    "PlanPolicy",
+    "PlanValidation",
+    "RoleAssignment",
+    "TaskProfile",
+    "validate_management_plan",
     "Council",
     "CouncilMember",
     "DeliberationConfig",
+    "ExecutionController",
+    "ExecutionOutcome",
+    "ExecutionStoreError",
+    "SQLiteExecutionStore",
     "DeliberationResult",
     "ProviderRegistry",
     "available_providers",

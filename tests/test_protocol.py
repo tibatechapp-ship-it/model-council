@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from model_council.domain.models import CouncilStatus
@@ -111,7 +113,10 @@ def test_member_failure_degrades_to_partial(exploding_registry):
     assert result.status == CouncilStatus.PARTIAL
     assert len(result.errors) >= 1
     assert result.errors[0].member == "Broken"
-    assert result.winner is not None  # survivors still produce a verdict
+    assert "provider call failed" in result.errors[0].error
+    assert "provider is down" not in result.errors[0].error
+    # Two surviving members cannot produce a positive Borda score.
+    assert result.winner is None
     remaining = set(result.members) - {"Broken"}
     assert remaining
 
@@ -176,6 +181,11 @@ def test_parse_critique_sections():
     assert axes == ["timing of the release", "tail risk"]
 
 
+def test_council_rejects_more_than_ten_members():
+    with pytest.raises(ValueError, match="at most 10"):
+        Council.from_specs(["echo:optimist"] * 11)
+
+
 def test_duplicate_member_names_are_deduplicated():
     council = Council.from_specs(["echo:optimist", "echo:optimist"])
     names = [member.name for member in council.members]
@@ -199,3 +209,47 @@ def test_to_council_result_legacy_adapter():
     assert legacy.status == CouncilStatus.COMPLETED
     assert legacy.responses
     assert legacy.disagreements
+
+
+class _SlowProvider(ModelProvider):
+    name = "slow"
+    label = "deliberately slow test provider"
+    default_model = "slow"
+
+    def complete(self, request: CompletionRequest) -> str:
+        time.sleep(0.25)
+        return "late response that must be discarded"
+
+
+def test_session_deadline_returns_without_waiting_for_slow_provider():
+    from model_council.providers import ProviderRegistry, register_provider
+
+    register_provider(_SlowProvider)
+    try:
+        registry = ProviderRegistry()
+        council = Council(
+            members=[
+                CouncilMember(name="Slow", provider="slow"),
+                CouncilMember(name="Fast one", provider="echo", model="optimist"),
+                CouncilMember(name="Fast two", provider="echo", model="skeptic"),
+            ],
+            config=DeliberationConfig(
+                rounds=0, timeout=5, max_duration_seconds=0.08
+            ),
+            registry=registry,
+        )
+        started = time.monotonic()
+        result = council.deliberate(QUESTION)
+        elapsed = time.monotonic() - started
+        assert elapsed < 0.20
+        assert result.deadline_exceeded is True
+        assert result.status == CouncilStatus.PARTIAL
+        assert any(
+            error.member == "Slow" and "deadline" in error.error
+            for error in result.errors
+        )
+        assert all(turn.member != "Slow" for turn in result.positions)
+    finally:
+        from model_council.providers import PROVIDER_CLASSES
+
+        PROVIDER_CLASSES.pop("slow", None)

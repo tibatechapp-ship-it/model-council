@@ -44,7 +44,8 @@ def post_json(
             )
         except httpx.HTTPError as exc:
             last_error = ProviderRequestError(
-                f"{url} failed: {type(exc).__name__}"
+                "Provider request failed "
+                f"({type(exc).__name__}); endpoint details redacted."
             )
         else:
             if response.status_code < 400:
@@ -52,23 +53,20 @@ def post_json(
                     return response.json()
                 except ValueError as exc:
                     raise ProviderResponseError(
-                        f"{url} returned a non-JSON body "
-                        f"(status {response.status_code})."
+                        f"Provider returned a non-JSON body "
+                        f"(HTTP {response.status_code}); response body redacted."
                     ) from exc
             if response.status_code in _RETRYABLE and attempt < max_retries:
                 time.sleep(1.0 * (attempt + 1))
                 last_error = ProviderRequestError(
-                    f"{url} returned HTTP {response.status_code}"
+                    f"Provider returned retryable HTTP {response.status_code}."
                 )
                 continue
             raise ProviderRequestError(
-                f"{url} returned HTTP {response.status_code}: "
-                f"{_safe_body(response.text)}"
+                f"Provider returned HTTP {response.status_code}; "
+                "response body and endpoint details redacted."
             )
-    raise last_error or ProviderRequestError(f"{url} failed")  # pragma: no cover
+    raise last_error or ProviderRequestError(
+        "Provider request failed."
+    )  # pragma: no cover
 
-
-def _safe_body(text: str, limit: int = 300) -> str:
-    """Truncate provider error bodies; they are untrusted input."""
-    flat = " ".join(text.split())
-    return flat[:limit]
