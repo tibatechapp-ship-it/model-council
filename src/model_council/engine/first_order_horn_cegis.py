@@ -362,7 +362,13 @@ def refine_relational_horn_rules_with_counterexamples(
                         continue
                     added_text = f"{relation}({left},{right})"
                     blocks_witness = False
-                    for _context_id, _digest_value, assignment, _domain, model in witnesses_by_seed[seed.conjecture_digest]:
+                    for (
+                        _context_id,
+                        _digest_value,
+                        assignment,
+                        _domain,
+                        model,
+                    ) in witnesses_by_seed[seed.conjecture_digest]:
                         try:
                             if not _model_atom_value(
                                 added_text, assignment, model
