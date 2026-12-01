@@ -21,7 +21,8 @@ FIXTURE = (
 class PopperAdapterSpecificationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = json.loads(open(FIXTURE, encoding="utf-8").read())
+        with open(FIXTURE, encoding="utf-8") as fixture_file:
+            cls.data = json.load(fixture_file)
 
     def test_schema_and_source_identity_are_pinned(self):
         self.assertEqual(self.data["schema_version"], "0.1.0")
