@@ -349,7 +349,6 @@ def refine_relational_horn_rules_with_counterexamples(
         if not witnesses_by_seed[seed.conjecture_digest]:
             continue
         seed_body = _parse_atom(seed.body_atoms[0])
-        seed_variables = set(seed.variables)
         body_variables = set(seed_body[1])
         head = _parse_atom(seed.head_atom)
         for relation in relations:
@@ -357,6 +356,17 @@ def refine_relational_horn_rules_with_counterexamples(
                 for right in seed.variables:
                     added = (relation, (left, right))
                     if added == seed_body or not ({left, right} & body_variables):
+                        continue
+                    added_text = f"{relation}({left},{right})"
+                    blocks_witness = False
+                    for _context_id, _digest_value, assignment, _domain, model in witnesses_by_seed[seed.conjecture_digest]:
+                        try:
+                            if not _model_atom_value(added_text, assignment, model):
+                                blocks_witness = True
+                                break
+                        except (KeyError, StopIteration, ValueError, IndexError):
+                            continue
+                    if not blocks_witness:
                         continue
                     body = tuple(sorted((seed_body, added)))
                     guided_shapes.add((body, head))
