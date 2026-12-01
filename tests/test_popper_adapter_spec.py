@@ -5,13 +5,13 @@ status. They do NOT claim semantic equivalence with Popper.
 """
 
 import json
-from pathlib import Path
+import pathlib
 
 import pytest
 
 
 FIXTURE = (
-    Path(__file__).resolve().parents[1]
+    pathlib.Path(__file__).resolve().parents[1]
     / "benchmarks"
     / "popper_adapter"
     / "bcd_source_cases.json"
