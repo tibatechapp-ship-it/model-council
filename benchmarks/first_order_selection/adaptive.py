@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from model_council.engine.first_order_factoring import has_first_order_factoring_opportunity
-from run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
+try:
+    from .run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
+except ImportError:  # direct script execution from the benchmark directory
+    from run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
 
 
 def choose_adaptive_strategy(clauses: tuple) -> tuple[str, str]:
