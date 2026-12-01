@@ -8,8 +8,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
 from model_council.engine.first_order_factoring import has_first_order_factoring_opportunity
+from .run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
 
 
 def choose_adaptive_strategy(clauses: tuple) -> tuple[str, str]:
