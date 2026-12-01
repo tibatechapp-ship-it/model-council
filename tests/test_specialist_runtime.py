@@ -316,3 +316,136 @@ def test_tool_observation_rejects_noncanonical_request_json():
         assert "canonical JSON" in str(exc)
     else:
         raise AssertionError("Noncanonical request JSON was accepted.")
+
+
+
+def test_specialist_runtime_supplies_trusted_graph_counterevidence(tmp_path):
+    FakeProvider.calls = []
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    anchor_id = memory.remember(
+        project_id="repo-a",
+        content=(
+            "Verified matrix conditioning algorithm invariant strategy "
+            "for numerical stability."
+        ),
+        source_ref="notes:matrix-invariant",
+        source_version="commit-20",
+        trust_level="verified",
+    )
+    counterexample_id = memory.remember(
+        project_id="repo-a",
+        content="Counterexample refutes proposed method on singular input.",
+        source_ref="paper:counterexample",
+        source_version="rev-2",
+        trust_level="verified",
+    )
+    memory.relate(
+        project_id="repo-a",
+        source_memory_id=anchor_id,
+        target_memory_id=counterexample_id,
+        relation_type="refutes",
+        metadata={"scope": "singular-matrices"},
+    )
+    memory.remember(
+        project_id="repo-a",
+        content="Unverified matrix conditioning algorithm invariant strategy.",
+        source_ref="note:unverified",
+        source_version="draft-1",
+        trust_level="unverified",
+    )
+    memory.remember(
+        project_id="repo-b",
+        content="Verified matrix conditioning algorithm invariant strategy.",
+        source_ref="other-project:method",
+        source_version="commit-1",
+        trust_level="verified",
+    )
+    memory.remember(
+        project_id="repo-a",
+        content="Old verified matrix conditioning algorithm invariant strategy.",
+        source_ref="paper:obsolete",
+        source_version="rev-1",
+        trust_level="verified",
+    )
+    memory.invalidate(project_id="repo-a", source_ref="paper:obsolete")
+
+    task = TaskSpec(
+        objective="Design matrix conditioning algorithm using invariant preservation.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    result = SpecialistRuntime(
+        memory=memory, registry=FakeRegistry()
+    ).run(
+        project_id="repo-a",
+        task=task,
+        provider_specs=_math_assignments(),
+    )
+
+    assert set(result.memory_refs) == {anchor_id, counterexample_id}
+    assert len(FakeProvider.calls) == 4
+    for call in FakeProvider.calls:
+        assert (
+            "Retrieved memories and graph relations are context, not proof"
+            in call.system
+        )
+        assert "trust=verified" in call.user
+        assert "source=notes:matrix-invariant@commit-20" in call.user
+        assert "source=paper:counterexample@rev-2" in call.user
+        assert "refutes" in call.user
+        assert "singular-matrices" in call.user
+        assert "note:unverified" not in call.user
+        assert "other-project:method" not in call.user
+        assert "paper:obsolete" not in call.user
+
+    stored = memory.get_task(task_id=result.task_id, project_id="repo-a")
+    retrieval = next(
+        item for item in stored["checkpoints"]
+        if item["stage"] == "memory_retrieval"
+    )
+    records = {item["memory_id"]: item for item in retrieval["notes"]["records"]}
+    assert set(records) == {anchor_id, counterexample_id}
+    assert records[counterexample_id]["retrieval_origin"] == "graph"
+    assert records[counterexample_id]["trust_level"] == "verified"
+    assert (
+        records[counterexample_id]["graph_relations"][0]["relation_type"]
+        == "refutes"
+    )
+    assert records[counterexample_id]["graph_relations"][0]["direction"] == "outgoing"
+    linked = memory.get_task_context(
+        project_id="repo-a", task_id=result.task_id, trusted_only=True
+    )
+    assert {item["memory_id"] for item in linked} == {anchor_id, counterexample_id}
+
+
+def test_specialist_runtime_fails_closed_when_memory_retrieval_fails(tmp_path):
+    FakeProvider.calls = []
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+
+    def fail_search(**kwargs):
+        raise RuntimeError("memory store unavailable")
+
+    memory.search = fail_search
+    task = TaskSpec(
+        objective="Analyze an optimization problem with constraints.",
+        domain=TaskDomain.MATHEMATICS,
+    )
+    try:
+        runtime.run(
+            project_id="repo-a",
+            task=task,
+            provider_specs=_math_assignments(),
+        )
+    except RuntimeError as exc:
+        assert "unavailable" in str(exc)
+    else:
+        raise AssertionError("Memory retrieval failure was ignored.")
+
+    with memory._connect() as db:
+        row = db.execute(
+            "SELECT state, result_json FROM task_runs WHERE project_id=?",
+            ("repo-a",),
+        ).fetchone()
+    assert row["state"] == "failed"
+    assert '"automatic_replay": false' in row["result_json"]
+    assert FakeProvider.calls == []
