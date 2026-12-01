@@ -798,6 +798,8 @@ def prove_first_order_entailment(
         return FirstOrderEntailmentResult(
             status="unknown",
             search_steps=search.generated_steps,
+            model_search_interpretations=model_search.candidates_checked,
+            model_search_assignment_checks=model_search.assignment_checks,
             assurance=search.assurance + " " + model_search.assurance,
             **provenance,
         )
