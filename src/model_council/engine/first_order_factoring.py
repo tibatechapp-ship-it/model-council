@@ -32,7 +32,10 @@ class FactoringInference(BaseModel):
 def has_first_order_factoring_opportunity(
     clause: tuple[FirstOrderLiteral, ...],
 ) -> bool:
-    """Return early when a sound same-polarity factor exists, without building records."""
+    """Return early when a sound same-polarity factor exists.
+
+    Avoid building inference records when only the existence of a factor matters.
+    """
     for left_index, left in enumerate(clause):
         for right_index in range(left_index + 1, len(clause)):
             right = clause[right_index]
