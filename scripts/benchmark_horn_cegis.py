@@ -120,7 +120,7 @@ def universal(names: tuple[str, ...], formula: FirstOrderFormula) -> FirstOrderF
 
 def structured_case(task_id: str, guard: str):
     x, y, z = variable("x"), variable("y"), variable("z")
-    variable_names = ("x", "y", "z") if guard == "path_join" else ("x", "y")
+    variable_names = ("x", "y", "z") if guard in {"path_join", "fork_join"} else ("x", "y")
     if guard == "path_join":
         seed_body = predicate("R", x, y)
         seed_head = predicate("T", x, z)
@@ -144,6 +144,29 @@ def structured_case(task_id: str, guard: str):
         )
         body = ("R(x,y)", "S(y,z)")
         head = "T(x,z)"
+    elif guard == "fork_join":
+        seed_body = predicate("R", x, y)
+        seed_head = predicate("T", y, z)
+        guard_atom = predicate("S", x, z)
+        target_body = (seed_body, guard_atom)
+        target_head = seed_head
+        negative_premises = (
+            universal(("x", "y"), predicate("R", x, y)),
+            universal(
+                ("y", "z"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("T", y, z),)
+                ),
+            ),
+            universal(
+                ("x", "z"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("S", x, z),)
+                ),
+            ),
+        )
+        body = ("R(x,y)", "S(x,z)")
+        head = "T(y,z)"
     else:
         seed_body = predicate("R", x, y)
         seed_head = predicate("T", x, y)
@@ -252,6 +275,7 @@ def main() -> None:
         ("reverse_edge_guard", "reverse"),
         ("shared_edge_guard", "shared_edge"),
         ("three_variable_path_join", "path_join"),
+        ("three_variable_fork_join", "fork_join"),
     ):
         (
             task_train,
@@ -325,7 +349,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 9,
+        "schema_version": 10,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
