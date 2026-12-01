@@ -115,6 +115,9 @@ class FirstOrderEntailmentResult(BaseModel):
     model_search_interpretations: int = Field(default=0, ge=0)
     model_search_assignment_checks: int = Field(default=0, ge=0)
     model_verification_assignment_checks: int = Field(default=0, ge=0)
+    binary_resolution_unification_attempts: int = Field(default=0, ge=0)
+    subsumption_calls: int = Field(default=0, ge=0)
+    subsumption_literal_match_attempts: int = Field(default=0, ge=0)
     clausification_expression_nodes: int = Field(default=0, ge=0)
     clausification_recursive_calls: int = Field(default=0, ge=0)
     clausification_distribution_pairs: int = Field(default=0, ge=0)
@@ -805,6 +808,9 @@ def prove_first_order_entailment(
                     model_certificate=model_search.certificate,
                     model_verification=model_verification,
                     search_steps=search.generated_steps,
+                    binary_resolution_unification_attempts=search.binary_resolution_unification_attempts,
+                    subsumption_calls=search.subsumption_calls,
+                    subsumption_literal_match_attempts=search.subsumption_literal_match_attempts,
                     model_search_interpretations=model_search.candidates_checked,
                     model_search_assignment_checks=model_search.assignment_checks,
                     model_verification_assignment_checks=model_verification.checked_assignments,
