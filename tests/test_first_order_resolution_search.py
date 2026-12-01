@@ -10,6 +10,7 @@ from model_council.engine.first_order_logic import (
     variable,
 )
 from model_council.engine.first_order_resolution_search import (
+    _apply_backward_subsumption,
     build_first_order_resolution_refutation,
     prove_first_order_entailment,
     verify_first_order_resolution_refutation,
@@ -186,3 +187,52 @@ def test_search_prunes_resolvent_subsumed_by_an_existing_clause():
     result = build_first_order_resolution_refutation(clauses)
     assert result.status == "no_refutation_found"
     assert result.generated_steps == 0
+
+
+def test_backward_subsumption_deactivates_search_clause_but_preserves_proof_archive():
+    clauses = (
+        (lit("P", function("a")),),
+        (lit("P", function("a"), negated=True),),
+    )
+    proof = build_first_order_resolution_refutation(clauses)
+    assert proof.certificate is not None
+    assert verify_first_order_resolution_refutation(
+        clauses, proof.certificate
+    ).valid
+
+    general = (lit("P", variable("x")),)
+    records = [
+        (clauses[0], "p000000"),
+        (clauses[1], "p000001"),
+        (general, "f000000"),
+    ]
+    active_ids = {"p000000", "p000001", "f000000"}
+    removed = _apply_backward_subsumption(
+        general, "f000000", records, active_ids
+    )
+
+    assert removed == 1
+    assert "p000000" not in active_ids
+    assert "p000001" in active_ids
+    # The inactive clause remains addressable for replay of older certificates.
+    assert records[0] == (clauses[0], "p000000")
+    assert verify_first_order_resolution_refutation(
+        clauses, proof.certificate
+    ).valid
+
+
+def test_backward_subsumption_budget_does_not_remove_unchecked_clauses():
+    general = (lit("P", variable("x")),)
+    records = [
+        ((lit("P", function("a")),), "p000000"),
+        ((lit("P", function("b")),), "p000001"),
+        (general, "f000000"),
+    ]
+    active_ids = {"p000000", "p000001", "f000000"}
+    removed = _apply_backward_subsumption(
+        general, "f000000", records, active_ids, max_records=1
+    )
+    assert removed == 1
+    assert "p000000" not in active_ids
+    assert "p000001" in active_ids
+    assert len(records) == 3
