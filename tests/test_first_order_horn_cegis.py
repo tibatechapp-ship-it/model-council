@@ -54,7 +54,18 @@ def _context(context_id: str, *, counterexample: bool = False):
         ),
     )
     if not counterexample:
-        premises = (seed_rule, refined_rule)
+        background = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("S", x, y), predicate("S", x, y)),
+                ),
+            ),
+        )
+        premises = (seed_rule, background)
+        assert refined_rule not in premises
     else:
         premises = (
             forall("x", forall("y", predicate("R", x, y))),
@@ -357,19 +368,56 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
                 ),
             ),
         )
+        background_a = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(predicate("S", x, y), predicate("S", x, y)),
+            ),
+        )
+        background_b = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(
+                    FirstOrderFormula(
+                        operator="and",
+                        operands=(predicate("S", x, y), predicate("R", x, y)),
+                    ),
+                    predicate("S", x, y),
+                ),
+            ),
+        )
+        background_blind = universal(
+            ("x", "y"),
+            FirstOrderFormula(
+                operator="implies",
+                operands=(
+                    FirstOrderFormula(
+                        operator="and",
+                        operands=(predicate("S", x, y), predicate("T", x, y)),
+                    ),
+                    predicate("S", x, y),
+                ),
+            ),
+        )
         training = (
             RelationPremiseContext(
                 context_id=f"{task_id}-train-a",
-                premises=(seed_rule, target_rule),
+                premises=(seed_rule, background_a),
             ),
             RelationPremiseContext(
                 context_id=f"{task_id}-train-b",
-                premises=(seed_rule, target_rule),
+                premises=(seed_rule, background_b),
             ),
         )
         blind = RelationPremiseContext(
             context_id=f"{task_id}-blind",
-            premises=(target_rule,),
+            premises=(seed_rule, background_blind),
+        )
+        assert all(
+            target_rule not in context_item.premises
+            for context_item in training + (blind,)
         )
 
         report = refine_relational_horn_rules_with_counterexamples(
@@ -429,12 +477,45 @@ def test_cegis_refines_three_variable_path_join():
             ),
         ),
     )
+    background_a = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(predicate("S", x, y), predicate("S", x, y)),
+        ),
+    )
+    background_b = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("R", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
+    background_blind = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("T", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
     training = (
         RelationPremiseContext(
-            context_id="path-join-train-a", premises=(seed, target)
+            context_id="path-join-train-a", premises=(seed, background_a)
         ),
         RelationPremiseContext(
-            context_id="path-join-train-b", premises=(seed, target)
+            context_id="path-join-train-b", premises=(seed, background_b)
         ),
     )
     refinement = RelationPremiseContext(
@@ -456,7 +537,10 @@ def test_cegis_refines_three_variable_path_join():
         ),
     )
     blind = RelationPremiseContext(
-        context_id="path-join-blind", premises=(target,)
+        context_id="path-join-blind", premises=(seed, background_blind)
+    )
+    assert all(
+        target not in context_item.premises for context_item in training + (blind,)
     )
 
     report = refine_relational_horn_rules_with_counterexamples(
@@ -516,12 +600,45 @@ def test_cegis_refines_three_variable_fork_join():
             ),
         ),
     )
+    background_a = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(predicate("S", x, y), predicate("S", x, y)),
+        ),
+    )
+    background_b = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("R", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
+    background_blind = universal(
+        ("x", "y"),
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(
+                    operator="and",
+                    operands=(predicate("S", x, y), predicate("T", x, y)),
+                ),
+                predicate("S", x, y),
+            ),
+        ),
+    )
     training = (
         RelationPremiseContext(
-            context_id="fork-join-train-a", premises=(seed, target)
+            context_id="fork-join-train-a", premises=(seed, background_a)
         ),
         RelationPremiseContext(
-            context_id="fork-join-train-b", premises=(seed, target)
+            context_id="path-join-train-b", premises=(seed, background_b)
         ),
     )
     refinement = RelationPremiseContext(
@@ -543,7 +660,10 @@ def test_cegis_refines_three_variable_fork_join():
         ),
     )
     blind = RelationPremiseContext(
-        context_id="fork-join-blind", premises=(target,)
+        context_id="fork-join-blind", premises=(seed, background_blind)
+    )
+    assert all(
+        target not in context_item.premises for context_item in training + (blind,)
     )
 
     report = refine_relational_horn_rules_with_counterexamples(
