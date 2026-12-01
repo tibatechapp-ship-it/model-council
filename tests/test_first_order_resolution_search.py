@@ -345,3 +345,34 @@ def test_weighted_selection_prioritizes_clause_with_immediate_factoring():
         records, {"p000000", "p000001"}, set(), 0
     )
     assert selected == (factorable, "p000001")
+
+
+
+def test_weighted_selection_caches_base_weight_by_clause_id():
+    records = [
+        (
+            (lit("P", variable("x")), lit("P", function("a"))),
+            "f000000",
+        ),
+        ((lit("Q", function("b")),), "p000001"),
+    ]
+    cache = {}
+    first = _select_next_given_clause(
+        records,
+        {"f000000", "p000001"},
+        set(),
+        0,
+        weight_cache=cache,
+    )
+    cached = cache.copy()
+    second = _select_next_given_clause(
+        records,
+        {"f000000", "p000001"},
+        {first[1]},
+        10,
+        weight_cache=cache,
+    )
+    assert first == records[0]
+    assert second is not None
+    assert cache == cached
+    assert set(cache) == {"f000000", "p000001"}
