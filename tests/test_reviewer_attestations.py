@@ -343,3 +343,14 @@ def test_sqlite_replay_store_serializes_concurrent_duplicate_consumption(tmp_pat
 
     assert sorted(outcomes) == ["consumed", "rejected"]
     assert stores[0].contains(nonce)
+
+
+def test_private_sqlite_connection_context_closes_database(tmp_path):
+    import sqlite3
+
+    store = SQLiteReplayStore(tmp_path / "connection-lifecycle.sqlite3")
+    with store._connection() as connection:
+        assert connection.execute("SELECT 1").fetchone() == (1,)
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")
