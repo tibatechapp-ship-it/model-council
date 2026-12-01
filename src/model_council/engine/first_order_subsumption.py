@@ -54,6 +54,7 @@ def first_order_clause_subsumes(
     target: Clause,
     *,
     max_match_attempts: int = 10_000,
+    metrics: dict[str, int] | None = None,
 ) -> bool | None:
     """Return True/False, or None when bounded matching cannot decide.
 
@@ -62,6 +63,8 @@ def first_order_clause_subsumes(
     """
     if not 1 <= max_match_attempts <= 1_000_000:
         raise ValueError("max_match_attempts must be between 1 and 1,000,000.")
+    if metrics is not None:
+        metrics["subsumption_calls"] += 1
     if len(subsumer) > len(target):
         return False
     if not subsumer:
@@ -107,6 +110,8 @@ def first_order_clause_subsumes(
             ):
                 continue
             attempts += 1
+            if metrics is not None:
+                metrics["subsumption_literal_match_attempts"] += 1
             if attempts > max_match_attempts:
                 exhausted = True
                 return False
