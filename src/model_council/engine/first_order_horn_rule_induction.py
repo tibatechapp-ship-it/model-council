@@ -34,6 +34,7 @@ from model_council.engine.first_order_support_minimization import (
     minimize_entailment_support,
 )
 
+
 class HornTrainingSupport(BaseModel):
     """Independently proved support for a candidate in one training context."""
 
