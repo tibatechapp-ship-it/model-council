@@ -41,6 +41,9 @@ from model_council.engine.first_order_model_finder import (
     find_finite_first_order_model,
     verify_finite_model,
 )
+from model_council.engine.first_order_subsumption import (
+    first_order_clause_subsumes,
+)
 
 
 Clause = tuple[FirstOrderLiteral, ...]
@@ -159,6 +162,20 @@ def _clause_within_bounds(
     )
 
 
+def _is_forward_subsumed(
+    candidate: Clause, records: list[tuple[Clause, str]]
+) -> bool:
+    """Prune only when a bounded matcher positively proves subsumption."""
+    for existing, _ in records:
+        if len(existing) > len(candidate):
+            continue
+        if first_order_clause_subsumes(
+            existing, candidate, max_match_attempts=32
+        ) is True:
+            return True
+    return False
+
+
 def build_first_order_resolution_refutation(
     clauses: tuple[Clause, ...],
     *,
@@ -195,7 +212,7 @@ def build_first_order_resolution_refutation(
     records: list[tuple[Clause, str]] = []
     for index, clause in enumerate(clauses):
         key = _clause_key(clause)
-        if key in known:
+        if key in known or _is_forward_subsumed(resolvent, records):
             continue
         clause_id = f"p{index:06d}"
         known[key] = clause_id
@@ -226,7 +243,7 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known:
+            if key in known or _is_forward_subsumed(resolvent, records):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
@@ -266,7 +283,7 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known:
+            if key in known or _is_forward_subsumed(resolvent, records):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
@@ -308,7 +325,7 @@ def build_first_order_resolution_refutation(
                     pruned = True
                     continue
                 key = _clause_key(resolvent)
-                if key in known:
+                if key in known or _is_forward_subsumed(resolvent, records):
                     continue
                 if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                     return FirstOrderResolutionSearchResult(
@@ -354,7 +371,7 @@ def build_first_order_resolution_refutation(
                         pruned = True
                         continue
                     key = _clause_key(resolvent)
-                    if key in known:
+                    if key in known or _is_forward_subsumed(resolvent, records):
                         continue
                     if (
                         len(steps) >= max_resolution_steps
