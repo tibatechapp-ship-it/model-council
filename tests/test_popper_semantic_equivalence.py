@@ -144,12 +144,12 @@ def _as_input(rule):
     }
 
 
-def _checker_sound_including_empty_body(body, head, sizes):
+def _checker_sound_on_premise_models(body, head, models):
     """Subset-minimality helper; empty body is internal, not an input rule."""
-    for n in sizes:
-        for mask in range(1 << (n * n)):
-            if _rule_counterexample(body, head, mask, n) is not None:
-                return False
+    for n, edges in models:
+        mask = sum(1 << (left * n + right) for left, right in edges)
+        if _rule_counterexample(body, head, mask, n) is not None:
+            return False
     return True
 
 
@@ -198,7 +198,7 @@ def test_reconstructed_bounded_reference_matches_v231(case, expected_size):
         if (body, head) in premise_canonical or head in body:
             continue
         if all(
-            not _checker_sound_including_empty_body(sub_body, head, (1, 2, 3))
+            _v1_check((tuple(sub_body), head), primary_models) is not None
             for size in range(len(body))
             for sub_body in combinations(body, size)
         ):
@@ -222,7 +222,7 @@ def test_reconstructed_bounded_reference_matches_v231(case, expected_size):
         if (body, head) in premise_canonical or head in body:
             continue
         if all(
-            not _checker_sound_including_empty_body(sub_body, head, (1, 2, 3))
+            not _checker_sound_on_premise_models(sub_body, head, primary_models)
             for size in range(len(body))
             for sub_body in combinations(body, size)
         ):
