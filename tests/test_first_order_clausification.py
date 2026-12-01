@@ -173,7 +173,6 @@ def test_clausification_is_deterministic_and_tracks_input_digest():
     assert len(first.input_digest) == 64
     assert first.expression_nodes_visited > 0
     assert first.cnf_recursive_calls > 0
-    assert first.cnf_output_clause_count if False else True
     assert first.output_clause_count == len(first.clauses)
     assert first.output_literal_count == sum(len(clause) for clause in first.clauses)
 
