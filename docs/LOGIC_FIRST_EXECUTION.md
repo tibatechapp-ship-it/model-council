@@ -72,3 +72,8 @@ bounds; it is not a universal theorem prover.
   baselines where meaningful.
 - Measure discovery separately from proof verification: a new conjecture is
   not a theorem until independently proved or refuted.
+
+
+## Proof-obligation evidence boundary
+
+A proof-obligation graph may record that an evidence reference was submitted, but that reference is untrusted metadata. The graph therefore uses `evidence_submitted`, not `discharged`. A URL, filename, run label, or caller-provided string cannot certify a theorem. Discharge requires a future trusted verification integration that checks the exact claim and proof artifact, and records the checker identity/version and reproducible result. Until that exists, submitted evidence remains unresolved from the proof-assurance perspective.

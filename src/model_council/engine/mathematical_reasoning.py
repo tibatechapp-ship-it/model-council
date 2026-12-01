@@ -277,22 +277,22 @@ def build_reasoning_plan(
 
 
 class ProofObligation(BaseModel):
-    """One explicit claim that must be discharged to complete a proof."""
+    """One explicit claim with submitted evidence, not verified-proof state."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     obligation_id: str = Field(min_length=1, max_length=120)
     claim: str = Field(min_length=1, max_length=4000)
     depends_on: tuple[str, ...] = ()
-    status: Literal["open", "discharged", "rejected"] = "open"
+    status: Literal["open", "evidence_submitted", "rejected"] = "open"
     evidence_ref: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def validate_evidence(self) -> ProofObligation:
-        if self.status == "discharged" and not self.evidence_ref:
-            raise ValueError("Discharged obligations require an evidence reference.")
-        if self.status != "discharged" and self.evidence_ref is not None:
-            raise ValueError("Only discharged obligations may carry evidence.")
+        if self.status == "evidence_submitted" and not self.evidence_ref:
+            raise ValueError("Submitted evidence requires a reference.")
+        if self.status != "evidence_submitted" and self.evidence_ref is not None:
+            raise ValueError("Only evidence-submitted obligations may carry evidence.")
         if self.obligation_id in self.depends_on:
             raise ValueError("An obligation cannot depend on itself.")
         if len(set(self.depends_on)) != len(self.depends_on):
@@ -301,7 +301,7 @@ class ProofObligation(BaseModel):
 
 
 class ProofObligationGraph(BaseModel):
-    """Validated directed acyclic graph of proof obligations."""
+    """Validated DAG; evidence references are not verified proof certificates."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -319,15 +319,15 @@ class ProofObligationGraph(BaseModel):
                 raise ValueError(
                     f"Unknown dependencies for {item.obligation_id}: {sorted(missing)}"
                 )
-            if item.status == "discharged":
+            if item.status == "evidence_submitted":
                 unresolved = [
                     dependency
                     for dependency in item.depends_on
-                    if by_id[dependency].status != "discharged"
+                    if by_id[dependency].status != "evidence_submitted"
                 ]
                 if unresolved:
                     raise ValueError(
-                        "A discharged obligation cannot depend on unresolved "
+                        "An evidence-submitted obligation cannot depend on unresolved "
                         f"obligations: {sorted(unresolved)}"
                     )
 
