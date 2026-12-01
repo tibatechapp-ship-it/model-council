@@ -3,6 +3,7 @@
 import pytest
 
 from model_council.engine.first_order_binary_composition_discovery import (
+    _candidate_id,
     discover_binary_relation_compositions,
 )
 from model_council.engine.first_order_logic import (
@@ -54,6 +55,15 @@ def _binary_implication(left: str, right: str) -> FirstOrderFormula:
     )
 
 
+def _candidate(report, left: str, right: str, result: str):
+    return next(
+        item
+        for item in report.candidates
+        if (item.left_relation, item.right_relation, item.result_relation)
+        == (left, right, result)
+    )
+
+
 def test_discovery_proves_composition_and_finds_counterexample():
     premises = (
         _binary_implication("R", "U"),
@@ -69,13 +79,12 @@ def test_discovery_proves_composition_and_finds_counterexample():
         max_model_assignment_checks=5_000,
     )
 
-    by_id = {item.conjecture_id: item for item in report.candidates}
-    target = by_id["binary-composition:R,S->T"]
+    target = _candidate(report, "R", "S", "T")
     assert target.status == "proved"
     assert target.proof_certificate_digest is not None
     assert target.countermodel_digest is None
 
-    unsupported = by_id["binary-composition:R,R->T"]
+    unsupported = _candidate(report, "R", "R", "T")
     assert unsupported.status == "refuted_by_finite_model"
     assert unsupported.countermodel_digest is not None
     assert unsupported.countermodel_domain_size is not None
@@ -109,6 +118,13 @@ def test_discovery_enforces_candidate_space_limit():
     )
     with pytest.raises(ValueError, match="Candidate space"):
         discover_binary_relation_compositions(premises, max_candidates=8)
+
+
+def test_candidate_ids_do_not_collide_when_relation_names_contain_punctuation():
+    first = _candidate_id("A,B", "C", "T")
+    second = _candidate_id("A", "B,C", "T")
+    assert first != second
+    assert len(first) == len("binary-composition:") + 64
 
 
 def test_discovery_rejects_empty_premise_context():
