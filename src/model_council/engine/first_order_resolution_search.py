@@ -428,6 +428,9 @@ def build_first_order_resolution_refutation(
                     status="refutation_found",
                     certificate=certificate,
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="certificate_generated_not_yet_verified",
                 )
 
@@ -447,6 +450,9 @@ def build_first_order_resolution_refutation(
                 return FirstOrderResolutionSearchResult(
                     status="unknown",
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="resource_budget_or_term_bound_reached",
                 )
             step_id = f"f{len(steps):06d}"
@@ -472,6 +478,9 @@ def build_first_order_resolution_refutation(
                     status="refutation_found",
                     certificate=certificate,
                     generated_steps=len(steps),
+                    binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                    subsumption_calls=work_metrics["subsumption_calls"],
+                    subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                     assurance="certificate_generated_not_yet_verified",
                 )
 
@@ -535,6 +544,9 @@ def build_first_order_resolution_refutation(
                         status="refutation_found",
                         certificate=certificate,
                         generated_steps=len(steps),
+                        binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                        subsumption_calls=work_metrics["subsumption_calls"],
+                        subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                         assurance="certificate_generated_not_yet_verified",
                     )
             for source_clause, source_id, target_clause, target_id in (
@@ -564,6 +576,9 @@ def build_first_order_resolution_refutation(
                         return FirstOrderResolutionSearchResult(
                             status="unknown",
                             generated_steps=len(steps),
+                            binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                            subsumption_calls=work_metrics["subsumption_calls"],
+                            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                             assurance="resource_budget_or_term_bound_reached",
                         )
                     step_id = f"f{len(steps):06d}"
@@ -589,6 +604,9 @@ def build_first_order_resolution_refutation(
                             status="refutation_found",
                             certificate=certificate,
                             generated_steps=len(steps),
+                            binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+                            subsumption_calls=work_metrics["subsumption_calls"],
+                            subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
                             assurance="certificate_generated_not_yet_verified",
                         )
     if pruned:
@@ -603,6 +621,9 @@ def build_first_order_resolution_refutation(
     return FirstOrderResolutionSearchResult(
         status="no_refutation_found",
         generated_steps=len(steps),
+        binary_resolution_unification_attempts=work_metrics["binary_resolution_unification_attempts"],
+        subsumption_calls=work_metrics["subsumption_calls"],
+        subsumption_literal_match_attempts=work_metrics["subsumption_literal_match_attempts"],
         assurance="search_exhausted_without_refutation_not_a_model",
     )
 
