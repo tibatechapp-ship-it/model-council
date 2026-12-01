@@ -11,7 +11,9 @@ from model_council.engine.first_order_horn_rule_induction import (
     induce_relational_horn_rules,
 )
 from model_council.engine.first_order_logic import (
+    FirstOrderFormula,
     forall,
+    function,
     predicate,
     variable,
 )
@@ -23,10 +25,7 @@ def _rule_context(context_id: str) -> RelationPremiseContext:
         "x",
         forall(
             "y",
-            __import__(
-                "model_council.engine.first_order_logic",
-                fromlist=["FirstOrderFormula"],
-            ).FirstOrderFormula(
+            FirstOrderFormula(
                 operator="implies",
                 operands=(predicate("R", x, y), predicate("S", y, x)),
             ),
@@ -44,7 +43,7 @@ def test_candidate_grammar_generates_variable_sharing_not_fixed_law_names():
         for body, head in candidates
     ]
 
-    assert len(candidates) == 112
+    assert len(candidates) == 48
     assert any(
         formula == _build_rule(
             (("R", ("x", "y")),),
@@ -87,7 +86,10 @@ def test_holdout_countermodel_refutes_a_training_derived_rule():
     training = _rule_context("train-a")
     holdout = RelationPremiseContext(
         context_id="holdout-open",
-        premises=(predicate("R", x, y),),
+        premises=(
+            predicate("R", function("a"), function("b")),
+            predicate("S", function("a"), function("b")),
+        ),
     )
     report = induce_relational_horn_rules(
         training_contexts=(training, _rule_context("train-b")),
@@ -107,7 +109,7 @@ def test_holdout_countermodel_refutes_a_training_derived_rule():
         if item.body_atoms == ("R(x,y)",)
         and item.head_atom == "S(y,x)"
     )
-    assert matching.status in {"held_out_refuted", "held_out_unknown"}
+    assert matching.status == "held_out_refuted"
 
 
 def test_candidate_budget_and_variable_pool_are_enforced():
