@@ -121,4 +121,160 @@ def test_recovery_marks_interrupted_tasks_for_review_without_replay(memory):
 def test_memory_schema_version_is_declared(tmp_path):
     store = ProjectMemoryStore(tmp_path / "schema.sqlite3")
     with store._connect() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+
+def test_semantic_relations_preserve_direction_and_project_isolation(memory):
+    theorem = memory.remember(
+        project_id="alpha",
+        content="Every finite subgroup of a field's multiplicative group is cyclic.",
+        source_ref="theorem.md", source_version="rev-1", trust_level="verified",
+        metadata={"kind": "theorem", "domain": "algebra"},
+    )
+    proof = memory.remember(
+        project_id="alpha", content="Proof by polynomial root bound.",
+        source_ref="proof.md", source_version="rev-2", trust_level="user_confirmed",
+        metadata={"kind": "proof"},
+    )
+    edge = memory.relate(
+        project_id="alpha", source_memory_id=proof, target_memory_id=theorem,
+        relation_type="supports", metadata={"method": "root-count"},
+    )
+    assert edge == memory.relate(
+        project_id="alpha", source_memory_id=proof, target_memory_id=theorem,
+        relation_type="supports", metadata={"method": "root-count"},
+    )
+    neighbors = memory.related_memories(
+        project_id="alpha", memory_id=proof,
+    )
+    assert len(neighbors) == 1
+    assert neighbors[0]["memory_id"] == theorem
+    assert neighbors[0]["relation_type"] == "supports"
+    assert neighbors[0]["direction"] == "outgoing"
+    assert memory.related_memories(project_id="beta", memory_id=proof) == []
+
+
+def test_semantic_relation_rejects_invalid_edges(memory):
+    first = memory.remember(
+        project_id="alpha", content="Hypothesis A.", source_ref="a.md",
+        source_version="1", trust_level="verified",
+    )
+    second = memory.remember(
+        project_id="beta", content="Hypothesis B.", source_ref="b.md",
+        source_version="1", trust_level="verified",
+    )
+    with pytest.raises(ValueError, match="active in this project"):
+        memory.relate(
+            project_id="alpha", source_memory_id=first,
+            target_memory_id=second, relation_type="supports",
+        )
+    with pytest.raises(ValueError, match="Unsupported"):
+        memory.relate(
+            project_id="alpha", source_memory_id=first,
+            target_memory_id=first, relation_type="unknown",
+        )
+
+
+def test_task_linked_retrieval_respects_trust_and_boosts_relevant_context(memory):
+    trusted = memory.remember(
+        project_id="alpha", content="Use induction to prove the recurrence.",
+        source_ref="strategy.md", source_version="commit-1",
+        trust_level="verified", metadata={"kind": "strategy"},
+    )
+    speculative = memory.remember(
+        project_id="alpha", content="Maybe use a generating function.",
+        source_ref="notes.md", source_version="commit-2",
+        trust_level="unverified", metadata={"kind": "hypothesis"},
+    )
+    task_id = memory.start_task(
+        project_id="alpha", objective="Prove a recurrence relation."
+    )
+    memory.attach_memory_to_task(
+        project_id="alpha", task_id=task_id, memory_id=trusted,
+        relation_type="strategy",
+    )
+    memory.attach_memory_to_task(
+        project_id="alpha", task_id=task_id, memory_id=speculative,
+        relation_type="hypothesis",
+    )
+    context = memory.get_task_context(
+        project_id="alpha", task_id=task_id,
+    )
+    assert [item["memory_id"] for item in context] == [trusted]
+    all_context = memory.get_task_context(
+        project_id="alpha", task_id=task_id, trusted_only=False,
+    )
+    assert {item["memory_id"] for item in all_context} == {trusted, speculative}
+    results = memory.search(
+        project_id="alpha", query="generating function recurrence",
+        task_id=task_id, trusted_only=False,
+    )
+    assert results[0]["task_relation"] in {"strategy", "hypothesis"}
+    assert "matched_terms" in results[0]
+
+
+def test_task_memory_links_are_project_scoped(memory):
+    memory_id = memory.remember(
+        project_id="alpha", content="A verified lemma.", source_ref="lemma.md",
+        source_version="1", trust_level="verified",
+    )
+    task_id = memory.start_task(project_id="alpha", objective="Use the lemma.")
+    with pytest.raises(ValueError, match="belong to this project"):
+        memory.attach_memory_to_task(
+            project_id="beta", task_id=task_id, memory_id=memory_id,
+        )
+
+
+def test_schema_v1_database_migrates_without_losing_memory(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy.sqlite3"
+    legacy = ProjectMemoryStore(path)
+    memory_id = legacy.remember(
+        project_id="alpha", content="Preserve this verified fact.",
+        source_ref="legacy.md", source_version="v1", trust_level="verified",
+    )
+    db = sqlite3.connect(path)
+    try:
+        db.execute("DROP TABLE memory_relations")
+        db.execute("DROP TABLE task_memory_links")
+        db.execute("PRAGMA user_version = 1")
+        db.commit()
+    finally:
+        db.close()
+    migrated = ProjectMemoryStore(path)
+    assert migrated.search(
+        project_id="alpha", query="verified fact",
+    )[0]["memory_id"] == memory_id
+    with migrated._connect() as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        tables = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+    assert {"memory_relations", "task_memory_links"} <= tables
+
+
+
+def test_invalidated_memory_nodes_are_not_graph_entry_points(memory):
+    first = memory.remember(
+        project_id="alpha", content="An old theorem.", source_ref="old.md",
+        source_version="1", trust_level="verified",
+    )
+    second = memory.remember(
+        project_id="alpha", content="A supporting proof.", source_ref="proof.md",
+        source_version="1", trust_level="verified",
+    )
+    memory.relate(
+        project_id="alpha", source_memory_id=second,
+        target_memory_id=first, relation_type="supports",
+    )
+    assert memory.invalidate(project_id="alpha", source_ref="old.md") == 1
+    assert memory.related_memories(
+        project_id="alpha", memory_id=first,
+    ) == []
+    assert memory.related_memories(
+        project_id="alpha", memory_id=second,
+    ) == []
