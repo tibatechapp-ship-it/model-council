@@ -54,6 +54,31 @@ def _context(context_id: str, *, counterexample: bool = False):
         ),
     )
     if not counterexample:
+        bridge_symbol = {
+            "train-a": "U",
+            "train-b": "V",
+        }.get(context_id, "W")
+        bridge_atom = predicate(bridge_symbol, x, y)
+        bridge_left = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), bridge_atom),
+                ),
+            ),
+        )
+        bridge_right = forall(
+            "x",
+            forall(
+                "y",
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(bridge_atom, predicate("S", y, x)),
+                ),
+            ),
+        )
         background = forall(
             "x",
             forall(
@@ -64,7 +89,8 @@ def _context(context_id: str, *, counterexample: bool = False):
                 ),
             ),
         )
-        premises = (seed_rule, background)
+        premises = (bridge_left, bridge_right, background)
+        assert seed_rule not in premises
         assert refined_rule not in premises
     else:
         premises = (
