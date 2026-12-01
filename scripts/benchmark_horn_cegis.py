@@ -119,35 +119,42 @@ def universal(names: tuple[str, ...], formula: FirstOrderFormula) -> FirstOrderF
 
 
 def structured_case(task_id: str, guard: str):
-    x, y = variable("x"), variable("y")
-    seed = universal(
-        ("x", "y"),
-        FirstOrderFormula(
-            operator="implies",
-            operands=(predicate("R", x, y), predicate("T", x, y)),
-        ),
-    )
-    guard_atom = {
-        "diagonal": predicate("S", x, x),
-        "reverse": predicate("S", y, x),
-        "shared_edge": predicate("S", x, y),
-    }[guard]
-    target = universal(
-        ("x", "y"),
-        FirstOrderFormula(
-            operator="implies",
-            operands=(
+    x, y, z = variable("x"), variable("y"), variable("z")
+    variable_names = ("x", "y", "z") if guard == "path_join" else ("x", "y")
+    if guard == "path_join":
+        seed_body = predicate("R", x, y)
+        seed_head = predicate("T", x, z)
+        guard_atom = predicate("S", y, z)
+        target_body = (seed_body, guard_atom)
+        target_head = seed_head
+        negative_premises = (
+            universal(("x", "y"), predicate("R", x, y)),
+            universal(
+                ("x", "z"),
                 FirstOrderFormula(
-                    operator="and",
-                    operands=(predicate("R", x, y), guard_atom),
+                    operator="not", operands=(predicate("T", x, z),)
                 ),
-                predicate("T", x, y),
             ),
-        ),
-    )
-    negative = RelationPremiseContext(
-        context_id=f"{task_id}-refinement",
-        premises=(
+            universal(
+                ("y", "z"),
+                FirstOrderFormula(
+                    operator="not", operands=(predicate("S", y, z),)
+                ),
+            ),
+        )
+        body = ("R(x,y)", "S(y,z)")
+        head = "T(x,z)"
+    else:
+        seed_body = predicate("R", x, y)
+        seed_head = predicate("T", x, y)
+        guard_atom = {
+            "diagonal": predicate("S", x, x),
+            "reverse": predicate("S", y, x),
+            "shared_edge": predicate("S", x, y),
+        }[guard]
+        target_body = (seed_body, guard_atom)
+        target_head = seed_head
+        negative_premises = (
             universal(("x", "y"), predicate("R", x, y)),
             universal(
                 ("x", "y"),
@@ -161,28 +168,49 @@ def structured_case(task_id: str, guard: str):
                     operator="not", operands=(predicate("S", x, y),)
                 ),
             ),
+        )
+        body = {
+            "diagonal": ("R(x,y)", "S(x,x)"),
+            "reverse": ("R(x,y)", "S(y,x)"),
+            "shared_edge": ("R(x,y)", "S(x,y)"),
+        }[guard]
+        head = "T(x,y)"
+
+    seed = universal(
+        variable_names,
+        FirstOrderFormula(
+            operator="implies", operands=(seed_body, seed_head)
         ),
+    )
+    target = universal(
+        variable_names,
+        FirstOrderFormula(
+            operator="implies",
+            operands=(
+                FirstOrderFormula(operator="and", operands=target_body),
+                target_head,
+            ),
+        ),
+    )
+    negative = RelationPremiseContext(
+        context_id=f"${task_id}-refinement",
+        premises=negative_premises,
     )
     training = (
         RelationPremiseContext(
-            context_id=f"{task_id}-train-a",
+            context_id=f"${task_id}-train-a",
             premises=(seed, target),
         ),
         RelationPremiseContext(
-            context_id=f"{task_id}-train-b",
+            context_id=f"${task_id}-train-b",
             premises=(seed, target),
         ),
     )
     blind = RelationPremiseContext(
-        context_id=f"{task_id}-blind",
+        context_id=f"${task_id}-blind",
         premises=(target,),
     )
-    body = {
-        "diagonal": ("R(x,y)", "S(x,x)"),
-        "reverse": ("R(x,y)", "S(y,x)"),
-        "shared_edge": ("R(x,y)", "S(x,y)"),
-    }[guard]
-    return training, (negative,), (blind,), body, "T(x,y)"
+    return training, (negative,), (blind,), body, head, variable_names
 
 
 def main() -> None:
@@ -223,10 +251,16 @@ def main() -> None:
         ("diagonal_guard", "diagonal"),
         ("reverse_edge_guard", "reverse"),
         ("shared_edge_guard", "shared_edge"),
+        ("three_variable_path_join", "path_join"),
     ):
-        task_train, task_refinement, task_blind, task_body, task_head = (
-            structured_case(task_id, guard)
-        )
+        (
+            task_train,
+            task_refinement,
+            task_blind,
+            task_body,
+            task_head,
+            task_variable_pool,
+        ) = structured_case(task_id, guard)
         def run_structured_task(
             task_train=task_train,
             task_refinement=task_refinement,
@@ -236,7 +270,7 @@ def main() -> None:
                 task_train,
                 task_refinement,
                 task_blind,
-                variable_pool=("x", "y"),
+                variable_pool=task_variable_pool,
                 min_training_contexts=2,
                 max_candidates=512,
                 max_entailment_checks=128,
@@ -290,7 +324,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 8,
+        "schema_version": 9,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -524,8 +558,9 @@ def main() -> None:
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
             (
-                "The diagonal-guard, reverse-edge-guard, and shared-edge-guard tasks "
-                "are synthetic structural probes, not an external benchmark corpus."
+                "The diagonal-guard, reverse-edge-guard, shared-edge-guard, and "
+                "three-variable path-join tasks are synthetic structural probes, "
+                "not an external benchmark corpus."
             ),
         ],
     }
