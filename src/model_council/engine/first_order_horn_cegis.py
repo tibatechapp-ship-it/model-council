@@ -10,6 +10,12 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from model_council.engine.first_order_model_finder import FiniteModelCertificate
+from model_council.engine.first_order_resolution_search import (
+    FirstOrderEntailmentResult,
+    prove_first_order_entailment,
+)
+
 from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
     _validate_contexts,
@@ -30,6 +36,9 @@ class HornRefinementTrace(BaseModel):
     counterexample_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     refined_candidate_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     added_body_atom: str
+    witness_assignment: tuple[tuple[str, int], ...]
+    witness_domain_size: int = Field(ge=1)
+    added_atom_truth_at_witness: bool = False
     refinement_operator: str = "add_body_atom_to_block_counterexample_trigger"
 
 
@@ -58,6 +67,122 @@ def _digest(value: object) -> str:
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
+
+
+def _parse_atom(atom: str) -> tuple[str, tuple[str, ...]]:
+    relation, separator, arguments = atom.partition("(")
+    if not separator or not arguments.endswith(")"):
+        raise ValueError(f"Invalid generated atom: {atom}")
+    values = tuple(item.strip() for item in arguments[:-1].split(","))
+    if not relation or not values or any(not item for item in values):
+        raise ValueError(f"Invalid generated atom: {atom}")
+    return relation, values
+
+
+def _model_atom_value(
+    atom: str,
+    assignment: dict[str, int],
+    model: FiniteModelCertificate,
+) -> bool:
+    relation, variables = _parse_atom(atom)
+    interpretation = next(
+        item for item in model.predicates
+        if item.symbol == relation and item.arity == len(variables)
+    )
+    index = 0
+    for name in variables:
+        index = index * model.domain_size + assignment[name]
+    return interpretation.truth_table[index]
+
+
+def _counterexample_assignment(
+    candidate: HornRuleCandidate,
+    outcome: FirstOrderEntailmentResult,
+) -> dict[str, int] | None:
+    model = outcome.model_certificate
+    if (
+        outcome.status != "not_entailed_verified"
+        or model is None
+        or outcome.model_verification is None
+        or not outcome.model_verification.valid
+    ):
+        return None
+    standardized_to_source = dict(outcome.standardized_variable_bindings)
+    skolem_to_standardized = dict(outcome.skolem_bindings)
+    zero_arity_values = {
+        item.symbol: item.values[0]
+        for item in model.functions
+        if item.arity == 0 and len(item.values) == 1
+    }
+    assignment: dict[str, int] = {}
+    for skolem, standardized in skolem_to_standardized.items():
+        source = standardized_to_source.get(standardized)
+        value = zero_arity_values.get(skolem)
+        if source is not None and value is not None:
+            assignment[source] = value
+    if set(candidate.variables) != set(assignment):
+        return None
+    try:
+        if not all(
+            _model_atom_value(atom, assignment, model)
+            for atom in candidate.body_atoms
+        ):
+            return None
+        if _model_atom_value(candidate.head_atom, assignment, model):
+            return None
+    except (KeyError, StopIteration, ValueError):
+        return None
+    return assignment
+
+
+def _verified_counterexamples(
+    seed: HornRuleCandidate,
+    refinement_contexts: tuple[RelationPremiseContext, ...],
+    *,
+    max_resolution_steps: int,
+    max_clauses: int,
+    max_model_domain_size: int,
+    max_model_interpretations: int,
+    max_model_assignment_checks: int,
+) -> tuple[tuple[str, str, dict[str, int], int, FiniteModelCertificate], ...]:
+    body = tuple(_parse_atom(item) for item in seed.body_atoms)
+    head = _parse_atom(seed.head_atom)
+    conjecture, _ = _build_rule(body, head)
+    evidence_by_context = {
+        item.context_id: item
+        for item in seed.holdout_evidence
+        if item.status == "refuted_by_finite_model"
+        and item.countermodel_digest is not None
+    }
+    witnesses = []
+    for context in refinement_contexts:
+        evidence = evidence_by_context.get(context.context_id)
+        if evidence is None:
+            continue
+        outcome = prove_first_order_entailment(
+            context.premises,
+            conjecture,
+            max_resolution_steps=max_resolution_steps,
+            max_clauses=max_clauses,
+            max_model_domain_size=max_model_domain_size,
+            max_model_interpretations=max_model_interpretations,
+            max_model_assignment_checks=max_model_assignment_checks,
+        )
+        if outcome.model_certificate is None:
+            continue
+        digest = _digest(outcome.model_certificate.model_dump(mode="json"))
+        if digest != evidence.countermodel_digest:
+            continue
+        assignment = _counterexample_assignment(seed, outcome)
+        if assignment is not None:
+            witnesses.append((
+                context.context_id,
+                digest,
+                assignment,
+                outcome.model_certificate.domain_size,
+                outcome.model_certificate,
+            ))
+    return tuple(witnesses)
 
 def refine_relational_horn_rules_with_counterexamples(
     training_contexts: tuple[RelationPremiseContext, ...],
@@ -119,10 +244,21 @@ def refine_relational_horn_rules_with_counterexamples(
     refinement_ids = {item.context_id for item in refinement_contexts}
     blind_ids = {item.context_id for item in blind_holdout_contexts}
     selected: dict[str, HornRuleCandidate] = {}
-    trace_map: dict[tuple[str, str], HornRefinementTrace] = {}
+    trace_map: dict[tuple[str, str, str], HornRefinementTrace] = {}
 
     for seed in counterexample_seeds:
         seed_atom = seed.body_atoms[0]
+        witnesses = _verified_counterexamples(
+            seed,
+            refinement_contexts,
+            max_resolution_steps=max_resolution_steps,
+            max_clauses=max_clauses,
+            max_model_domain_size=max_model_domain_size,
+            max_model_interpretations=max_model_interpretations,
+            max_model_assignment_checks=max_model_assignment_checks,
+        )
+        if not witnesses:
+            continue
         for candidate in expanded.candidates:
             if (
                 len(candidate.body_atoms) != 2
@@ -160,6 +296,14 @@ def refine_relational_horn_rules_with_counterexamples(
                 assurance = (
                     "Blind holdout evidence is incomplete; unknown is not support."
                 )
+            added = next(atom for atom in candidate.body_atoms if atom != seed_atom)
+            blocking_witnesses = tuple(
+                witness for witness in witnesses
+                if not _model_atom_value(added, witness[2], witness[4])
+            )
+            if not blocking_witnesses:
+                continue
+
             selected[candidate.conjecture_digest] = candidate.model_copy(
                 update={
                     "holdout_evidence": blind_evidence,
@@ -167,22 +311,19 @@ def refine_relational_horn_rules_with_counterexamples(
                     "assurance": assurance,
                 }
             )
-
-            added = next(atom for atom in candidate.body_atoms if atom != seed_atom)
-            for evidence in seed.holdout_evidence:
-                if (
-                    evidence.context_id in refinement_ids
-                    and evidence.status == "refuted_by_finite_model"
-                    and evidence.countermodel_digest is not None
-                ):
-                    trace = HornRefinementTrace(
-                        parent_candidate_digest=seed.conjecture_digest,
-                        counterexample_context_id=evidence.context_id,
-                        counterexample_digest=evidence.countermodel_digest,
-                        refined_candidate_digest=candidate.conjecture_digest,
-                        added_body_atom=added,
-                    )
-                    trace_map[(seed.conjecture_digest, candidate.conjecture_digest)] = trace
+            for context_id, countermodel_digest, assignment, domain_size, _model in blocking_witnesses:
+                trace = HornRefinementTrace(
+                    parent_candidate_digest=seed.conjecture_digest,
+                    counterexample_context_id=context_id,
+                    counterexample_digest=countermodel_digest,
+                    refined_candidate_digest=candidate.conjecture_digest,
+                    added_body_atom=added,
+                    witness_assignment=tuple(sorted(assignment.items())),
+                    witness_domain_size=domain_size,
+                )
+                trace_map[
+                    (seed.conjecture_digest, context_id, candidate.conjecture_digest)
+                ] = trace
 
     candidates = tuple(selected[key] for key in sorted(selected))
     traces = tuple(trace_map[key] for key in sorted(trace_map))
