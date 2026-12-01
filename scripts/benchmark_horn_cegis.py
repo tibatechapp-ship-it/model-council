@@ -290,7 +290,7 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 7,
+        "schema_version": 8,
         "repetitions": REPETITIONS,
         "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
@@ -524,8 +524,8 @@ def main() -> None:
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
             (
-                "The diagonal-guard and reverse-edge-guard tasks are synthetic "
-                "structural probes, not an external benchmark corpus."
+                "The diagonal-guard, reverse-edge-guard, and shared-edge-guard tasks "
+                "are synthetic structural probes, not an external benchmark corpus."
             ),
         ],
     }
