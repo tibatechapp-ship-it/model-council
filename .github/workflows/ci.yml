@@ -97,7 +97,7 @@ jobs:
           path: benchmark-results.json
           if-no-files-found: error
       - name: Run structural adaptive-selection research benchmark
-        run: uv run --locked --python "$(command -v python)" python benchmarks/first_order_selection/adaptive.py --repeats 15 --output adaptive-selection-results.json
+        run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive --repeats 15 --output adaptive-selection-results.json
       - name: Preserve adaptive-selection research results
         uses: actions/upload-artifact@v4
         with:
