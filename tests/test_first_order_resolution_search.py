@@ -329,3 +329,19 @@ def test_unknown_given_clause_strategy_is_rejected():
         assert "given_clause_strategy" in str(exc)
     else:
         raise AssertionError("An unsupported selection strategy was accepted.")
+
+
+def test_weighted_selection_prioritizes_clause_with_immediate_factoring():
+    factorable = (
+        lit("P", variable("x")),
+        lit("P", function("a")),
+    )
+    smaller_unit = (lit("P", function("a"), negated=True),)
+    records = [
+        (smaller_unit, "p000000"),
+        (factorable, "p000001"),
+    ]
+    selected = _select_next_given_clause(
+        records, {"p000000", "p000001"}, set(), 0
+    )
+    assert selected == (factorable, "p000001")
