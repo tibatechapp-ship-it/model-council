@@ -509,7 +509,9 @@ def build_first_order_resolution_refutation(
                     pruned = True
                     continue
                 key = _clause_key(resolvent)
-                if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+                if key in known or _is_forward_subsumed(
+                    resolvent, records, active_ids, metrics=work_metrics
+                ):
                     continue
                 if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                     return FirstOrderResolutionSearchResult(
