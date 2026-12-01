@@ -306,6 +306,31 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
             ("R(x,y)", "S(y,x)"),
             "T(x,y)",
         ),
+        (
+            "shared-edge-guard",
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(predicate("R", x, y), predicate("T", x, y)),
+                ),
+            ),
+            universal(
+                ("x", "y"),
+                FirstOrderFormula(
+                    operator="implies",
+                    operands=(
+                        FirstOrderFormula(
+                            operator="and",
+                            operands=(predicate("R", x, y), predicate("S", x, y)),
+                        ),
+                        predicate("T", x, y),
+                    ),
+                ),
+            ),
+            ("R(x,y)", "S(x,y)"),
+            "T(x,y)",
+        ),
     )
 
     for task_id, seed_rule, target_rule, expected_body, expected_head in cases:
