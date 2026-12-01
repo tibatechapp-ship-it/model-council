@@ -89,7 +89,7 @@ jobs:
           python -m pip install "uv==0.13.10"
           uv sync --locked --all-extras --python "$(command -v python)"
       - name: Run real first-order benchmark
-        run: uv run --locked --python "$(command -v python)" python benchmarks/first_order_selection/run.py --repeats 3 --output benchmark-results.json
+        run: uv run --locked --python "$(command -v python)" python benchmarks/first_order_selection/run.py --repeats 15 --output benchmark-results.json
       - name: Preserve raw benchmark results
         uses: actions/upload-artifact@v4
         with:

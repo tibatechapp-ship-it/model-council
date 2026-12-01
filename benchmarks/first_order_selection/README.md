@@ -25,13 +25,10 @@ generated inference steps, and Python allocation peak measured by
 `tracemalloc`. It additionally reports paired per-case timing ratios and step-count
 differences, their median absolute deviations (MAD), and a geometric mean of
 per-case median ratios. These are descriptive summaries, not confidence
-intervals, significance tests, or universal performance claims. The default
-local run uses 15 paired repetitions; CI deliberately uses a shorter smoke run. The memory metric is **not** process RSS. The runner records
+intervals, significance tests, or universal performance claims. The default local run and CI both use 15 paired repetitions. CI runs on shared hosted hardware, so these are repeated descriptive measurements rather than a controlled fixed-hardware study. The memory metric is **not** process RSS. The runner records
 the Python/platform/revision metadata and explicit search budgets.
 
 Do not interpret a single run as proof of superiority. Repeat on the same
 hardware and Python build, compare per-problem results (not only aggregate
 medians), and retain the raw JSON. Timing is intentionally not a CI pass/fail
-threshold because shared runners are noisy. CI runs a short smoke comparison
-and preserves its raw JSON artifact; longer repeated measurements should still
-be run and reviewed separately on a stable machine before drawing conclusions.
+threshold because shared runners are noisy. CI preserves its raw JSON artifact; longer measurements on stable hardware are still required before drawing broad conclusions.
