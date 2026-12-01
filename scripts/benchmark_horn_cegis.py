@@ -127,11 +127,11 @@ def structured_case(task_id: str, guard: str):
             operands=(predicate("R", x, y), predicate("T", x, y)),
         ),
     )
-    guard_atom = (
-        predicate("S", x, x)
-        if guard == "diagonal"
-        else predicate("S", y, x)
-    )
+    guard_atom = {
+        "diagonal": predicate("S", x, x),
+        "reverse": predicate("S", y, x),
+        "shared_edge": predicate("S", x, y),
+    }[guard]
     target = universal(
         ("x", "y"),
         FirstOrderFormula(
@@ -177,11 +177,11 @@ def structured_case(task_id: str, guard: str):
         context_id=f"{task_id}-blind",
         premises=(target,),
     )
-    body = (
-        ("R(x,y)", "S(x,x)")
-        if guard == "diagonal"
-        else ("R(x,y)", "S(y,x)")
-    )
+    body = {
+        "diagonal": ("R(x,y)", "S(x,x)"),
+        "reverse": ("R(x,y)", "S(y,x)"),
+        "shared_edge": ("R(x,y)", "S(x,y)"),
+    }[guard]
     return training, (negative,), (blind,), body, "T(x,y)"
 
 
@@ -222,6 +222,7 @@ def main() -> None:
     for task_id, guard in (
         ("diagonal_guard", "diagonal"),
         ("reverse_edge_guard", "reverse"),
+        ("shared_edge_guard", "shared_edge"),
     ):
         task_train, task_refinement, task_blind, task_body, task_head = (
             structured_case(task_id, guard)
