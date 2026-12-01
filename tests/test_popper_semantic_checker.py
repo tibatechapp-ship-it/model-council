@@ -59,10 +59,10 @@ def test_constants_are_not_comparable():
     assert result["status"] == "not_comparable"
 
 
-def test_duplicate_body_atoms_are_semantically_evaluated():
+def test_duplicate_body_atoms_are_rejected_by_source_grammar():
     duplicated = rule([["x", "y"], ["x", "y"]], ["x", "y"])
     result = check_entailment([], duplicated, domain_sizes=(2,))
-    assert result["status"] == "valid_bounded"
+    assert result["status"] == "invalid"
 
 
 def test_head_only_variable_is_universally_assigned():
