@@ -236,7 +236,13 @@ def main() -> None:
                 "counterexample_replay_resolution_steps": (
                     guided.counterexample_replay_resolution_steps
                 ),
-                "counterexample_replay_model_assignment_checks": (
+                "counterexample_replay_model_search_interpretations": (
+                    guided.counterexample_replay_model_search_interpretations
+                ),
+                "counterexample_replay_model_search_assignment_checks": (
+                    guided.counterexample_replay_model_search_assignment_checks
+                ),
+                "counterexample_replay_model_verification_assignment_checks": (
                     guided.counterexample_replay_model_assignment_checks
                 ),
                 "verified_counterexamples": guided.verified_counterexamples,
