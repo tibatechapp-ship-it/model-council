@@ -17,9 +17,19 @@ only when it preserves the seed head, contains the seed body atom plus an
 additional body atom, has verified training support, and is independently
 proved in every refinement context. A bounded-search unknown is not accepted.
 
+Before a candidate atom can block a seed counterexample, the CEGIS stage
+replays the first-order query, checks the finite-model certificate, matches its
+digest to the recorded evidence, and reconstructs the assignment for the
+original rule variables through standardized-binder and Skolem provenance.
+It then checks the seed body is true and seed head false at that assignment.
+The added atom is accepted as a blocker only if its interpretation is false
+at that same witness.
+
 Each trace records the parent digest, verified countermodel digest, refinement
-context, added body atom, and refined-rule digest. The result is deterministic
-and includes a digest of all three context partitions and configured budgets.
+context, added body atom, refined-rule digest, witness assignment, and domain
+size. The report's verified-counterexample count counts replayed witness/context
+pairs, not merely candidate seeds. The result is deterministic and includes a
+digest of all three context partitions and configured budgets.
 
 ## Blind evaluation
 
@@ -31,9 +41,13 @@ the candidate set or refinement traces.
 
 ## Limits
 
-This is a first executable refinement operator, not unrestricted CEGIS. It
-adds one relational body atom within the existing maximum-two-atom grammar.
-It does not yet extract witness assignments from countermodels or synthesize
-new predicate symbols, equality guards, function terms, or arbitrary rewrites.
-No novelty claim follows. Finite-model and resolution budgets still apply;
-unknown remains inconclusive.
+This is a first executable, witness-grounded refinement operator, not
+unrestricted CEGIS. It adds one relational body atom within the existing
+maximum-two-atom grammar. Witness reconstruction is deliberately conservative:
+it currently requires the original rule variables to map through available
+zero-arity Skolem interpretations. Dependent Skolem functions and more general
+witness extraction are not handled and are skipped rather than guessed.
+
+It does not synthesize new predicate symbols, equality guards, function terms,
+or arbitrary rewrites. No novelty claim follows. Finite-model and resolution
+budgets still apply; unknown remains inconclusive.
