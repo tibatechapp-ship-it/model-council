@@ -571,7 +571,9 @@ def induce_relational_horn_rules(
         ),
         candidate_atom_templates=generation_metrics["candidate_atom_templates"],
         candidate_body_combinations_considered=generation_metrics["candidate_body_combinations_considered"],
-        candidate_body_combinations_rejected_disconnected=generation_metrics["candidate_body_combinations_rejected_disconnected"],
+        candidate_body_combinations_rejected_disconnected=(
+            generation_metrics["candidate_body_combinations_rejected_disconnected"]
+        ),
         candidate_head_pairs_considered=generation_metrics["candidate_head_pairs_considered"],
         candidate_shapes_emitted=generation_metrics["candidate_shapes_emitted"],
         training_entailment_checks=training_entailment_checks,
