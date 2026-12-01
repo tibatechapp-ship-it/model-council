@@ -240,6 +240,7 @@ def _select_next_given_clause(
     selection_round: int,
     *,
     strategy: TypingLiteral["fifo", "weighted"] = "weighted",
+    weight_cache: dict[str, int] | None = None,
 ) -> tuple[Clause, str] | None:
     """Select the next active clause using FIFO or aged weighted ordering."""
     if strategy == "fifo":
@@ -255,7 +256,14 @@ def _select_next_given_clause(
         if clause_id not in active_ids or clause_id in processed_ids:
             continue
         age = max(0, selection_round - insertion_order)
-        effective_weight = max(0, _clause_selection_weight(clause) - age // 4)
+        if weight_cache is None:
+            base_weight = _clause_selection_weight(clause)
+        else:
+            base_weight = weight_cache.get(clause_id, -1)
+            if base_weight < 0:
+                base_weight = _clause_selection_weight(clause)
+                weight_cache[clause_id] = base_weight
+        effective_weight = max(0, base_weight - age // 4)
         candidate = (effective_weight, insertion_order, clause, clause_id)
         if best is None or candidate[:2] < best[:2]:
             best = candidate
@@ -329,6 +337,7 @@ def build_first_order_resolution_refutation(
     processed_ids: set[str] = set()
     paired_ids: set[tuple[str, str]] = set()
     selection_round = 0
+    selection_weight_cache: dict[str, int] = {}
     pruned = False
     while True:
         selected = _select_next_given_clause(
@@ -337,6 +346,7 @@ def build_first_order_resolution_refutation(
             processed_ids,
             selection_round,
             strategy=given_clause_strategy,
+            weight_cache=selection_weight_cache,
         )
         if selected is None:
             break
