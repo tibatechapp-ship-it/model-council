@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from adaptive import choose_adaptive_strategy
-from run import CORPUS
+from benchmarks.first_order_selection.adaptive import choose_adaptive_strategy
+from benchmarks.first_order_selection.run import CORPUS
 
 
 def test_adaptive_policy_preserves_factoring_priority():
