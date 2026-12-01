@@ -26,9 +26,16 @@ rationals; this does not mean a measured physical value is exact.
 
 ## Operational boundaries
 
-This adapter is deterministic symbolic computation. It does not yet have a
-separate process sandbox, CPU/memory quota, cancellation boundary, or
-automatic connection to `SpecialistRuntime`. A trusted host/orchestrator must
-choose when to invoke it and retain the returned operation and inputs as
-evidence. Do not expose it as an unrestricted public endpoint until resource
-limits and request authorization are enforced.
+This adapter is deterministic symbolic computation, not a proof checker.
+`SpecialistRuntime` can invoke it only through explicit host-supplied
+`SymbolicMathRequest` objects; model-generated text cannot trigger a tool
+call by itself. The runtime records the canonical request, input digest,
+SymPy version, output digest, and an assurance label with each observation.
+
+The adapter does **not** yet run in a separate process sandbox and has no
+hard CPU/memory quota or cancellation boundary. Its expression-length,
+syntax-node, symbol-count, and literal-exponent limits are input guards, not
+a hard execution-time guarantee. A trusted host must authorize requests and
+apply its own operational limits. Do not expose symbolic operations as an
+unrestricted public endpoint. A successful symbolic result is still not a
+formal proof; independent proof obligations require an actual proof checker.
