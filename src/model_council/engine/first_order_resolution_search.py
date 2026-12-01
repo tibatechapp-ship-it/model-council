@@ -163,17 +163,55 @@ def _clause_within_bounds(
 
 
 def _is_forward_subsumed(
-    candidate: Clause, records: list[tuple[Clause, str]]
+    candidate: Clause,
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
 ) -> bool:
-    """Prune only when a bounded matcher positively proves subsumption."""
-    for existing, _ in records:
-        if len(existing) > len(candidate):
+    """Prune only when an active clause positively proves subsumption."""
+    checked = 0
+    for existing, clause_id in records:
+        if clause_id not in active_ids or len(existing) > len(candidate):
             continue
+        if checked >= 256:
+            break
+        checked += 1
         if first_order_clause_subsumes(
             existing, candidate, max_match_attempts=32
         ) is True:
             return True
     return False
+
+
+def _apply_backward_subsumption(
+    candidate: Clause,
+    candidate_id: str,
+    records: list[tuple[Clause, str]],
+    active_ids: set[str],
+    *,
+    max_records: int = 256,
+) -> int:
+    """Deactivate redundant active clauses without deleting proof history.
+
+    The records list is the immutable-in-purpose proof archive. Only active_ids
+    changes; every parent clause remains available for certificate replay.
+    Unknown matcher outcomes and records beyond the scan budget are retained.
+    """
+    checked = 0
+    deactivated = 0
+    for existing, existing_id in reversed(records):
+        if existing_id == candidate_id or existing_id not in active_ids:
+            continue
+        if len(candidate) > len(existing):
+            continue
+        if checked >= max_records:
+            break
+        checked += 1
+        if first_order_clause_subsumes(
+            candidate, existing, max_match_attempts=32
+        ) is True:
+            active_ids.discard(existing_id)
+            deactivated += 1
+    return deactivated
 
 
 def build_first_order_resolution_refutation(
@@ -209,7 +247,9 @@ def build_first_order_resolution_refutation(
             assurance="resource_budget_or_term_bound_reached",
         )
     known: dict[tuple, str] = {}
+    # records is the proof archive; active_ids is the separate search frontier.
     records: list[tuple[Clause, str]] = []
+    active_ids: set[str] = set()
     for index, clause in enumerate(clauses):
         key = _clause_key(clause)
         if key in known:
@@ -217,6 +257,10 @@ def build_first_order_resolution_refutation(
         clause_id = f"p{index:06d}"
         known[key] = clause_id
         records.append((clause, clause_id))
+        active_ids.add(clause_id)
+        _apply_backward_subsumption(
+            clause, clause_id, records, active_ids
+        )
         if not clause:
             certificate = FirstOrderResolutionCertificate(
                 input_digest=digest, steps=(), empty_clause_id=clause_id
@@ -233,6 +277,9 @@ def build_first_order_resolution_refutation(
     pruned = False
     while index < len(records):
         right_clause, right_id = records[index]
+        if right_id not in active_ids:
+            index += 1
+            continue
         for inference in factor_first_order_clause(right_clause):
             resolvent = inference.resolvent
             if not _clause_within_bounds(
@@ -243,7 +290,7 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known or _is_forward_subsumed(resolvent, records):
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
@@ -260,6 +307,10 @@ def build_first_order_resolution_refutation(
             ))
             known[key] = step_id
             records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
             if not resolvent:
                 certificate = FirstOrderResolutionCertificate(
                     input_digest=digest,
@@ -283,7 +334,7 @@ def build_first_order_resolution_refutation(
                 pruned = True
                 continue
             key = _clause_key(resolvent)
-            if key in known or _is_forward_subsumed(resolvent, records):
+            if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                 continue
             if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                 return FirstOrderResolutionSearchResult(
@@ -300,6 +351,10 @@ def build_first_order_resolution_refutation(
             ))
             known[key] = step_id
             records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
             if not resolvent:
                 certificate = FirstOrderResolutionCertificate(
                     input_digest=digest,
@@ -315,6 +370,8 @@ def build_first_order_resolution_refutation(
 
         for left_index in range(index):
             left_clause, left_id = records[left_index]
+            if left_id not in active_ids:
+                continue
             for inference in resolve_first_order_clauses(left_clause, right_clause):
                 resolvent = inference.resolvent
                 if not _clause_within_bounds(
@@ -325,7 +382,7 @@ def build_first_order_resolution_refutation(
                     pruned = True
                     continue
                 key = _clause_key(resolvent)
-                if key in known or _is_forward_subsumed(resolvent, records):
+                if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                     continue
                 if len(steps) >= max_resolution_steps or len(records) >= max_clauses:
                     return FirstOrderResolutionSearchResult(
@@ -343,6 +400,10 @@ def build_first_order_resolution_refutation(
                 steps.append(step)
                 known[key] = step_id
                 records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
                 if not resolvent:
                     certificate = FirstOrderResolutionCertificate(
                         input_digest=digest,
@@ -371,7 +432,7 @@ def build_first_order_resolution_refutation(
                         pruned = True
                         continue
                     key = _clause_key(resolvent)
-                    if key in known or _is_forward_subsumed(resolvent, records):
+                    if key in known or _is_forward_subsumed(resolvent, records, active_ids):
                         continue
                     if (
                         len(steps) >= max_resolution_steps
@@ -391,6 +452,10 @@ def build_first_order_resolution_refutation(
                     ))
                     known[key] = step_id
                     records.append((resolvent, step_id))
+            active_ids.add(step_id)
+            _apply_backward_subsumption(
+                resolvent, step_id, records, active_ids
+            )
                     if not resolvent:
                         certificate = FirstOrderResolutionCertificate(
                             input_digest=digest,
