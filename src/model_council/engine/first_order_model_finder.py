@@ -294,7 +294,10 @@ def _enumerate_domain(
     assignment_budget_exceeded = False
 
     def visit(position: int) -> None:
-        nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded, assignment_checks_used
+        nonlocal (
+            candidates_checked, found, exhausted,
+            assignment_budget_exceeded, assignment_checks_used,
+        )
         if found is not None or exhausted:
             return
         if position == len(descriptors):
@@ -408,15 +411,14 @@ def find_finite_first_order_model(
             found, candidates_checked, exhausted, assignment_budget_exceeded,
             assignment_checks_used,
         ) = _enumerate_domain(
-                clauses,
-                digest,
-                domain_size,
-                descriptors,
-                max_interpretations=max_interpretations,
-                max_assignment_checks=max_assignment_checks,
-                candidates_checked=candidates_checked,
-                assignment_checks_used=assignment_checks_used,
-            )
+            clauses,
+            digest,
+            domain_size,
+            descriptors,
+            max_interpretations=max_interpretations,
+            max_assignment_checks=max_assignment_checks,
+            candidates_checked=candidates_checked,
+            assignment_checks_used=assignment_checks_used,
         )
         if found is not None:
             return FiniteModelSearchResult(
