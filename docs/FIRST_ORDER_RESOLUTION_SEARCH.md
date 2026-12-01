@@ -35,11 +35,11 @@ certificate.
   resolution search without finding an empty clause. It is **not** a
   countermodel, and it is not a proof that the conclusion is not entailed.
 
-The current search does not implement factoring, equality reasoning, an
-independent first-order model finder, arithmetic, induction, or a complete
-natural-language formalization layer. Because factoring is required for full
-first-order resolution completeness, absence of a refutation must never be
-reported as satisfiability or non-entailment.
+The current search includes first-order factoring, but does not implement
+equality reasoning/superposition, an independent first-order model finder,
+arithmetic, induction, or a complete natural-language formalization layer.
+Even with factoring, resource-bounded search can return unknown; absence of a
+refutation must never be reported as satisfiability or non-entailment.
 
 ## Regression coverage
 
