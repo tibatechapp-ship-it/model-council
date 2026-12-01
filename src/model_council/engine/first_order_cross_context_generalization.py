@@ -235,7 +235,10 @@ def synthesize_relation_laws_across_contexts(
                                 outcome.certificate.model_dump(mode="json")
                             ),
                             search_steps=outcome.search_steps,
-                            assurance="Independent proof replay accepted on a context excluded from candidate generation.",
+                            assurance=(
+                                "Independent proof replay accepted on a context "
+                                "excluded from candidate generation."
+                            ),
                         )
                     )
                 elif (
@@ -252,7 +255,10 @@ def synthesize_relation_laws_across_contexts(
                                 outcome.model_certificate.model_dump(mode="json")
                             ),
                             search_steps=outcome.search_steps,
-                            assurance="An independently verified finite countermodel refutes the law in this holdout context.",
+                            assurance=(
+                                "An independently verified finite countermodel "
+                                "refutes the law in this holdout context."
+                            ),
                         )
                     )
                 else:
@@ -270,13 +276,24 @@ def synthesize_relation_laws_across_contexts(
 
             if any(item.status == "refuted_by_finite_model" for item in holdout_results):
                 generalization_status = "held_out_refuted"
-                assurance = "At least one independent holdout context contains a verified countermodel; the proposed generalization is not universal across contexts."
+                assurance = (
+                    "At least one independent holdout context contains a "
+                    "verified countermodel; the proposed generalization is "
+                    "not universal across contexts."
+                )
             elif holdout_results and all(item.status == "proved" for item in holdout_results):
                 generalization_status = "held_out_verified"
-                assurance = "Every supplied holdout context independently yielded a replay-verified proof. This is finite-suite evidence, not unrestricted generality."
+                assurance = (
+                    "Every supplied holdout context independently yielded a "
+                    "replay-verified proof. This is finite-suite evidence, "
+                    "not unrestricted generality."
+                )
             else:
                 generalization_status = "held_out_unknown"
-                assurance = "The holdout suite did not establish the law in every context; unknown outcomes are not counted as support."
+                assurance = (
+                    "The holdout suite did not establish the law in every "
+                    "context; unknown outcomes are not counted as support."
+                )
 
             candidates.append(
                 CrossContextLawCandidate(
