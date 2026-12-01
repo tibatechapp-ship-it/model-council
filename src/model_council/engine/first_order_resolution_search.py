@@ -418,6 +418,8 @@ def build_first_order_resolution_refutation(
                 )
 
         for left_clause, left_id in records:
+            if right_id not in active_ids:
+                break
             if left_id == right_id or left_id not in active_ids:
                 continue
             pair_id = tuple(sorted((left_id, right_id)))
