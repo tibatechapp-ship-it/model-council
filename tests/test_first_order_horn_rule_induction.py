@@ -6,8 +6,8 @@ from model_council.engine.first_order_cross_context_generalization import (
     RelationPremiseContext,
 )
 from model_council.engine.first_order_horn_rule_induction import (
-    _candidate_rules,
     _build_rule,
+    _candidate_rules,
     induce_relational_horn_rules,
 )
 from model_council.engine.first_order_logic import (
