@@ -68,6 +68,29 @@ CORPUS = {
         (lit("P", function("a")),),
         (lit("P", function("a"), negated=True),),
     ),
+    "factoring_required_refutation": (
+        (
+            lit("P", variable("x")),
+            lit("P", function("a")),
+        ),
+        (lit("P", function("a"), negated=True),),
+    ),
+    "equality_superposition_refutation": (
+        (lit("=", function("a"), function("b")),),
+        (lit("P", function("a")),),
+        (lit("P", function("b"), negated=True),),
+    ),
+    "multi_argument_unification_refutation": (
+        (lit("R", variable("x"), function("f", variable("x"))),),
+        (
+            lit("R", function("a"), function("f", function("a"))),
+            negated=True,
+        ),
+    ),
+    "variable_saturation_without_refutation": (
+        (lit("P", variable("x")),),
+        (lit("Q", function("f", variable("y"))),),
+    ),
 }
 
 STRATEGIES = ("fifo", "weighted")
@@ -78,6 +101,10 @@ EXPECTED_STATUSES = {
     "nested_function_refutation": "refutation_found",
     "ground_saturation_without_refutation": "no_refutation_found",
     "irrelevant_clauses_plus_refutation": "refutation_found",
+    "factoring_required_refutation": "refutation_found",
+    "equality_superposition_refutation": "refutation_found",
+    "multi_argument_unification_refutation": "refutation_found",
+    "variable_saturation_without_refutation": "no_refutation_found",
 }
 
 
