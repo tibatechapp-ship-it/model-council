@@ -63,6 +63,12 @@ class ClausificationResult(BaseModel):
     skolem_bindings: tuple[tuple[str, str], ...] = ()
     input_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str
+    expression_nodes_visited: int = Field(default=0, ge=0)
+    cnf_recursive_calls: int = Field(default=0, ge=0)
+    cnf_distribution_pairs: int = Field(default=0, ge=0)
+    cnf_normalization_calls: int = Field(default=0, ge=0)
+    output_clause_count: int = Field(default=0, ge=0)
+    output_literal_count: int = Field(default=0, ge=0)
 
 
 def _term_symbols(term: Term) -> set[str]:
@@ -352,14 +358,17 @@ def _to_cnf(
     *,
     max_clauses: int,
     max_literals: int,
+    metrics: dict[str, int] | None = None,
 ) -> tuple[_Clause, ...]:
+    if metrics is not None:
+        metrics["cnf_recursive_calls"] += 1
     if isinstance(expr, FirstOrderLiteral):
         return ((expr,),)
     if isinstance(expr, _And):
         clauses: list[_Clause] = []
         for item in expr.items:
             clauses.extend(_to_cnf(
-                item, max_clauses=max_clauses, max_literals=max_literals
+                item, max_clauses=max_clauses, max_literals=max_literals, metrics=metrics
             ))
             if len(clauses) > max_clauses:
                 raise OverflowError("CNF clause budget exceeded.")
@@ -382,6 +391,9 @@ def _to_cnf(
             combined: list[_Clause] = []
             for left_clause in result:
                 for right_clause in right:
+                    if metrics is not None:
+                        metrics["cnf_distribution_pairs"] += 1
+                        metrics["cnf_normalization_calls"] += 1
                     normalized = _normalize_clause(left_clause + right_clause)
                     if normalized is not None:
                         combined.append(normalized)
@@ -395,6 +407,14 @@ def _to_cnf(
             raise OverflowError("CNF literal budget exceeded.")
         return result
     raise ValueError("Quantifiers must be eliminated before CNF distribution.")
+
+
+def _expression_node_count(expr: _Expr) -> int:
+    if isinstance(expr, (_And, _Or)):
+        return 1 + sum(_expression_node_count(item) for item in expr.items)
+    if isinstance(expr, (_Forall, _Exists)):
+        return 1 + _expression_node_count(expr.body)
+    return 1
 
 
 def clausify_first_order_formula(
@@ -435,11 +455,18 @@ def clausify_first_order_formula(
         skolem_dependencies,
         skolem_bindings,
     )
+    metrics = {
+        "cnf_recursive_calls": 0,
+        "cnf_distribution_pairs": 0,
+        "cnf_normalization_calls": 0,
+    }
+    expression_nodes_visited = _expression_node_count(skolemized)
     try:
         clauses = _to_cnf(
             skolemized,
             max_clauses=max_clauses,
             max_literals=max_literals,
+            metrics=metrics,
         )
     except OverflowError as exc:
         return ClausificationResult(
@@ -451,10 +478,15 @@ def clausify_first_order_formula(
             skolem_bindings=tuple(skolem_bindings),
             input_digest=digest,
             reason=str(exc),
+            expression_nodes_visited=expression_nodes_visited,
+            cnf_recursive_calls=metrics["cnf_recursive_calls"],
+            cnf_distribution_pairs=metrics["cnf_distribution_pairs"],
+            cnf_normalization_calls=metrics["cnf_normalization_calls"],
         )
 
     normalized: list[_Clause] = []
     for clause in clauses:
+        metrics["cnf_normalization_calls"] += 1
         item = _normalize_clause(clause)
         if item is not None and item not in normalized:
             normalized.append(item)
@@ -468,4 +500,10 @@ def clausify_first_order_formula(
         skolem_bindings=tuple(skolem_bindings),
         input_digest=digest,
         reason="Formula transformed to bounded Skolem CNF.",
+        expression_nodes_visited=expression_nodes_visited,
+        cnf_recursive_calls=metrics["cnf_recursive_calls"],
+        cnf_distribution_pairs=metrics["cnf_distribution_pairs"],
+        cnf_normalization_calls=metrics["cnf_normalization_calls"],
+        output_clause_count=len(normalized),
+        output_literal_count=sum(len(clause) for clause in normalized),
     )
