@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import platform
+import statistics
 import time
 
 from model_council.engine.first_order_cross_context_generalization import (
@@ -92,35 +93,51 @@ BUDGETS = {
 }
 
 
-def timed(label: str, operation):
-    started = time.perf_counter()
-    report = operation()
-    elapsed = time.perf_counter() - started
-    return report, {
+REPETITIONS = 5
+
+
+def repeated(label: str, operation):
+    reports = []
+    durations = []
+    for _ in range(REPETITIONS):
+        started = time.perf_counter()
+        reports.append(operation())
+        durations.append(time.perf_counter() - started)
+    return reports, {
         "strategy": label,
-        "elapsed_seconds": round(elapsed, 6),
+        "repetitions": REPETITIONS,
+        "elapsed_seconds_median": round(statistics.median(durations), 6),
+        "elapsed_seconds_min": round(min(durations), 6),
+        "elapsed_seconds_max": round(max(durations), 6),
     }
 
 
 def main() -> None:
-    one_atom, one_metrics = timed(
+    one_atom_runs, one_metrics = repeated(
         "unguided_one_atom",
         lambda: induce_relational_horn_rules(
             TRAIN, REFINEMENT + BLIND, max_body_atoms=1, **BUDGETS
         ),
     )
-    full_search, full_metrics = timed(
+    full_search_runs, full_metrics = repeated(
         "unguided_two_atom",
         lambda: induce_relational_horn_rules(
             TRAIN, REFINEMENT + BLIND, max_body_atoms=2, **BUDGETS
         ),
     )
-    guided, guided_metrics = timed(
+    guided_runs, guided_metrics = repeated(
         "counterexample_guided",
         lambda: refine_relational_horn_rules_with_counterexamples(
             TRAIN, REFINEMENT, BLIND, **BUDGETS
         ),
     )
+    one_atom = one_atom_runs[0]
+    full_search = full_search_runs[0]
+    guided = guided_runs[0]
+    for runs in (one_atom_runs, full_search_runs, guided_runs):
+        first_digest = runs[0].experiment_digest
+        if any(item.experiment_digest != first_digest for item in runs[1:]):
+            raise RuntimeError("Repeated runs produced non-deterministic experiment digests.")
 
     def contains_target(items) -> bool:
         return any(
@@ -129,7 +146,9 @@ def main() -> None:
         )
 
     output = {
-        "schema_version": 1,
+        "schema_version": 2,
+        "repetitions": REPETITIONS,
+        "determinism_check": "all repeated experiment digests matched",
         "experiment": "synthetic_relational_horn_counterexample_refinement",
         "python": platform.python_version(),
         "target_rule": {"body": TARGET_BODY, "head": TARGET_HEAD},
@@ -193,8 +212,8 @@ def main() -> None:
         ],
         "interpretation_limits": [
             "Synthetic finite benchmark; not evidence of broad scientific superiority.",
-            "Per-call solver ceilings are equal; aggregate work can differ by strategy.",
-            "Wall-clock timings are environment-dependent and should be repeated.",
+            "Per-call solver ceilings are equal; aggregate work can differ by strategy and is not claimed equal.",
+            "Wall-clock timings are reported as median/min/max over repeated runs.",
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
         ],
