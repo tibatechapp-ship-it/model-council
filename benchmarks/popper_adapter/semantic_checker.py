@@ -26,8 +26,8 @@ def _parse_rule(rule: Any) -> tuple[tuple[tuple[str, str], ...], tuple[str, str]
         raise InvalidInput("A rule must contain exactly body and head.")
     body = rule["body"]
     head = rule["head"]
-    if not isinstance(body, list) or not body:
-        raise InvalidInput("Rule body must be a non-empty list of E/2 atoms.")
+    if not isinstance(body, list) or not 1 <= len(body) <= 2:
+        raise InvalidInput("Rule body must contain one or two E/2 atoms.")
     if not isinstance(head, list) or len(head) != 2:
         raise InvalidInput("Rule head must be exactly one E/2 atom.")
     atoms: list[tuple[str, str]] = []
@@ -39,6 +39,8 @@ def _parse_rule(rule: Any) -> tuple[tuple[tuple[str, str], ...], tuple[str, str]
         if any(term not in VARIABLES for term in atom):
             raise NotComparable("Variables must be drawn from x, y, z.")
         atoms.append((atom[0], atom[1]))
+    if len(set(atoms[:-1])) != len(atoms[:-1]):
+        raise InvalidInput("Duplicate body atoms are outside the source candidate grammar.")
     return tuple(atoms[:-1]), atoms[-1]
 
 
