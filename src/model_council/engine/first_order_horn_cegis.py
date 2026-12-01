@@ -19,7 +19,6 @@ from model_council.engine.first_order_horn_rule_induction import (
     _build_rule,
     induce_relational_horn_rules,
 )
-
 from model_council.engine.first_order_model_finder import FiniteModelCertificate
 from model_council.engine.first_order_resolution_search import (
     FirstOrderEntailmentResult,
