@@ -198,3 +198,24 @@ def test_http_errors_never_echo_url_or_response_body(monkeypatch):
         )
     assert secret not in str(caught.value)
     assert "example.invalid" not in str(caught.value)
+
+
+def test_http_non_object_json_error_redacts_endpoint(monkeypatch):
+    from model_council.providers import http as provider_http
+    from model_council.providers.errors import ProviderResponseError
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+
+        def json(self):
+            return []
+
+    monkeypatch.setattr(provider_http.httpx, "post", lambda *a, **kw: FakeResponse())
+    with pytest.raises(ProviderResponseError) as caught:
+        provider_http.post_json(
+            "https://example.invalid/private?key=do-not-leak",
+            headers={}, payload={}, timeout=1, max_retries=0,
+        )
+    assert "example.invalid" not in str(caught.value)
+    assert "do-not-leak" not in str(caught.value)

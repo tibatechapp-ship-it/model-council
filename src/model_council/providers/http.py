@@ -56,7 +56,7 @@ def post_json_response(
                     ) from exc
                 if not isinstance(data, dict):
                     raise ProviderResponseError(
-                        f"{url} returned a JSON body that is not an object."
+                        "Provider returned JSON that is not an object; endpoint details redacted."
                     )
                 request_id = next(
                     (
