@@ -25,6 +25,7 @@ from model_council.engine.first_order_resolution_verifier import (
 from model_council.engine.first_order_factoring import (
     FactoringInference,
     factor_first_order_clause,
+    has_first_order_factoring_opportunity,
     verify_first_order_factoring_inference,
 )
 from model_council.engine.first_order_equality import (
@@ -228,7 +229,7 @@ def _clause_selection_weight(clause: Clause) -> int:
                 if current.kind == "function":
                     weight += 1
                 stack.extend(current.arguments)
-    if factor_first_order_clause(clause):
+    if has_first_order_factoring_opportunity(clause):
         weight = max(0, weight - 8)
     return weight
 
