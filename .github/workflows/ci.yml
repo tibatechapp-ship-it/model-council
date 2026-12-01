@@ -182,3 +182,38 @@ jobs:
           name: popper-domain2-reference-audit
           path: domain2_reference_audit.json
           if-no-files-found: error
+
+
+  popper-banish-generator-diagnostic:
+    name: Popper BANISH generator diagnostic (synthetic task)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install SWI-Prolog runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes swi-prolog-nox
+
+      - name: Install pinned Popper source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/logic-and-learning-lab/Popper.git@578a4e26a22006b9325fe819486242f7fafc3195"
+
+      - name: Run synthetic noiseless BANISH generator diagnostic
+        run: |
+          python benchmarks/popper_adapter/test_banish_injection.py \
+            --output popper_banish_generator_diagnostic.json
+
+      - name: Preserve BANISH diagnostic result
+        uses: actions/upload-artifact@v4
+        with:
+          name: popper-banish-generator-diagnostic
+          path: popper_banish_generator_diagnostic.json
+          if-no-files-found: error
