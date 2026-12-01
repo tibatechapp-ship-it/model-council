@@ -193,21 +193,21 @@ def structured_case(task_id: str, guard: str):
         ),
     )
     negative = RelationPremiseContext(
-        context_id=f"${task_id}-refinement",
+        context_id=f"{task_id}-refinement",
         premises=negative_premises,
     )
     training = (
         RelationPremiseContext(
-            context_id=f"${task_id}-train-a",
+            context_id=f"{task_id}-train-a",
             premises=(seed, target),
         ),
         RelationPremiseContext(
-            context_id=f"${task_id}-train-b",
+            context_id=f"{task_id}-train-b",
             premises=(seed, target),
         ),
     )
     blind = RelationPremiseContext(
-        context_id=f"${task_id}-blind",
+        context_id=f"{task_id}-blind",
         premises=(target,),
     )
     return training, (negative,), (blind,), body, head, variable_names
