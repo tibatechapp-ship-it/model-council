@@ -138,7 +138,7 @@ jobs:
           if-no-files-found: error
 
   popper-domain2-audit:
-    name: Popper domain-2 exhaustive candidate audit
+    name: Popper domain-2 raw and reference audits
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -155,16 +155,30 @@ jobs:
           python -m pip install "uv==0.13.10"
           uv sync --locked --all-extras --python "$(command -v python)"
 
-      - name: Generate exhaustive B/C/D ground-truth audit
+      - name: Generate exhaustive B/C/D raw entailment audit
         run: >-
           uv run --locked --python "$(command -v python)"
           python -m benchmarks.popper_adapter.domain2_candidate_audit
           --case B --case C --case D
           --output ground_truth.json
 
-      - name: Preserve domain-2 ground-truth audit
+      - name: Preserve domain-2 raw entailment audit
         uses: actions/upload-artifact@v4
         with:
-          name: popper-domain2-ground-truth
+          name: popper-domain2-raw-entailment
           path: ground_truth.json
+          if-no-files-found: error
+
+      - name: Generate bounded v2.3.1 reference-set audit
+        run: >-
+          uv run --locked --python "$(command -v python)"
+          python -m benchmarks.popper_adapter.domain2_reference_audit
+          --case B --case C --case D
+          --output domain2_reference_audit.json
+
+      - name: Preserve bounded v2.3.1 reference-set audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: popper-domain2-reference-audit
+          path: domain2_reference_audit.json
           if-no-files-found: error
