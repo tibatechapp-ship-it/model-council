@@ -86,7 +86,14 @@ extension attempts, structural rejections, witness/atom checks, witness-blocked
 attempts, and unique guided shapes. These are deterministic operation counts,
 not estimates of CPU cycles or interchangeable units of solver work.
 
-The accounting still does not include every CPU operation: clausification,
-unification/subsumption matcher comparisons, and Python object/runtime overhead
-remain uninstrumented. Wall-clock timing remains a separate empirical
-measurement. No claim of complete computational cost accounting is made.
+Clausification now exposes expression nodes visited, recursive CNF conversion
+calls, Cartesian clause-pair distribution attempts, normalization calls, and
+final clause/literal counts. These counters are propagated through entailment,
+support minimization, Horn induction, and the benchmark. They describe explicit
+algorithmic operations; they do not claim to measure allocator activity or
+machine instructions.
+
+The accounting still does not include every CPU operation: unification/subsumption
+matcher comparisons and Python object/runtime overhead remain uninstrumented.
+Wall-clock timing remains a separate empirical measurement. No claim of complete
+computational cost accounting is made.
