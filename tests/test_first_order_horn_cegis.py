@@ -79,7 +79,7 @@ def _run(blind_context):
 
 def test_verified_counterexample_guides_body_atom_refinement():
     report = _run(_context("blind-a"))
-    assert report.verified_counterexamples >= 1
+    assert report.verified_counterexamples == 1
     refined = next(
         item
         for item in report.refined_candidates

@@ -245,6 +245,7 @@ def refine_relational_horn_rules_with_counterexamples(
     blind_ids = {item.context_id for item in blind_holdout_contexts}
     selected: dict[str, HornRuleCandidate] = {}
     trace_map: dict[tuple[str, str, str], HornRefinementTrace] = {}
+    verified_counterexample_witnesses = 0
 
     for seed in counterexample_seeds:
         seed_atom = seed.body_atoms[0]
@@ -259,6 +260,7 @@ def refine_relational_horn_rules_with_counterexamples(
         )
         if not witnesses:
             continue
+        verified_counterexample_witnesses += len(witnesses)
         for candidate in expanded.candidates:
             if (
                 len(candidate.body_atoms) != 2
@@ -323,6 +325,7 @@ def refine_relational_horn_rules_with_counterexamples(
                     added_body_atom=added,
                     witness_assignment=tuple(sorted(assignment.items())),
                     witness_domain_size=domain_size,
+                    added_atom_truth_at_witness=False,
                 )
                 trace_map[
                     (seed.conjecture_digest, context_id, candidate.conjecture_digest)
@@ -350,7 +353,7 @@ def refine_relational_horn_rules_with_counterexamples(
         refinement_context_ids=tuple(c.context_id for c in refinement_contexts),
         blind_holdout_context_ids=tuple(c.context_id for c in blind_holdout_contexts),
         seed_candidates_examined=seeds.examined_candidates,
-        verified_counterexamples=len(counterexample_seeds),
+        verified_counterexamples=verified_counterexample_witnesses,
         refinement_candidates_examined=expanded.examined_candidates,
         refined_candidates=candidates,
         refinement_traces=traces,
