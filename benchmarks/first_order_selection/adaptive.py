@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from model_council.engine.first_order_factoring import has_first_order_factoring_opportunity
-from run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
+
+from .run import CORPUS, EXPECTED_STATUSES, median_absolute_deviation, run_sample
 
 
 def choose_adaptive_strategy(clauses: tuple) -> tuple[str, str]:
@@ -77,7 +78,7 @@ def run_benchmark(repeats: int = 15) -> dict[str, Any]:
             "adaptive_regret_ratio_vs_best_baseline": (
                 medians["adaptive"] / max(best_baseline, 1e-12)
             ),
-            "adaptive_selected_fastest_baseline": selected_strategy == best_label,
+            "adaptive_choice_matches_fastest_baseline": selected_strategy == best_label,
             "median_fifo_over_adaptive_ratio": statistics.median(fifo_over_adaptive),
             "mad_fifo_over_adaptive_ratio": median_absolute_deviation(fifo_over_adaptive),
             "median_weighted_over_adaptive_ratio": statistics.median(weighted_over_adaptive),
@@ -112,8 +113,8 @@ def run_benchmark(repeats: int = 15) -> dict[str, Any]:
         "configuration": {"repeats": repeats, "policy_overhead_included": True},
         "summary": {
             "case_count": len(per_case),
-            "adaptive_selected_fastest_baseline_count": sum(
-                item["adaptive_selected_fastest_baseline"]
+            "adaptive_choice_matches_fastest_baseline_count": sum(
+                item["adaptive_choice_matches_fastest_baseline"]
                 for item in per_case.values()
             ),
             "median_adaptive_regret_ratio": statistics.median(regrets),
