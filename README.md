@@ -37,7 +37,7 @@ The 0.1.0 foundation (Pydantic domain models + CLI skeleton) is now a complete d
 - **Six providers** - OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama (local), plus the deterministic offline Echo council (no API keys needed, ever).
 - **REST API** - FastAPI service with API-key authentication, process-local rate/concurrency limits, bounded in-memory store, and Markdown transcript endpoint.
 - **Full CLI** - `providers`, `ask`, `deliberate`, `demo`, `serve` with JSON mode and transcript export.
-- **117 tests, Ruff-clean, CI across Python 3.11-3.15, coverage reporting, and dependency vulnerability scanning.**
+- **Automated regression suite, Ruff linting, CI across Python 3.11-3.15, coverage reporting, and dependency vulnerability scanning.**
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
