@@ -432,7 +432,9 @@ def build_first_order_resolution_refutation(
                         pruned = True
                         continue
                     key = _clause_key(resolvent)
-                    if key in known or _is_forward_subsumed(resolvent, records, active_ids):
+                    if key in known or _is_forward_subsumed(
+                        resolvent, records, active_ids
+                    ):
                         continue
                     if (
                         len(steps) >= max_resolution_steps
