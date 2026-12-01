@@ -90,6 +90,36 @@ CORPUS = {
     ),
 }
 
+
+
+def build_chain_case(length: int, noise_count: int = 0) -> tuple:
+    """Build a linear first-order refutation with optional unrelated premises."""
+    if length < 1 or noise_count < 0:
+        raise ValueError("length must be positive and noise_count non-negative")
+    clauses = [(lit("Chain0", function("a")),)]
+    for index in range(length):
+        symbol = f"x{index}"
+        clauses.append((
+            lit(f"Chain{index}", variable(symbol), negated=True),
+            lit(f"Chain{index + 1}", variable(symbol)),
+        ))
+    clauses.append((lit(f"Chain{length}", function("a"), negated=True),))
+    for index in range(noise_count):
+        clauses.append((lit(f"Noise{index}", function(f"n{index}")),))
+    return tuple(clauses)
+
+
+# Public deterministic extensions: useful for regression and tuning, but not blind.
+for _length in (2, 4, 8):
+    _name = f"linear_chain_length_{_length}"
+    CORPUS[_name] = build_chain_case(_length)
+    EXPECTED_STATUSES[_name] = "refutation_found"
+
+for _noise in (4, 12):
+    _name = f"linear_chain_with_{_noise}_irrelevant_premises"
+    CORPUS[_name] = build_chain_case(4, noise_count=_noise)
+    EXPECTED_STATUSES[_name] = "refutation_found"
+
 STRATEGIES = ("fifo", "weighted")
 EXPECTED_STATUSES = {
     "direct_ground_refutation": "refutation_found",
@@ -194,8 +224,34 @@ def main() -> None:
             for strategy, samples in strategy_samples.items()
         }
 
+    paired_case_summaries: dict[str, Any] = {}
+    for case_name, strategies in results.items():
+        fifo_samples = strategies["fifo"]["samples"]
+        weighted_samples = strategies["weighted"]["samples"]
+        paired_case_summaries[case_name] = {
+            "median_fifo_over_weighted_time_ratio": statistics.median(
+                fifo["elapsed_ms"] / max(weighted["elapsed_ms"], 1e-12)
+                for fifo, weighted in zip(fifo_samples, weighted_samples, strict=True)
+            ),
+            "median_fifo_minus_weighted_steps": statistics.median(
+                fifo["generated_steps"] - weighted["generated_steps"]
+                for fifo, weighted in zip(fifo_samples, weighted_samples, strict=True)
+            ),
+            "paired_repeats": len(fifo_samples),
+        }
+
+    wins = sum(
+        item["median_fifo_over_weighted_time_ratio"] > 1
+        for item in paired_case_summaries.values()
+    )
+    losses = sum(
+        item["median_fifo_over_weighted_time_ratio"] < 1
+        for item in paired_case_summaries.values()
+    )
+    ties = len(paired_case_summaries) - wins - losses
+
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "benchmark": "first_order_given_clause_fifo_vs_weighted",
         "environment": {
             "python": sys.version,
@@ -211,6 +267,14 @@ def main() -> None:
             "memory_metric": "tracemalloc peak Python allocations; not process RSS",
         },
         "corpus_size": len(CORPUS),
+        "corpus_notice": "Public deterministic challenge/tuning corpus; not blind or held out.",
+        "paired_comparison": {
+            "case_time_ratio_definition": "median over paired repeats of FIFO elapsed_ms / weighted elapsed_ms; >1 favors weighted",
+            "weighted_faster_case_count": wins,
+            "weighted_slower_case_count": losses,
+            "time_tie_case_count": ties,
+            "per_case": paired_case_summaries,
+        },
         "results": results,
     }
     rendered = json.dumps(payload, indent=2, sort_keys=True)
