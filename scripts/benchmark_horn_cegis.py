@@ -518,7 +518,10 @@ def main() -> None:
             "Wall-clock timings are reported as median/min/max over repeated runs.",
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
             "Unknown is not counted as proof or successful discovery.",
-            "The additional diagonal-guard and reverse-edge-guard tasks are synthetic structural probes, not an external benchmark corpus.",
+            (
+                "The diagonal-guard and reverse-edge-guard tasks are synthetic "
+                "structural probes, not an external benchmark corpus."
+            ),
         ],
     }
     print(json.dumps(output, indent=2, sort_keys=True))
