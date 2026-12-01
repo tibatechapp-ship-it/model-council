@@ -1,0 +1,182 @@
+"""Reproducible FIFO-vs-weighted benchmark using the real first-order search."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import statistics
+import sys
+import time
+import tracemalloc
+from pathlib import Path
+from typing import Any
+
+from model_council.engine.first_order_logic import (
+    FirstOrderLiteral,
+    function,
+    variable,
+)
+from model_council.engine.first_order_resolution_search import (
+    build_first_order_resolution_refutation,
+    verify_first_order_resolution_refutation,
+)
+
+
+def lit(name: str, *terms: Any, negated: bool = False) -> FirstOrderLiteral:
+    return FirstOrderLiteral(
+        predicate=name, arguments=tuple(terms), negated=negated
+    )
+
+
+CORPUS = {
+    "direct_ground_refutation": (
+        (lit("P", function("a")),),
+        (lit("P", function("a"), negated=True),),
+    ),
+    "linear_first_order_chain": (
+        (lit("P", function("a")),),
+        (lit("P", variable("x"), negated=True), lit("Q", variable("x"))),
+        (lit("Q", function("a"), negated=True),),
+    ),
+    "two_branch_refutation": (
+        (lit("P", function("a")),),
+        (
+            lit("P", variable("x"), negated=True),
+            lit("Q", variable("x")),
+            lit("R", variable("x")),
+        ),
+        (lit("Q", function("a"), negated=True),),
+        (lit("R", function("a"), negated=True),),
+    ),
+    "nested_function_refutation": (
+        (lit("P", function("a")),),
+        (
+            lit("P", variable("x"), negated=True),
+            lit("Q", function("f", variable("x"))),
+        ),
+        (lit("Q", function("f", function("a")), negated=True),),
+    ),
+    "ground_saturation_without_refutation": (
+        (lit("P", function("a")),),
+        (lit("Q", function("b")),),
+    ),
+    "irrelevant_clauses_plus_refutation": (
+        (lit("U", function("u")),),
+        (lit("V", function("v")),),
+        (lit("P", function("a")),),
+        (lit("P", function("a"), negated=True),),
+    ),
+}
+
+STRATEGIES = ("fifo", "weighted")
+
+
+def run_sample(clauses: tuple, strategy: str) -> dict[str, Any]:
+    tracemalloc.start()
+    started = time.perf_counter()
+    result = build_first_order_resolution_refutation(
+        clauses,
+        max_resolution_steps=5_000,
+        max_clauses=2_000,
+        max_term_depth=8,
+        max_literals_per_clause=32,
+        given_clause_strategy=strategy,
+    )
+    elapsed_ms = (time.perf_counter() - started) * 1_000
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    certificate_valid = None
+    if result.certificate is not None:
+        verification = verify_first_order_resolution_refutation(
+            clauses, result.certificate
+        )
+        certificate_valid = verification.valid
+        if not verification.valid:
+            raise RuntimeError(
+                f"{strategy} produced a rejected certificate: "
+                f"{verification.reason}"
+            )
+
+    return {
+        "elapsed_ms": elapsed_ms,
+        "traced_peak_bytes": peak_bytes,
+        "status": result.status,
+        "generated_steps": result.generated_steps,
+        "certificate_valid": certificate_valid,
+    }
+
+
+def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    statuses: dict[str, int] = {}
+    for sample in samples:
+        statuses[sample["status"]] = statuses.get(sample["status"], 0) + 1
+    return {
+        "median_elapsed_ms": statistics.median(
+            sample["elapsed_ms"] for sample in samples
+        ),
+        "median_traced_peak_bytes": statistics.median(
+            sample["traced_peak_bytes"] for sample in samples
+        ),
+        "median_generated_steps": statistics.median(
+            sample["generated_steps"] for sample in samples
+        ),
+        "status_counts": statuses,
+        "verified_certificate_count": sum(
+            sample["certificate_valid"] is True for sample in samples
+        ),
+        "samples": samples,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.repeats < 1 or args.repeats > 100:
+        parser.error("--repeats must be between 1 and 100")
+
+    results: dict[str, Any] = {}
+    for case_name, clauses in CORPUS.items():
+        case_results: dict[str, Any] = {}
+        for strategy in STRATEGIES:
+            samples = []
+            for repeat in range(args.repeats):
+                # Alternate order to reduce systematic warm-up/order bias.
+                selected_strategy = (
+                    strategy if repeat % 2 == 0 else strategy
+                )
+                samples.append(run_sample(clauses, selected_strategy))
+            case_results[strategy] = summarize(samples)
+        results[case_name] = case_results
+
+    payload = {
+        "schema_version": 1,
+        "benchmark": "first_order_given_clause_fifo_vs_weighted",
+        "environment": {
+            "python": sys.version,
+            "platform": platform.platform(),
+            "revision": __import__("os").environ.get("GITHUB_SHA", "unknown"),
+        },
+        "configuration": {
+            "repeats": args.repeats,
+            "max_resolution_steps": 5_000,
+            "max_clauses": 2_000,
+            "max_term_depth": 8,
+            "max_literals_per_clause": 32,
+            "memory_metric": "tracemalloc peak Python allocations; not process RSS",
+        },
+        "corpus_size": len(CORPUS),
+        "results": results,
+    }
+    rendered = json.dumps(payload, indent=2, sort_keys=True)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+
+
+if __name__ == "__main__":
+    main()
