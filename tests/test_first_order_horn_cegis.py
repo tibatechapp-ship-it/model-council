@@ -323,6 +323,13 @@ def test_cegis_handles_independently_shaped_guard_and_join_refinements():
                         operands=(predicate("T", x, y),),
                     ),
                 ),
+                universal(
+                    ("x", "y"),
+                    FirstOrderFormula(
+                        operator="not",
+                        operands=(predicate("S", x, y),),
+                    ),
+                ),
             ),
         )
         training = (
