@@ -294,7 +294,7 @@ def _enumerate_domain(
     assignment_budget_exceeded = False
 
     def visit(position: int) -> None:
-        nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded
+        nonlocal candidates_checked, found, exhausted, assignment_budget_exceeded, assignment_checks_used
         if found is not None or exhausted:
             return
         if position == len(descriptors):
