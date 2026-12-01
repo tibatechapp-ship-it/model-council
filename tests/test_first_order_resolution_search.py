@@ -282,3 +282,97 @@ def test_given_clause_selection_skips_inactive_and_processed_clauses():
         records, {"p000001"}, {"p000001"}, 10
     )
     assert selected is None
+
+
+def test_fifo_given_clause_selection_preserves_insertion_order():
+    records = [
+        ((lit("P", function("f", function("a"))),), "p000000"),
+        ((lit("Q", function("b")),), "p000001"),
+    ]
+    selected = _select_next_given_clause(
+        records,
+        {"p000000", "p000001"},
+        set(),
+        0,
+        strategy="fifo",
+    )
+    assert selected == records[0]
+
+
+def test_search_strategies_both_produce_independently_verified_refutations():
+    clauses = (
+        (lit("P", function("a")),),
+        (
+            lit("P", variable("x"), negated=True),
+            lit("Q", variable("x")),
+        ),
+        (lit("Q", function("a"), negated=True),),
+    )
+    for strategy in ("fifo", "weighted"):
+        result = build_first_order_resolution_refutation(
+            clauses, given_clause_strategy=strategy
+        )
+        assert result.status == "refutation_found"
+        assert result.certificate is not None
+        assert verify_first_order_resolution_refutation(
+            clauses, result.certificate
+        ).valid
+
+
+def test_unknown_given_clause_strategy_is_rejected():
+    clauses = ((lit("P", function("a")),),)
+    try:
+        build_first_order_resolution_refutation(
+            clauses, given_clause_strategy="random"
+        )
+    except ValueError as exc:
+        assert "given_clause_strategy" in str(exc)
+    else:
+        raise AssertionError("An unsupported selection strategy was accepted.")
+
+
+def test_weighted_selection_prioritizes_clause_with_immediate_factoring():
+    factorable = (
+        lit("P", variable("x")),
+        lit("P", function("a")),
+    )
+    smaller_unit = (lit("P", function("a"), negated=True),)
+    records = [
+        (smaller_unit, "p000000"),
+        (factorable, "p000001"),
+    ]
+    selected = _select_next_given_clause(
+        records, {"p000000", "p000001"}, set(), 0
+    )
+    assert selected == (factorable, "p000001")
+
+
+
+def test_weighted_selection_caches_base_weight_by_clause_id():
+    records = [
+        (
+            (lit("P", variable("x")), lit("P", function("a"))),
+            "f000000",
+        ),
+        ((lit("Q", function("b")),), "p000001"),
+    ]
+    cache = {}
+    first = _select_next_given_clause(
+        records,
+        {"f000000", "p000001"},
+        set(),
+        0,
+        weight_cache=cache,
+    )
+    cached = cache.copy()
+    second = _select_next_given_clause(
+        records,
+        {"f000000", "p000001"},
+        {first[1]},
+        10,
+        weight_cache=cache,
+    )
+    assert first == records[0]
+    assert second is not None
+    assert cache == cached
+    assert set(cache) == {"f000000", "p000001"}
