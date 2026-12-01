@@ -7,7 +7,7 @@ Run from the repository root after installing the project:
 
 ```bash
 python -m pip install -e ".[dev]"
-python benchmarks/first_order_selection/run.py --repeats 7 --output benchmark-results.json
+python benchmarks/first_order_selection/run.py --repeats 15 --output benchmark-results.json
 ```
 
 The fixed corpus contains actual first-order clause sets: direct and multi-step
@@ -22,9 +22,11 @@ it receives.
 
 The JSON preserves raw samples and reports medians for wall-clock time,
 generated inference steps, and Python allocation peak measured by
-`tracemalloc`. It additionally reports paired per-case timing ratios and
-step-count differences; these are descriptive measurements, not significance
-tests or universal performance claims. The memory metric is **not** process RSS. The runner records
+`tracemalloc`. It additionally reports paired per-case timing ratios and step-count
+differences, their median absolute deviations (MAD), and a geometric mean of
+per-case median ratios. These are descriptive summaries, not confidence
+intervals, significance tests, or universal performance claims. The default
+local run uses 15 paired repetitions; CI deliberately uses a shorter smoke run. The memory metric is **not** process RSS. The runner records
 the Python/platform/revision metadata and explicit search budgets.
 
 Do not interpret a single run as proof of superiority. Repeat on the same
