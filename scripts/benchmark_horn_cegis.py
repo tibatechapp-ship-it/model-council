@@ -240,10 +240,11 @@ def main() -> None:
         "interpretation_limits": [
             "Synthetic finite benchmark; not evidence of broad scientific superiority.",
             (
-                "Proof-work counters now include support-minimization resolution steps, finite-model interpretations and assignment checks, plus induction and holdout work. "
-                "holdout resolution steps, verified holdout model assignments, "
-                "and CEGIS counterexample replay work. They are reported as "
-                "separate primitive counts and are not dimensionally interchangeable."
+                "Proof-work counters include support-minimization resolution steps, "
+                "finite-model interpretations and assignment checks, training entailment "
+                "checks, holdout resolution and model verification, and CEGIS counterexample "
+                "replay work. They are reported as separate primitive counts and are not "
+                "dimensionally interchangeable."
             ),
             "Wall-clock timings are reported as median/min/max over repeated runs.",
             "The blind holdout is evaluated after candidate generation and does not guide refinement.",
