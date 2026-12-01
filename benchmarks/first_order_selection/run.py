@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import statistics
 import sys
@@ -140,17 +141,17 @@ def main() -> None:
 
     results: dict[str, Any] = {}
     for case_name, clauses in CORPUS.items():
-        case_results: dict[str, Any] = {}
-        for strategy in STRATEGIES:
-            samples = []
-            for repeat in range(args.repeats):
-                # Alternate order to reduce systematic warm-up/order bias.
-                selected_strategy = (
-                    strategy if repeat % 2 == 0 else strategy
-                )
-                samples.append(run_sample(clauses, selected_strategy))
-            case_results[strategy] = summarize(samples)
-        results[case_name] = case_results
+        strategy_samples: dict[str, list[dict[str, Any]]] = {
+            strategy: [] for strategy in STRATEGIES
+        }
+        for repeat in range(args.repeats):
+            order = STRATEGIES if repeat % 2 == 0 else tuple(reversed(STRATEGIES))
+            for strategy in order:
+                strategy_samples[strategy].append(run_sample(clauses, strategy))
+        results[case_name] = {
+            strategy: summarize(samples)
+            for strategy, samples in strategy_samples.items()
+        }
 
     payload = {
         "schema_version": 1,
@@ -158,7 +159,7 @@ def main() -> None:
         "environment": {
             "python": sys.version,
             "platform": platform.platform(),
-            "revision": __import__("os").environ.get("GITHUB_SHA", "unknown"),
+            "revision": os.environ.get("GITHUB_SHA", "unknown"),
         },
         "configuration": {
             "repeats": args.repeats,
