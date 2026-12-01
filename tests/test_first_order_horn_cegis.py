@@ -94,6 +94,9 @@ def test_verified_counterexample_guides_body_atom_refinement():
         trace.counterexample_context_id == "refine-negative"
         and trace.refined_candidate_digest == refined.conjecture_digest
         and trace.added_body_atom == "S(x,y)"
+        and trace.witness_assignment
+        and trace.witness_domain_size >= 1
+        and trace.added_atom_truth_at_witness is False
         for trace in report.refinement_traces
     )
 

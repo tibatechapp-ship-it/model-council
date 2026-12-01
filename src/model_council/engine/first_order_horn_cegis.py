@@ -22,6 +22,7 @@ from model_council.engine.first_order_cross_context_generalization import (
 )
 from model_council.engine.first_order_horn_rule_induction import (
     HornRuleCandidate,
+    _build_rule,
     induce_relational_horn_rules,
 )
 
