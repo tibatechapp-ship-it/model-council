@@ -233,6 +233,8 @@ def test_backward_subsumption_budget_does_not_remove_unchecked_clauses():
         general, "f000000", records, active_ids, max_records=1
     )
     assert removed == 1
-    assert "p000000" not in active_ids
-    assert "p000001" in active_ids
+    # The bounded scan starts from the newest archived parent and leaves the
+    # unchecked older record active.
+    assert "p000001" not in active_ids
+    assert "p000000" in active_ids
     assert len(records) == 3
