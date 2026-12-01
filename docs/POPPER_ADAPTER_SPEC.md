@@ -150,3 +150,45 @@ Only after equivalence admission:
 | Comparative benchmark | not started |
 
 This specification is intentionally conservative. It authorizes work on a proof-preserving mapping proposal and its tests; it does not authorize comparative performance claims.
+
+
+## 10. Finite-model semantic checker — implementation status
+
+The independent checker is introduced at
+`benchmarks/popper_adapter/semantic_checker.py`, with adversarial tests in
+`tests/test_popper_semantic_checker.py`.
+
+Its contract is deliberately narrower than general first-order logic:
+
+- one binary relation E/2;
+- positive Horn rules only;
+- one or two body atoms and exactly one head atom;
+- variables x, y, z, universally quantified over every assignment;
+- no constants, function symbols, negation, or additional predicates;
+- duplicate body atoms are rejected to match the frozen candidate-generation grammar;
+- non-empty domains, with a hard maximum domain size of 4.
+
+The primary check enumerates every interpretation for domain sizes 1, 2, and 3.
+The independent recheck enumerates all 65,536 interpretations at domain size 4
+and is reported separately. A counterexample returns the full E relation and
+the variable assignment that satisfies the body while falsifying the head.
+
+### Vacuous truth boundary
+
+For this exact fragment, the empty relation is a model of every accepted
+premise rule: each rule body has at least one positive E atom, so every body
+is false in the empty relation. Consequently, an unsatisfiable premise theory
+cannot occur while the language remains restricted to positive rules with
+non-empty bodies. The checker documents this fact rather than adding an
+unreachable vacuity branch. If the language later admits facts, empty bodies,
+negation, or other constraints, satisfiability and vacuity must be revisited.
+
+The checker returns `valid_bounded` only for the explicitly enumerated domain
+sizes; it is not an unbounded proof. Unsupported terms return
+`not_comparable`; malformed or out-of-grammar rules return `invalid`.
+The implementation is not a Popper adapter and does not alter the current
+B/C/D translation decision of `not_comparable`.
+
+**Verification status:** implementation and tests are committed to the PR
+branch; CI execution is pending. No test-pass claim is made until the new
+workflow run completes.
