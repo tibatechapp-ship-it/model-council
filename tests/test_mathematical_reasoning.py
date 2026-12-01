@@ -144,7 +144,7 @@ def test_evidence_submission_requires_a_reference():
 
 
 def test_evidence_submission_cannot_skip_unresolved_dependency():
-    with pytest.raises(ValueError, match="without submitted evidence"):
+    with pytest.raises(ValueError, match="unresolved obligations"):
         build_proof_obligation_graph(
             (
                 ProofObligation(obligation_id="a", claim="A", status="open"),
