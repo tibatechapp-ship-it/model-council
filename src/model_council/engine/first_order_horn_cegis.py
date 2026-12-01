@@ -364,7 +364,9 @@ def refine_relational_horn_rules_with_counterexamples(
                     blocks_witness = False
                     for _context_id, _digest_value, assignment, _domain, model in witnesses_by_seed[seed.conjecture_digest]:
                         try:
-                            if not _model_atom_value(added_text, assignment, model):
+                            if not _model_atom_value(
+                                added_text, assignment, model
+                            ):
                                 blocks_witness = True
                                 break
                         except (KeyError, StopIteration, ValueError, IndexError):
