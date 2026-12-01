@@ -214,6 +214,13 @@ def induce_relational_horn_rules(
     max_model_domain_size: int = 2,
     max_model_interpretations: int = 2_000,
     max_model_assignment_checks: int = 20_000,
+    candidate_shapes: tuple[
+        tuple[
+            tuple[tuple[str, tuple[str, ...]], ...],
+            tuple[str, tuple[str, ...]],
+        ],
+        ...,
+    ] | None = None,
 ) -> HornRuleInductionReport:
     """Induce connected one/two-atom Horn rules and evaluate held-out contexts.
 
@@ -233,12 +240,40 @@ def induce_relational_horn_rules(
         raise ValueError("Training and holdout context IDs must be globally unique.")
     if not 1 <= min_training_contexts <= len(training_contexts):
         raise ValueError("min_training_contexts must fit the training context count.")
-    candidates = generate_relational_horn_candidate_shapes(
-        training_contexts,
-        variable_pool=variable_pool,
-        max_body_atoms=max_body_atoms,
-        max_candidates=max_candidates,
-    )
+    if candidate_shapes is None:
+        candidates = generate_relational_horn_candidate_shapes(
+            training_contexts,
+            variable_pool=variable_pool,
+            max_body_atoms=max_body_atoms,
+            max_candidates=max_candidates,
+        )
+    else:
+        if len(candidate_shapes) > max_candidates:
+            raise ValueError(
+                f"Candidate space exceeds max_candidates ({max_candidates})."
+            )
+        signature_sets = [_binary_relations(item) for item in training_contexts]
+        allowed_relations = set.intersection(*signature_sets)
+        allowed_variables = set(variable_pool)
+        if len(set(candidate_shapes)) != len(candidate_shapes):
+            raise ValueError("candidate_shapes must not contain duplicates.")
+        for body, head in candidate_shapes:
+            if not 1 <= len(body) <= max_body_atoms:
+                raise ValueError("candidate shape body size exceeds max_body_atoms.")
+            atoms = body + (head,)
+            if any(
+                relation not in allowed_relations
+                or len(arguments) != 2
+                or not set(arguments).issubset(allowed_variables)
+                for relation, arguments in atoms
+            ):
+                raise ValueError("candidate shape is outside the training signature.")
+            if len(body) == 2 and not (set(body[0][1]) & set(body[1][1])):
+                raise ValueError("candidate shape body atoms must be connected.")
+            body_variables = set().union(*(set(item[1]) for item in body))
+            if not body_variables.intersection(head[1]) or head in body:
+                raise ValueError("candidate shape head must share a body variable.")
+        candidates = candidate_shapes
     relations = tuple(sorted(set.intersection(
         *[_binary_relations(item) for item in training_contexts]
     )))
