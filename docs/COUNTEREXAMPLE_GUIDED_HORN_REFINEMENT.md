@@ -107,34 +107,35 @@ of complete computational cost accounting is made.
 
 ## Structural benchmark scope
 
-The benchmark's schema v10 retains the five-run one-atom/two-atom/CEGIS
-comparison and adds five separate five-run synthetic probes: diagonal,
-reverse-edge, and shared-edge guards, plus a three-variable path join
+The benchmark schema v11 contains the five-run one-atom/two-atom/CEGIS
+comparison and five synthetic structural probes: diagonal, reverse-edge, and
+shared-edge guards, a three-variable path join
 R(x,y) ∧ S(y,z) → T(x,z), and a three-variable fork join
 R(x,y) ∧ S(x,z) → T(y,z). The path-join probe shares an intermediate variable;
 the fork-join probe shares a source variable and joins the two branches in its
-head. Each probe has
-separate training, refinement, and blind-holdout contexts and checks repeated
-experiment-digest determinism. These remain hand-designed synthetic tests, not
-an external or independently curated benchmark corpus. Broad efficiency claims
-still require a larger suite of independently authored problem families and
-external reference cases.
+head.
 
-The schema-v10 artifact (Python 3.15.2, five repetitions per task) recorded
-these medians and outcomes:
+### Target-leakage correction
 
-| Probe | Candidate shapes | Verified counterexamples | Refinement traces | Median seconds | Blind status |
-|---|---:|---:|---:|---:|---|
-| Diagonal guard | 130 | 4 | 16 | 2.392375 | held_out_verified |
-| Reverse-edge guard | 130 | 4 | 16 | 2.333658 | held_out_verified |
-| Shared-edge guard | 130 | 4 | 16 | 2.327330 | held_out_verified |
-| Three-variable path join | 747 | 27 | 207 | 21.866037 | held_out_verified |
-| Three-variable fork join | 747 | 27 | 207 | 21.914475 | held_out_verified |
+The earlier schema-v9 and schema-v10 benchmark results are superseded and must
+not be used as evidence of target discovery. An audit found that those positive
+training and blind-holdout contexts included the target rule itself as a
+premise. That made the target entailment direct and invalidated the stronger
+discovery/generalization interpretation, even though the tests and solver
+checks passed.
 
-The path-join task links R(x,y) and S(y,z) through the intermediate y, with
-head T(x,z). The fork-join task shares source x across R(x,y) and S(x,z), with
-head T(y,z). Both three-variable targets were discovered from verified
-counterexamples and independently verified on their blind holdouts. Their
-higher candidate counts and runtimes show that the three-variable grammar is
-substantially more expensive than the two-variable probes. These remain
-bounded synthetic constructions, not evidence of broad generalization.
+Schema v11 removes that leakage. For each structural task, the positive
+training contexts derive the one-atom seed through two bridge clauses using
+different intermediate predicates (U and V). The blind context uses a third
+bridge predicate (W). The target rule and seed rule are not included directly
+in any positive context; runtime checks and tests assert their absence. The
+refinement context still supplies verified counterexamples to the seed, and
+the added relational atom blocks the verified witness. This evaluates a
+bounded seed-to-refinement proof workflow; it is not evidence that the target
+was learned from independent empirical examples or an external benchmark
+corpus.
+
+All five probes remain hand-designed synthetic constructions. Broader claims
+require independently authored problem families, external reference cases,
+and benchmark tasks whose premises are not constructed from the intended
+candidate rule.
