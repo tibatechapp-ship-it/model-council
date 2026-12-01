@@ -193,3 +193,46 @@ B/C/D translation decision of `not_comparable`.
 **Verification status:** implementation and tests are committed to the PR
 branch; CI execution is pending. No test-pass claim is made until the new
 workflow run completes.
+
+
+## 11. B/C/D bounded-reference equivalence audit
+
+The next gate is implemented in `tests/test_popper_semantic_equivalence.py`.
+It reconstructs the exact finite candidate universe used by the v2.3.1
+reference procedure:
+
+- 9 ordered E/2 atoms over x/y/z;
+- body sizes 1 and 2, selected without replacement;
+- every head atom except an atom already in the body;
+- alpha-canonicalization under all six permutations of x/y/z;
+- duplicate canonical rules removed, yielding 56 candidates.
+
+The primary verdict comparison uses the assignment-enumeration semantics of
+the pinned v1 implementation `council_cegis_demo.py`
+(SHA-256 `452586f152e8346a02f2286e2cc673080d3222be393fc89d272faa0d6f566fea`).
+The independent size-4 comparison uses the edge-driven JOIN semantics of the
+pinned second verifier `independent_check.py`
+(SHA-256 `a3d0e8d066edcae0ba42e902179e168e64a933216f000b4d65e81baa0692fa45`).
+
+For each of B, C, and D, tests compare both verdict directions over all 56
+canonical candidates at sizes 1–3 and separately at size 4. They then rebuild
+the v2.3.1 bounded-reference set: primary-sound candidates, strict
+body-minimality, exclusion of premise rules and head-in-body rules, followed
+by the independent size-4 audit. The checker-derived reference must match
+the reconstructed v2.3.1 reference exactly.
+
+The empty body is used only internally when testing strict body minimality;
+it remains invalid as a submitted candidate rule. This preserves the original
+v2.3.1 search grammar while correctly checking whether a smaller body would
+already entail the head.
+
+Expected reference cardinalities, from the preserved v2.3.1 artifacts:
+B=1, C=0, D=5. C's recall remains undefined because its reference is empty.
+
+This gate establishes finite-scope semantic agreement between two bounded
+implementations over the declared candidate universe. It does not prove
+unbounded logical equivalence, does not prove a Popper encoding, and does not
+change the direct Popper translation decision from `not_comparable`.
+
+**Verification status:** CI Run #883 is executing this test suite. Results
+must be checked before this gate is marked passed.
