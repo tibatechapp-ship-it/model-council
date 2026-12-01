@@ -120,19 +120,21 @@ an external or independently curated benchmark corpus. Broad efficiency claims
 still require a larger suite of independently authored problem families and
 external reference cases.
 
-The schema-v9 artifact (Python 3.15.2, five repetitions per task) recorded these
-medians and outcomes:
+The schema-v10 artifact (Python 3.15.2, five repetitions per task) recorded
+these medians and outcomes:
 
 | Probe | Candidate shapes | Verified counterexamples | Refinement traces | Median seconds | Blind status |
 |---|---:|---:|---:|---:|---|
-| Diagonal guard | 130 | 4 | 16 | 2.199000 | held_out_verified |
-| Reverse-edge guard | 130 | 4 | 16 | 2.144178 | held_out_verified |
-| Shared-edge guard | 130 | 4 | 16 | 2.166779 | held_out_verified |
-| Three-variable path join | 747 | 27 | 207 | 20.286905 | held_out_verified |
+| Diagonal guard | 130 | 4 | 16 | 2.392375 | held_out_verified |
+| Reverse-edge guard | 130 | 4 | 16 | 2.333658 | held_out_verified |
+| Shared-edge guard | 130 | 4 | 16 | 2.327330 | held_out_verified |
+| Three-variable path join | 747 | 27 | 207 | 21.866037 | held_out_verified |
+| Three-variable fork join | 747 | 27 | 207 | 21.914475 | held_out_verified |
 
-The path-join task is the first probe in this suite that requires three variables:
-R(x,y) and S(y,z) share the intermediate variable y, while the head is T(x,z).
-The guided search discovered the target and the independent blind-holdout
-evaluation verified it. This is one bounded synthetic construction; the higher
-candidate count and runtime also show that the three-variable grammar is
-substantially more expensive than the two-variable probes.
+The path-join task links R(x,y) and S(y,z) through the intermediate y, with
+head T(x,z). The fork-join task shares source x across R(x,y) and S(x,z), with
+head T(y,z). Both three-variable targets were discovered from verified
+counterexamples and independently verified on their blind holdouts. Their
+higher candidate counts and runtimes show that the three-variable grammar is
+substantially more expensive than the two-variable probes. These remain
+bounded synthetic constructions, not evidence of broad generalization.
