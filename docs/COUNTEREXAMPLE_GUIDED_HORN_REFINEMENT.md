@@ -117,3 +117,20 @@ experiment-digest determinism. These remain hand-designed synthetic tests, not
 an external or independently curated benchmark corpus. Broad efficiency claims
 still require a larger suite of independently authored problem families and
 external reference cases.
+
+The schema-v9 artifact (Python 3.15.2, five repetitions per task) recorded these
+medians and outcomes:
+
+| Probe | Candidate shapes | Verified counterexamples | Refinement traces | Median seconds | Blind status |
+|---|---:|---:|---:|---:|---|
+| Diagonal guard | 130 | 4 | 16 | 2.199000 | held_out_verified |
+| Reverse-edge guard | 130 | 4 | 16 | 2.144178 | held_out_verified |
+| Shared-edge guard | 130 | 4 | 16 | 2.166779 | held_out_verified |
+| Three-variable path join | 747 | 27 | 207 | 20.286905 | held_out_verified |
+
+The path-join task is the first probe in this suite that requires three variables:
+R(x,y) and S(y,z) share the intermediate variable y, while the head is T(x,z).
+The guided search discovered the target and the independent blind-holdout
+evaluation verified it. This is one bounded synthetic construction; the higher
+candidate count and runtime also show that the three-variable grammar is
+substantially more expensive than the two-variable probes.
