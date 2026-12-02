@@ -32,6 +32,29 @@ def test_finite_model_finder_returns_independently_verified_countermodel():
     assert verified.checked_clauses == 2
 
 
+
+def test_model_verifier_does_not_reuse_search_evaluator(monkeypatch):
+    import model_council.engine.first_order_model_finder as model_finder
+
+    clauses = (
+        (lit("P", function("a")),),
+        (lit("Q", function("a"), negated=True),),
+    )
+    result = find_finite_first_order_model(clauses)
+    assert result.certificate is not None
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("search evaluator must not be used by verifier")
+
+    monkeypatch.setattr(model_finder, "_clauses_hold", forbidden)
+    monkeypatch.setattr(model_finder, "_clause_holds", forbidden)
+    monkeypatch.setattr(model_finder, "_evaluate_term", forbidden)
+
+    verification = verify_finite_model(clauses, result.certificate)
+    assert verification.valid
+    assert verification.checked_clauses == len(clauses)
+
+
 def test_finite_model_checker_rejects_forged_predicate_table():
     clauses = ((lit("P", function("a")),),)
     result = find_finite_first_order_model(clauses)
