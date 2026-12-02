@@ -52,11 +52,12 @@ work.
 
 ## Human authority and execution boundary
 
-High/critical risk tasks retain the human decision gate in the task plan.
-The runtime does not interpret that gate as approval. No tool execution is
-authorized by a specialist response. A future execution adapter must have
-explicit allowlists, isolation, resource limits, captured outputs, and a
-separate human approval path.
+`confidential` and `restricted` tasks are rejected before task persistence,
+memory retrieval, or provider resolution unless the caller supplies
+`human_privacy_approved=True`. The runtime records a
+`privacy_approval` checkpoint before routing and provider calls. The caller
+must obtain a real human decision; the boolean is a caller assertion, not
+identity authentication or a signed approval workflow.
 
 ## Remaining capability work
 
