@@ -35,9 +35,31 @@ class ProjectMemoryStore:
         self.database = str(database_path)
         self.timeout = timeout
         database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            if database_path.parent.is_symlink():
+                raise RuntimeError("Project-memory state directory must not be a symlink.")
+            if database_path.is_symlink():
+                raise RuntimeError("Project-memory database must not be a symlink.")
+            try:
+                database_path.parent.chmod(0o700)
+                if database_path.exists():
+                    database_path.chmod(0o600)
+            except OSError as exc:
+                raise RuntimeError(
+                    "Cannot restrict project-memory database permissions."
+                ) from exc
         self._initialize()
         if os.name == "posix":
-            os.chmod(database_path, 0o600)
+            try:
+                database_path.chmod(0o600)
+                for suffix in ("-wal", "-shm"):
+                    sidecar = Path(str(database_path) + suffix)
+                    if sidecar.exists():
+                        sidecar.chmod(0o600)
+            except OSError as exc:
+                raise RuntimeError(
+                    "Cannot restrict project-memory database permissions."
+                ) from exc
 
     @contextmanager
     def _connect(self):
