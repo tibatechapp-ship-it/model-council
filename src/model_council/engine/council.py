@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import math
+
 from typing import TYPE_CHECKING
 
 from model_council.engine.agents import AgentManager
@@ -46,8 +48,16 @@ class CouncilMember:
     ):
         if not name.strip():
             raise ValueError("Member name must not be empty.")
-        if weight <= 0:
-            raise ValueError("Member weight must be positive.")
+        try:
+            valid_weight = (
+                not isinstance(weight, bool)
+                and math.isfinite(weight)
+                and weight > 0
+            )
+        except (TypeError, ValueError):
+            valid_weight = False
+        if not valid_weight:
+            raise ValueError("Member weight must be finite and positive.")
         self.name = name.strip()
         self.provider = provider
         self.model = model
