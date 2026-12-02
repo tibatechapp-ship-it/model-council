@@ -79,7 +79,7 @@ def test_worlds_use_domain_qualified_node_constants_and_diagonal_bk():
         for world in task["worlds"]
         for node in world["nodes"]
     }
-    assert len(all_nodes) == sum(world["domain_size"] for world in task["worlds"])
+    assert len(all_nodes) == sum({world["domain_size"] for world in task["worlds"]})
     assert task["node_constants_are_domain_qualified"] is True
     assert task["same_world_variable_required"] is True
     assert all(
