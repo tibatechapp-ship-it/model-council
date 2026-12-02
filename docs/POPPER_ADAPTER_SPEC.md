@@ -317,3 +317,83 @@ or report a matched B/C/D comparison using the current one-clause candidate
 universe and the pinned recursive generator as though they were equivalent.
 The next work item is a formally specified representation proposal, followed
 by soundness, completeness, and bidirectional candidate-preservation tests.
+
+
+## 13. Candidate reformulation: world-indexed finite ILP task (proposal only)
+
+The confirmed `gen_rec` obstruction rules out the current direct one-clause
+mapping, but it does not rule out a separately named finite-bound reformulation.
+One candidate is to turn each finite model of the premise theory into an
+isolated world in a standard non-recursive ILP task.
+
+### Proposed construction
+
+For each declared domain size d in {1,2,3}, enumerate every binary relation
+R on that domain that satisfies the selected premise theory. Give every
+(domain size, relation) pair a unique world constant W. Use node constants
+that are distinct across domain sizes.
+
+For each world W:
+
+- put `edge(W,a,b)` in BK exactly when (a,b) belongs to R;
+- add `target(W,a,b)` as a positive example exactly when (a,b) belongs to R;
+- add `target(W,a,b)` as a negative example exactly when (a,b) does not
+  belong to R.
+
+A source rule
+
+`E(t1,t2) :- E(s1,s2), ...`
+
+would map to
+
+`target(W,t1,t2) :- edge(W,s1,s2), ...`
+
+where the same W variable is used in the head and every body atom. The source
+variables map only to node variables. The intended bias is a single target
+clause, `head_pred(target,3)`, `body_pred(edge,3)`, body size 1–2, and typed
+arguments `target(world,node,node)` and `edge(world,node,node)`. With the
+head's first argument at variable index 0, a `bad_body` constraint can
+require the first argument of every `edge/3` body literal to be that same
+variable. This is intended to prevent cross-world joins. The task is
+non-recursive; it does not use the blocked `gen_rec` encoding.
+
+### Semantic claim this proposal aims to establish
+
+For the finite domain set {1,2,3}, a mapped clause covers every positive
+example and no negative example exactly when its source rule is true under
+every assignment in every enumerated model of the premise theory over those
+domains. This is a finite-bound statement only. It does not establish
+unbounded entailment and does not by itself reproduce the v2.3.1 size-4
+independent filter.
+
+### Open obligations — not yet implemented or verified
+
+1. Implement deterministic world enumeration from the premise AST, with
+   unique world IDs and domain-qualified node IDs.
+2. Prove the generated positive and negative examples are exhaustive:
+   every ordered node pair in every world appears exactly once with the
+   correct label.
+3. Test world isolation adversarially, including clauses that try to join
+   facts from different worlds. The bias must force the same world variable
+   in head and body; post-hoc filtering alone is not an adequate search-space
+   proof.
+4. Prove the typed bias admits every mapped source candidate and no
+   out-of-grammar node-variable pattern. Keep the maximum of three source
+   node variables plus the world variable explicit.
+5. Verify the pinned Popper parser accepts the proposed bias and that
+   `gen_norec` enumerates the mapped candidate grammar without silently
+   dropping candidates.
+6. Establish a reproducible way to enumerate **all** accepted hypotheses.
+   A single perfect Popper solution is insufficient to reconstruct all
+   56 source-candidate verdicts. Do not assume `all_opt` or BANISH supplies
+   exhaustive enumeration without a direct test.
+7. Compare every mapped candidate in both directions against the independent
+   finite-model checker at sizes 1–3, then apply the independent size-4
+   audit separately to reproduce the v2.3.1 reference set.
+8. Keep C's empty reference explicit. No positive-solution result must not
+   be confused with an empty, untested, or failed run.
+
+This proposal is a potentially faithful encoding of the **bounded** source
+semantics, not an implementation, a passing equivalence test, or a Popper
+benchmark. It must be tracked under a distinct reformulation label. Until
+all obligations pass, direct B/C/D translation remains `not_comparable`.
