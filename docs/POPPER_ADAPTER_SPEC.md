@@ -390,6 +390,28 @@ The pinned Popper task must still be generated and checked to confirm that
 `non_datalog.` has exactly the intended effect and that all 56 candidates
 remain representable with no additional out-of-grammar hypotheses.
 
+### Required exclusion of source head-in-body candidates
+
+The source candidate universe omits a rule whenever its head atom is already
+one of its body atoms. In the world-indexed task, the head predicate is
+`target` (or `target_diag`) while the body predicates are `edge` and
+`edge_diag`. Because these predicate names differ, Popper's ordinary
+head-predicate/body-predicate checks cannot detect the source identity rule.
+
+The bias must therefore explicitly forbid the exact mapped identity body
+pattern in each task:
+
+- distinct head: forbid `edge(W,X,Y)` when the head is
+  `target(W,X,Y)`;
+- diagonal head: forbid `edge_diag(W,X)` when the head is
+  `target_diag(W,X)`.
+
+This is a grammar-preservation condition, not merely a preference for smaller
+hypotheses. The exact `bad_body/3` fact syntax and its interaction with the
+pinned parser must be validated against Popper v5.0.1. Until that test passes,
+the proposal has not established that it admits exactly the source candidate
+universe.
+
 ### Semantic claim this proposal aims to establish
 
 For the finite domain set {1,2,3}, a mapped clause covers every positive
@@ -418,14 +440,17 @@ independent filter.
 5. Verify the pinned Popper parser accepts the proposed bias and that
    `gen_norec` enumerates the mapped candidate grammar without silently
    dropping candidates.
-6. Establish a reproducible way to enumerate **all** accepted hypotheses.
+6. Explicitly exclude the mapped head-in-body identity pattern in both
+   distinct-head and diagonal-head tasks; validate the exact bias constraint
+   syntax against the pinned parser.
+7. Establish a reproducible way to enumerate **all** accepted hypotheses.
    A single perfect Popper solution is insufficient to reconstruct all
    56 source-candidate verdicts. Do not assume `all_opt` or BANISH supplies
    exhaustive enumeration without a direct test.
-7. Compare every mapped candidate in both directions against the independent
+8. Compare every mapped candidate in both directions against the independent
    finite-model checker at sizes 1–3, then apply the independent size-4
    audit separately to reproduce the v2.3.1 reference set.
-8. Keep C's empty reference explicit. No positive-solution result must not
+9. Keep C's empty reference explicit. No positive-solution result must not
    be confused with an empty, untested, or failed run.
 
 This proposal is a potentially faithful encoding of the **bounded** source
