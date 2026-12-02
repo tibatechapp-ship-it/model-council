@@ -17,7 +17,6 @@ import pathlib
 import tempfile
 import typing
 
-
 SYNTHETIC_BIAS = """max_vars(3).
 max_body(2).
 head_pred(target,2).
