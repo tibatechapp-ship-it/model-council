@@ -434,3 +434,30 @@ maps bijectively to the original 56-candidate universe. It must also test
 that ground assignments with equal node values remain represented in the
 distinct-variable-head task. No such implementation or proof currently
 exists.
+
+## 14. Recursive-generator BANISH diagnostic — completed synthetic gate
+
+The earlier successful diagnostic at Run #977 was not a recursive-generator test: its artifact identified `popper.gen_norec`, `recursion_enabled=false`, and `max_rules=1`. That result is superseded for the recursive-generator question.
+
+The harness was corrected in commits `0d35e520702db0da73ceab5fb71616cd88da1342` and `32db8f9d112d14be68b40a4f403fc3f5494f5c9d`:
+
+- The synthetic bias explicitly declares `enable_recursion.`, `head_pred(target,2)`, and both `body_pred(edge,2)` and `body_pred(target,2)`.
+- The harness fails closed unless `Settings` reports recursion enabled, `max_rules=2`, `single_solve=false`, and `load_generator` returns `popper.gen_rec.Generator`.
+- It selects a two-clause program containing a recursive clause rather than assuming the first generated program is recursive.
+- It injects BANISH while the iterator is suspended at that target and drains the same iterator.
+
+Run [#978](https://github.com/tibatechapp-ship-it/model-council/actions/runs/46803301890) completed successfully across all nine CI jobs on commit `32db8f9d112d14be68b40a4f403fc3f5494f5c9d`.
+
+The preserved artifact [popper-banish-generator-diagnostic](https://github.com/tibatechapp-ship-it/model-council/actions/runs/46803301890/artifacts/15568040554) records:
+
+- `generator_module=popper.gen_rec`, `recursion_enabled=true`, `max_rules=2`, `single_solve=false`;
+- 135 unique baseline programs;
+- selected recursive target at index 15:
+  `target(V0,V1):- edge(V1,V0),target(V0,V2).\ntarget(V0,V1):- edge(V0,V1).`;
+- 134 unique programs after injection;
+- exactly one removed target, zero unexpected additions/removals;
+- `banish_injected_while_solve_iterator_suspended=true` and `same_iterator_consumed_after_injection=true`.
+
+The direct constraint-builder suite still reports **5 passed, 1 xfailed**. The strict xfail is the pinned upstream seen-recursive-handle defect: when the recursive handle is already in `seen_handles`, `build_banish_constraint` appends the recursive-half constraint to `bases` rather than `recs`. The synthetic run above exercises a recursive program with fresh handles; it does not cover that seen-handle branch. This upstream defect remains open and must not be described as fixed.
+
+**Scope boundary:** this is a successful synthetic generator-level test of the recursive path. It does not exercise `Tester`, `examples.pl`, `get_bk_cons()`, or the full `popper(settings)` lifecycle; it does not prove the 56-candidate B/C/D mapping, candidate-specific nogood preservation, or Popper task equivalence. Direct B/C/D translation remains `not_comparable`.
