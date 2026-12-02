@@ -80,7 +80,6 @@ def test_fetches_public_html_and_extracts_title_and_text(monkeypatch):
     assert kwargs["extensions"]["sni_hostname"] == "example.com"
 
 
-
 def test_fetch_uses_the_validated_ip_without_a_second_dns_lookup(monkeypatch):
     import model_council.engine.evidence as evidence
 
