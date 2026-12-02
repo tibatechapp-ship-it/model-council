@@ -416,3 +416,90 @@ def test_controller_persists_runtime_failure(monkeypatch, tmp_path):
     assert outcome.snapshot.status is ExecutionStatus.FAILED
     assert store.get(outcome.snapshot.execution_id) == outcome.snapshot
     assert "private" not in (outcome.error or "")
+
+
+def test_sensitive_approval_is_persisted_before_provider_resolution(monkeypatch):
+    profile, plan, policy = make_inputs()
+    profile = profile.model_copy(update={"privacy_class": "confidential"})
+
+    class RecordingStore:
+        snapshots = []
+
+        def create(self, snapshot, *, plan_hash):
+            self.snapshots.append(snapshot)
+
+        def append(self, snapshot, *, plan_hash):
+            self.snapshots.append(snapshot)
+
+    store = RecordingStore()
+
+    class FakeCouncil:
+        def deliberate(self, question):
+            return SimpleNamespace(
+                status=SimpleNamespace(value="completed"),
+                question=question,
+                governance=None,
+            )
+
+    def build_after_audit(*args, **kwargs):
+        assert store.snapshots
+        assert store.snapshots[0].events[-1].event_type == (
+            "human_privacy_approval_granted"
+        )
+        return FakeCouncil()
+
+    monkeypatch.setattr(
+        "model_council.engine.execution_controller.build_council_from_plan",
+        build_after_audit,
+    )
+    outcome = ExecutionController(store=store).execute(
+        "Review this change.",
+        profile,
+        plan,
+        policy,
+        human_privacy_approved=True,
+    )
+    assert outcome.snapshot.status is ExecutionStatus.COMPLETED
+
+
+def test_provider_resolution_failure_is_persisted_after_privacy_approval(
+    monkeypatch,
+):
+    profile, plan, policy = make_inputs()
+    profile = profile.model_copy(update={"privacy_class": "restricted"})
+
+    class RecordingStore:
+        snapshots = []
+
+        def create(self, snapshot, *, plan_hash):
+            self.snapshots.append(snapshot)
+
+        def append(self, snapshot, *, plan_hash):
+            self.snapshots.append(snapshot)
+
+    store = RecordingStore()
+
+    def fail_resolution(*args, **kwargs):
+        assert store.snapshots[0].events[-1].event_type == (
+            "human_privacy_approval_granted"
+        )
+        raise RuntimeError("sensitive provider configuration")
+
+    monkeypatch.setattr(
+        "model_council.engine.execution_controller.build_council_from_plan",
+        fail_resolution,
+    )
+    with pytest.raises(RuntimeError, match="sensitive provider configuration"):
+        ExecutionController(store=store).execute(
+            "Review this change.",
+            profile,
+            plan,
+            policy,
+            human_privacy_approved=True,
+        )
+
+    assert store.snapshots[-1].status is ExecutionStatus.FAILED
+    assert store.snapshots[-1].events[-1].event_type == "failed"
+    assert "sensitive provider configuration" not in (
+        store.snapshots[-1].events[-1].detail
+    )
