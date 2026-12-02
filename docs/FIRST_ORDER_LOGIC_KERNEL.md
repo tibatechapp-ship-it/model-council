@@ -46,6 +46,12 @@ does not prove that no larger or infinite model exists. The kernel does not
 implement arithmetic decision procedures, induction, a general natural-
 language formalization layer, or a Lean/Coq proof adapter.
 
+The clausifier emits a digest and provenance metadata, but the equisatisfiability
+of each clausification transformation is not yet replayed by a separate
+independent checker. The proof and finite-model checkers start from the exact
+generated clauses; their assurance is therefore conditional on the
+clausifier's correctness.
+
 A checked proof establishes a derivation from the exact formalized clauses.
 It does not establish that an informal natural-language question was
 formalized correctly, that the axioms are true, or that the search is complete.
