@@ -62,6 +62,15 @@ def test_term_validation_rejects_arguments_on_variable():
         Term(kind="variable", symbol="x", arguments=(function("a"),))
 
 
+
+def test_term_validation_rejects_excessive_nesting_depth():
+    term = function("a")
+    for _ in range(64):
+        term = function("f", term)
+    with pytest.raises(ValueError, match="maximum nesting depth"):
+        function("f", term)
+
+
 def test_free_variables_respect_nested_quantifier_scope():
     formula = forall(
         "x",
