@@ -53,7 +53,7 @@ class CouncilMember:
                 and math.isfinite(weight)
                 and weight > 0
             )
-        except (TypeError, ValueError):
+        except (OverflowError, TypeError, ValueError):
             valid_weight = False
         if not valid_weight:
             raise ValueError("Member weight must be finite and positive.")
