@@ -28,7 +28,10 @@ not a proof checker.
 - schema versioning and safe rejection of newer unknown schemas;\n- task records and ordered checkpoints;\n- explicit interrupted-task recovery that marks abandoned work `needs_review` and never replays provider calls.
 
 Only `user_confirmed` and `verified` memories enter trusted retrieval by
-default. The live specialist runtime now expands relevant search results by one
+default. These trust levels are caller-supplied labels: the store does not
+authenticate the caller or independently verify `source_ref`; applications
+must keep trust promotion behind a trusted human/reviewer boundary and never
+pass model output directly to `remember(trust_level="verified")`. The live specialist runtime now expands relevant search results by one
 bounded graph hop, so trusted supporting, contradictory, and refuting records
 can reach the provider prompts. Every supplied record retains its trust level,
 source reference/version, retrieval origin, matched terms, and graph-edge
