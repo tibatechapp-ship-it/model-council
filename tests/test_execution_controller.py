@@ -80,6 +80,60 @@ def test_controller_records_only_observed_atomic_protocol(monkeypatch):
     assert outcome.snapshot.usage.total_tokens is None
 
 
+
+def test_confidential_data_requires_approval_before_provider_resolution():
+    profile, plan, policy = make_inputs()
+    profile = profile.model_copy(update={"privacy_class": "confidential"})
+
+    class CountingRegistry:
+        resolutions = 0
+
+        def get(self, *args, **kwargs):
+            self.resolutions += 1
+            raise AssertionError("provider must not be resolved")
+
+    registry = CountingRegistry()
+    with pytest.raises(PlanRejectedError, match="before any provider"):
+        ExecutionController(registry).execute(
+            "Review this change.", profile, plan, policy
+        )
+    assert registry.resolutions == 0
+
+
+def test_restricted_data_approval_is_audited_before_execution(monkeypatch):
+    profile, plan, policy = make_inputs()
+    profile = profile.model_copy(update={"privacy_class": "restricted"})
+    fake_completed_council(monkeypatch)
+
+    outcome = ExecutionController().execute(
+        "Review this change.",
+        profile,
+        plan,
+        policy,
+        human_privacy_approved=True,
+    )
+
+    event_types = [event.event_type for event in outcome.snapshot.events]
+    assert event_types[:3] == [
+        "created",
+        "human_privacy_approval_granted",
+        "started",
+    ]
+    assert outcome.snapshot.status is ExecutionStatus.COMPLETED
+
+
+def test_privacy_approval_flag_is_rejected_for_public_data():
+    profile, plan, policy = make_inputs()
+    with pytest.raises(ValueError, match="only accepted for confidential"):
+        ExecutionController().execute(
+            "Review this change.",
+            profile,
+            plan,
+            policy,
+            human_privacy_approved=True,
+        )
+
+
 def test_high_stakes_waits_for_explicit_human_decision(monkeypatch):
     profile, plan, policy = make_inputs("high")
     fake_completed_council(monkeypatch)
