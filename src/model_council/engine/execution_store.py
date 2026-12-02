@@ -58,8 +58,36 @@ class SQLiteExecutionStore:
         if raw_path == ":memory:":
             raise ValueError("SQLiteExecutionStore requires a durable file path.")
         self.path = Path(raw_path).expanduser()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            if self.path.parent.is_symlink():
+                raise ExecutionStoreError(
+                    "Execution-store state directory must not be a symlink."
+                )
+            if self.path.is_symlink():
+                raise ExecutionStoreError(
+                    "Execution-store database must not be a symlink."
+                )
+            try:
+                self.path.parent.chmod(0o700)
+                if self.path.exists():
+                    self.path.chmod(0o600)
+            except OSError as exc:
+                raise ExecutionStoreError(
+                    "Cannot restrict execution-store database permissions."
+                ) from exc
         self._initialize()
+        if os.name == "posix":
+            try:
+                self.path.chmod(0o600)
+                for suffix in ("-wal", "-shm"):
+                    sidecar = Path(str(self.path) + suffix)
+                    if sidecar.exists():
+                        sidecar.chmod(0o600)
+            except OSError as exc:
+                raise ExecutionStoreError(
+                    "Cannot restrict execution-store database permissions."
+                ) from exc
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
