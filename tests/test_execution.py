@@ -140,3 +140,12 @@ def test_usd_budget_blocks_at_decision_gate_without_cost_telemetry(inputs):
     result = ledger.record_phase_completed("decision_gate")
     assert result.status is ExecutionStatus.BLOCKED
     assert "authoritative cost telemetry is unknown" in result.events[-1].detail
+
+
+
+@pytest.mark.parametrize("privacy_class", ["confidential", "restricted"])
+def test_sensitive_privacy_classes_require_human_decision(inputs, privacy_class):
+    profile, plan, policy = inputs
+    profile = profile.model_copy(update={"stakes": "low", "privacy_class": privacy_class})
+    ledger = ExecutionLedger(profile, plan, policy)
+    assert ledger.human_approval_required is True
