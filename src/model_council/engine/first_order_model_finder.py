@@ -181,6 +181,43 @@ def _clauses_hold(
     return True, checked, False
 
 
+def _verify_digest(clauses: tuple[Clause, ...]) -> str:
+    """Recompute the certificate binding without the search digest helper."""
+    serialized = [
+        [literal.model_dump(mode="json") for literal in clause]
+        for clause in clauses
+    ]
+    canonical = json.dumps(
+        serialized, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _verify_signature(
+    clauses: tuple[Clause, ...],
+) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    """Derive the complete function/predicate signature independently."""
+    function_symbols: set[tuple[str, int]] = set()
+    predicate_symbols: set[tuple[str, int]] = set()
+    for clause in clauses:
+        for literal in clause:
+            arity = len(literal.arguments)
+            if literal.predicate == EQUALITY:
+                if arity != 2:
+                    raise ValueError("Equality literals must have arity two.")
+            else:
+                predicate_symbols.add((literal.predicate, arity))
+            pending = list(literal.arguments)
+            while pending:
+                term = pending.pop()
+                if term.kind == "function":
+                    function_symbols.add((term.symbol, len(term.arguments)))
+                    pending.extend(term.arguments)
+    if len(function_symbols) > 32 or len(predicate_symbols) > 32:
+        raise ValueError("Finite model signature exceeds 32 symbols per kind.")
+    return tuple(sorted(function_symbols)), tuple(sorted(predicate_symbols))
+
+
 def _verify_tuple_index(values: tuple[int, ...], domain_size: int) -> int:
     """Independent row-major index calculation for certificate replay."""
     result = 0
@@ -287,12 +324,12 @@ def verify_finite_model(
             reason="The independent checker assignment budget is invalid.",
         )
     try:
-        if certificate.input_digest != _digest(clauses):
+        if certificate.input_digest != _verify_digest(clauses):
             return FiniteModelVerification(
                 valid=False, checked_clauses=0, checked_assignments=0,
                 reason="Input clause digest does not match the model certificate.",
             )
-        function_signatures, predicate_signatures = _signature(clauses)
+        function_signatures, predicate_signatures = _verify_signature(clauses)
         function_items = {
             (item.symbol, item.arity): item.values
             for item in certificate.functions
