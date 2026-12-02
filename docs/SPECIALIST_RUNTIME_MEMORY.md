@@ -38,9 +38,11 @@ to audit what the specialists received. Model-generated specialist outputs are
 stored in the task trace, not automatically promoted to trusted memory. Callers
 must explicitly add approved memories through `remember`.
 
-SQLite provides local persistence, not encryption, distributed coordination,
-tamper resistance, or multi-host guarantees. Protect the database file using
-the host application's storage and access controls.
+On POSIX, the memory store restricts its state directory to mode 0700 and the
+database/WAL sidecars to mode 0600. SQLite still provides local persistence,
+not encryption, distributed coordination, tamper resistance, or multi-host
+guarantees. Protect the storage location using the host application's access
+controls.
 
 ## Provider independence and failure
 
