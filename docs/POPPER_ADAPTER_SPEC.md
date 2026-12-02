@@ -397,3 +397,40 @@ This proposal is a potentially faithful encoding of the **bounded** source
 semantics, not an implementation, a passing equivalence test, or a Popper
 benchmark. It must be tracked under a distinct reformulation label. Until
 all obligations pass, direct B/C/D translation remains `not_comparable`.
+
+
+### Important grammar correction: repeated-variable atoms
+
+The first sketch above is not yet complete for the frozen 56-rule grammar.
+The pinned `gen_norec.py` (blob
+`baf3388235dac84afe1eecf828b06f77fc6eb8d4`) constructs argument tuples
+with `permutations(range(max_vars), arity)`. These tuples contain no repeated
+variable index. Its head variables are likewise initialized as distinct
+positions. Therefore the direct `edge/3` / `target/3` sketch cannot represent
+source atoms such as `E(x,x)`, nor source heads with repeated variables.
+
+A refined *proposal* is to split the finite ILP reformulation by the source
+head's syntactic equality pattern:
+
+- For a distinct-variable head `E(x,y)`, use
+  `target(W,X,Y)` with positive/negative labels for all ordered pairs,
+  including ground cases where X and Y happen to denote the same node.
+- For a diagonal head `E(x,x)`, use `target_diag(W,X)` with labels for
+  diagonal relation membership.
+- Map a distinct-variable body atom `E(x,y)` to `edge(W,X,Y)`.
+- Map a repeated-variable body atom `E(x,x)` to `edge_diag(W,X)`, with
+  `edge_diag(W,X)` populated exactly when `edge(W,X,X)` is present in that
+  world.
+- Run separate typed, non-recursive Popper tasks for the two head patterns.
+  In each task, a world-index constraint must bind every body literal to the
+  same W variable as the head.
+
+This split appears capable of representing both syntactic equality patterns
+without requiring repeated argument variables inside Popper literals. It is
+still only a design hypothesis. The implementation must prove that it
+preserves every alpha-canonical source candidate, including cases where
+variables repeat across atoms, and that the union of the two task outputs
+maps bijectively to the original 56-candidate universe. It must also test
+that ground assignments with equal node values remain represented in the
+distinct-variable-head task. No such implementation or proof currently
+exists.
