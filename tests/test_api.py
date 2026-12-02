@@ -173,3 +173,56 @@ def test_store_capacity_eviction():
     assert len(store) == 2
     assert store.get("0") is None
     assert store.get("3") is not None
+
+
+
+def test_failed_authentication_attempts_are_rate_limited(monkeypatch):
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    client = TestClient(create_app())
+    statuses = [
+        client.get("/v1/providers", headers={"X-API-Key": "wrong-key"}).status_code
+        for _ in range(11)
+    ]
+    assert statuses[:10] == [401] * 10
+    assert statuses[10] == 429
+
+
+def test_request_body_size_is_limited(monkeypatch):
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    client = TestClient(create_app())
+    response = client.post(
+        "/v1/deliberations",
+        content=b"x" * (64 * 1024 + 1),
+        headers={"Content-Type": "application/json", "X-API-Key": TEST_API_KEY},
+    )
+    assert response.status_code == 413
+
+
+def test_metadata_entry_count_is_limited(client):
+    response = client.post(
+        "/v1/deliberations",
+        json={
+            "question": "Does metadata entry count have a bound?",
+            "metadata": {f"key-{index}": "value" for index in range(33)},
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_metadata_key_and_value_lengths_are_limited(client):
+    too_long_key = client.post(
+        "/v1/deliberations",
+        json={
+            "question": "Does metadata key length have a bound?",
+            "metadata": {"k" * 65: "value"},
+        },
+    )
+    too_long_value = client.post(
+        "/v1/deliberations",
+        json={
+            "question": "Does metadata value length have a bound?",
+            "metadata": {"key": "v" * 513},
+        },
+    )
+    assert too_long_key.status_code == 422
+    assert too_long_value.status_code == 422

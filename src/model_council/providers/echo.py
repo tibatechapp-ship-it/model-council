@@ -60,7 +60,7 @@ _CONFIDENCE_BASE = {"optimist": 8, "skeptic": 6, "pragmatist": 7, "generalist": 
 
 
 def _seed(*parts: str) -> int:
-    digest = hashlib.md5("||".join(parts).encode("utf-8")).hexdigest()
+    digest = hashlib.md5("||".join(parts).encode("utf-8"), usedforsecurity=False).hexdigest()
     return int(digest[:8], 16)
 
 
