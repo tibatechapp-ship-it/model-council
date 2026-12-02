@@ -363,3 +363,18 @@ def test_protocol_persists_telemetry_for_each_completed_phase():
         assert event.meta["input_tokens"] == "7"
         assert event.meta["output_tokens"] == "3"
         assert int(event.meta["provider_duration_ms"]) >= 0
+
+
+
+@pytest.mark.parametrize(
+    "weight", [0, -1, float("nan"), float("inf"), -float("inf"), True]
+)
+def test_council_member_rejects_invalid_weight(weight):
+    with pytest.raises(ValueError, match="finite and positive"):
+        CouncilMember(name="Weighted", provider="echo", weight=weight)
+
+
+@pytest.mark.parametrize("weight", [0.1, 1, 2.5])
+def test_council_member_accepts_valid_weight(weight):
+    member = CouncilMember(name="Weighted", provider="echo", weight=weight)
+    assert member.weight == weight
