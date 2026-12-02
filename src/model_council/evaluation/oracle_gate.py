@@ -106,18 +106,36 @@ def evaluate_oracle_gate(
         )
 
     try:
-        verified = verify_task_review_attestations(
-            attestations,
-            trust_store=trust_store,
-            pack_id=pack_id,
-            pack_version=pack_version,
-            task=task,
-            used_nonces=used_nonces if used_nonces is not None else replay_store,
-        )
-        if used_nonces is not None:
-            contains = getattr(replay_store, "contains", None)
-            if callable(contains) and any(contains(item["nonce"]) for item in verified):
-                raise AttestationError("attestation nonce has already been used")
+        if used_nonces is None:
+            verified = verify_task_review_attestations(
+                attestations,
+                trust_store=trust_store,
+                pack_id=pack_id,
+                pack_version=pack_version,
+                task=task,
+                used_nonces=replay_store,
+            )
+        else:
+            if not isinstance(used_nonces, set):
+                raise AttestationError("used_nonces must be an in-memory set")
+            consume_many = getattr(replay_store, "consume_many", None)
+            if not callable(consume_many):
+                raise AttestationError(
+                    "replay_store must provide atomic consume_many"
+                )
+            verified = verify_task_review_attestations(
+                attestations,
+                trust_store=trust_store,
+                pack_id=pack_id,
+                pack_version=pack_version,
+                task=task,
+                used_nonces=set(used_nonces),
+            )
+            nonces = [item["nonce"] for item in verified]
+            # Persist replay protection first. Only mirror into the caller's
+            # set after the durable transaction succeeds.
+            consume_many(nonces)
+            used_nonces.update(nonces)
     except AttestationError:
         return OracleGateDecision(
             False, "rejected", "review_attestation_invalid", **base,
