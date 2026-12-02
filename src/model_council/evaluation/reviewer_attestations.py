@@ -250,7 +250,7 @@ def verify_task_review_attestations(
     if not isinstance(oracle, Mapping):
         raise AttestationError("task oracle metadata is required")
     review_status = oracle.get("review_status")
-    if review_status not in {"human_verified", "dual_verified"}:
+    if not isinstance(review_status, str) or review_status not in {"human_verified", "dual_verified"}:
         raise AttestationError("oracle review_status is missing or unsupported")
     declared = oracle.get("reviewer_ids")
     if (
