@@ -77,6 +77,59 @@ def test_specialist_runtime_calls_roles_and_persists_trace(tmp_path):
     }
 
 
+
+def test_confidential_specialist_task_requires_approval_before_persistence(tmp_path):
+    import sqlite3
+
+    FakeProvider.calls = []
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+    task = TaskSpec(
+        objective="Review a confidential numerical algorithm and its assumptions.",
+        domain=TaskDomain.MATHEMATICS,
+        privacy_class="confidential",
+    )
+    try:
+        runtime.run(
+            project_id="private-repo",
+            task=task,
+            provider_specs=_math_assignments(),
+        )
+    except ValueError as exc:
+        assert "before provider resolution or task persistence" in str(exc)
+    else:
+        raise AssertionError("Confidential task was accepted without approval.")
+
+    with sqlite3.connect(memory.database) as db:
+        assert db.execute("SELECT COUNT(*) FROM task_runs").fetchone()[0] == 0
+    assert FakeProvider.calls == []
+
+
+def test_restricted_specialist_task_records_approval_before_provider_calls(tmp_path):
+    FakeProvider.calls = []
+    memory = ProjectMemoryStore(tmp_path / "runtime.sqlite3")
+    runtime = SpecialistRuntime(memory=memory, registry=FakeRegistry())
+    task = TaskSpec(
+        objective="Review a restricted mathematical proof obligation.",
+        domain=TaskDomain.MATHEMATICS,
+        privacy_class="restricted",
+    )
+    result = runtime.run(
+        project_id="private-repo",
+        task=task,
+        provider_specs=_math_assignments(),
+        human_privacy_approved=True,
+    )
+
+    stored = memory.get_task(task_id=result.task_id, project_id="private-repo")
+    stages = [
+        (item["stage"], item["state"]) for item in stored["checkpoints"]
+    ]
+    assert stages[0] == ("privacy_approval", "human_approved")
+    assert stages[1][0] == "routing"
+    assert FakeProvider.calls
+
+
 def test_specialist_runtime_rejects_missing_role_assignment(tmp_path):
     runtime = SpecialistRuntime(
         memory=ProjectMemoryStore(tmp_path / "runtime.sqlite3"),
