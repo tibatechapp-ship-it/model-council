@@ -206,6 +206,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "git+https://github.com/logic-and-learning-lab/Popper.git@578a4e26a22006b9325fe819486242f7fafc3195"
 
+      - name: Run direct gen_rec BANISH constraint-builder tests
+        run: python -m pytest -q benchmarks/popper_adapter/test_banish_suffix.py
+
       - name: Run synthetic noiseless BANISH generator diagnostic
         run: |
           python benchmarks/popper_adapter/test_banish_injection.py \
