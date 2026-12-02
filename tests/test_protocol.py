@@ -377,5 +377,5 @@ def test_revision_round_reports_actual_round_when_later_round_is_skipped(monkeyp
 
     assert result.rounds_completed == 1
     assert len(result.revisions) == 1
-    assert result.revisions[0].member == "pragmatist"
+    assert result.revisions[0].member == "Pragmatist"
     assert result.revisions[0].round_number == 1
