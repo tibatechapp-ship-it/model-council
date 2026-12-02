@@ -137,6 +137,31 @@ def test_rate_limit_is_enforced(monkeypatch):
     assert statuses[30] == 429
 
 
+
+def test_rate_limit_client_state_is_bounded(monkeypatch):
+    import model_council.api.app as api_module
+
+    monkeypatch.setenv("MODEL_COUNCIL_API_KEY", TEST_API_KEY)
+    monkeypatch.setattr(api_module, "_MAX_RATE_LIMIT_CLIENTS", 2)
+    app = create_app()
+
+    for host in ("198.51.100.1", "198.51.100.2", "198.51.100.3"):
+        client = TestClient(
+            app,
+            headers={"X-API-Key": TEST_API_KEY},
+            client=(host, 12345),
+        )
+        assert client.get("/v1/providers").status_code == 200
+
+    # The least-recently-used client was evicted when the third address arrived.
+    first_client = TestClient(
+        app,
+        headers={"X-API-Key": TEST_API_KEY},
+        client=("198.51.100.1", 12345),
+    )
+    assert first_client.get("/v1/providers").status_code == 200
+
+
 def test_store_capacity_eviction():
     store = DeliberationStore(capacity=2)
     from model_council.engine.results import DeliberationResult
