@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import os
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -322,7 +323,7 @@ def test_attestation_domain_separator_uses_nul_terminator():
 
 
 
-@pytest.mark.skipif(__import__("os").name != "posix", reason="POSIX permission bits required")
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
 def test_private_replay_store_refuses_shared_parent_without_chmod(tmp_path):
     import stat
 
