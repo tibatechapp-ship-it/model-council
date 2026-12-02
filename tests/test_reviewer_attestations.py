@@ -27,6 +27,7 @@ def review_context():
         "task_version": "1.2.0",
         "author_id": "author-opaque",
         "oracle": {
+            "review_status": "human_verified",
             "reviewer_ids": ["reviewer-a", "reviewer-b"],
             "reviewed_at": "2026-11-30T10:00:00Z",
             "review_method": "formal_checker",
@@ -100,6 +101,29 @@ def test_signature_cannot_be_replayed_for_changed_context(review_context, change
             trust_store=trust,
             pack_id=pack_id,
             pack_version=pack_version,
+            task=altered,
+        )
+
+
+
+@pytest.mark.parametrize("change", [
+    {"review_status": "dual_verified"},
+    {"reviewer_ids": ["reviewer-a"]},
+])
+def test_signature_binds_review_status_and_complete_reviewer_set(
+    review_context, change
+):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    altered = copy.deepcopy(task)
+    altered["oracle"].update(change)
+
+    with pytest.raises(AttestationError, match="not bound"):
+        verify_review_attestation(
+            attestation,
+            trust_store=trust,
+            pack_id="sealed-math",
+            pack_version="1.0.0",
             task=altered,
         )
 
@@ -267,10 +291,9 @@ def test_task_verification_rejects_missing_or_unknown_review_status(
     trust = ReviewerTrustStore({
         "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public),
     })
-    attestation = make_attestation(private, task)
     with pytest.raises(AttestationError, match="review_status"):
         verify_task_review_attestations(
-            [attestation],
+            [{}],
             trust_store=trust,
             pack_id="sealed-math",
             pack_version="1.0.0",
@@ -320,10 +343,9 @@ def test_task_verification_rejects_duplicate_declared_reviewers(review_context):
     trust = ReviewerTrustStore({
         "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public),
     })
-    attestation = make_attestation(private, task)
     with pytest.raises(AttestationError, match="unique reviewer ID"):
         verify_task_review_attestations(
-            [attestation, attestation],
+            [{}, {}],
             trust_store=trust,
             pack_id="sealed-math",
             pack_version="1.0.0",
