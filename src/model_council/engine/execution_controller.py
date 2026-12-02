@@ -75,10 +75,12 @@ class ExecutionController:
         """Run the council protocol as one observed atomic phase.
 
         ProtocolRunner does not expose independently callable phase boundaries.
-        Only [council_protocol, decision_gate] is executable. Provider call
-        counts and token usage remain unknown; only elapsed wall time is measured.
-        If a store is configured, every observed ledger transition is committed
-        before execution proceeds or an outcome is returned.
+        Only [council_protocol, decision_gate] is executable. Confidential and
+        restricted data require an explicit human privacy approval assertion
+        before provider resolution. Provider call counts and token usage remain
+        unknown; only elapsed wall time is measured. If a store is configured,
+        every observed ledger transition is committed before execution proceeds
+        or an outcome is returned.
         """
         if not isinstance(question, str):
             raise ValueError("Question must be text.")
