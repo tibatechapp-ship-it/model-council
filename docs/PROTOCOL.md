@@ -146,5 +146,8 @@ self-reference.
 - The core protocol supports at most 10 members (pseudonyms A-J); larger
   councils are rejected before execution.
 - Voting measures *convincingness among council members*, not ground
-  truth. Evidence verification (fetching and checking sources) is a
-  planned, separate engine stage and is deliberately not simulated here.
+  truth. An opt-in evidence-retrieval module can fetch public sources and bind
+  claims to exact excerpts, but semantic support, source authority,
+  contradiction analysis, and independent fact-checking are not implemented
+  by that retrieval boundary. Deliberation does not treat retrieved text or
+  model agreement as proof.
