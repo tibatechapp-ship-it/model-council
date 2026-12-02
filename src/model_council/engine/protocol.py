@@ -208,7 +208,6 @@ class ActiveMember:
         self.failed = False
         self.latest: str = ""
         self.original: str = ""
-        self.revision_round = 0
         self.confidence: float | None = None
         self.telemetry_meta: dict[str, str] = {}
 
@@ -284,10 +283,10 @@ class ProtocolRunner:
             )
             all_critiques.extend(critiques)
             reported_axes.extend(axes)
-            if self._run_revise(
+            self._run_revise(
                 question, round_number, critiques, transcript, errors
-            ):
-                rounds_completed = round_number
+            )
+            rounds_completed = round_number
 
         ballots = self._run_vote(question, transcript, errors)
         finals = {m.name: m.latest for m in self.members if not m.failed and m.latest}
@@ -330,7 +329,7 @@ class ProtocolRunner:
                     pseudonym=m.pseudonym,
                     content=m.latest,
                     confidence=m.confidence,
-                    round_number=m.revision_round,
+                    round_number=self.config.rounds,
                     revised=True,
                 )
                 for m in self.members
@@ -461,7 +460,7 @@ class ProtocolRunner:
         critiques: list[CritiqueTurn],
         transcript: Transcript,
         errors: list[MemberError],
-    ) -> bool:
+    ) -> None:
         members = self._active()
         prompts: dict[ActiveMember, CompletionRequest] = {}
         received_by_member: dict[ActiveMember, list[str]] = {}
@@ -485,7 +484,6 @@ class ProtocolRunner:
         )
         for member, text in outputs.items():
             member.latest = text
-            member.revision_round = round_number
             confidence = parse_confidence(text)
             if confidence is not None:
                 member.confidence = confidence
@@ -497,7 +495,6 @@ class ProtocolRunner:
                 pseudonym=member.pseudonym,
                 **member.telemetry_meta,
             )
-        return bool(outputs)
 
     def _run_vote(
         self, question: str, transcript: Transcript, errors: list[MemberError]
