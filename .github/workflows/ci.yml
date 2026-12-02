@@ -91,7 +91,7 @@ jobs:
       - name: Run real first-order benchmark
         run: uv run --locked --python "$(command -v python)" python benchmarks/first_order_selection/run.py --repeats 15 --output benchmark-results.json
       - name: Preserve raw benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: first-order-given-clause-benchmark
           path: benchmark-results.json
@@ -99,7 +99,7 @@ jobs:
       - name: Run structural adaptive-selection research benchmark
         run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive --repeats 15 --output adaptive-selection-results.json
       - name: Preserve adaptive-selection research results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: first-order-adaptive-selection-research
           path: adaptive-selection-results.json
@@ -107,7 +107,7 @@ jobs:
       - name: Run generated adaptive-policy validation
         run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive_validation --repeats 15 --output adaptive-validation-results.json
       - name: Preserve generated adaptive-policy validation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: first-order-adaptive-selection-validation
           path: adaptive-validation-results.json
@@ -115,7 +115,7 @@ jobs:
       - name: Run factoring/noise crossover research
         run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.factoring_noise_sweep --repeats 7 --output factoring-noise-sweep-results.json
       - name: Preserve factoring/noise crossover research
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: first-order-factoring-noise-crossover
           path: factoring-noise-sweep-results.json
@@ -123,7 +123,7 @@ jobs:
       - name: Run adaptive candidate v1 validation
         run: uv run --locked --python "$(command -v python)" python -m benchmarks.first_order_selection.adaptive_candidate_v1 --repeats 7 --output adaptive-candidate-v1-results.json
       - name: Preserve adaptive candidate v1 validation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: first-order-adaptive-candidate-v1
           path: adaptive-candidate-v1-results.json
@@ -131,7 +131,7 @@ jobs:
       - name: Run independent-oracle propositional proof evaluation
         run: uv run --locked --python "$(command -v python)" python scripts/run_propositional_benchmark.py --output propositional-proof-results.json
       - name: Preserve propositional proof results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: propositional-proof-benchmark
           path: propositional-proof-results.json
