@@ -183,7 +183,7 @@ def test_parse_critique_sections():
 
 @pytest.mark.parametrize(
     "weight",
-    [0, -1, float("nan"), float("inf"), float("-inf"), True, "1"],
+    [0, -1, float("nan"), float("inf"), float("-inf"), True, "1", 10**10000],
 )
 def test_council_rejects_non_positive_or_non_finite_weights(weight):
     with pytest.raises(ValueError, match="finite and positive"):
