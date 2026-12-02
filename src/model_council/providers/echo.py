@@ -60,7 +60,13 @@ _CONFIDENCE_BASE = {"optimist": 8, "skeptic": 6, "pragmatist": 7, "generalist": 
 
 
 def _seed(*parts: str) -> int:
-    digest = hashlib.md5("||".join(parts).encode("utf-8")).hexdigest()
+    # MD5 here derives a deterministic selection seed, not a security
+    # primitive — usedforsecurity=False is the documented (PEP 456 /
+    # hashlib) declaration of that non-cryptographic intent, so FIPS
+    # mode keeps working and security linters stop flagging it.
+    digest = hashlib.md5(
+        "||".join(parts).encode("utf-8"), usedforsecurity=False
+    ).hexdigest()
     return int(digest[:8], 16)
 
 
