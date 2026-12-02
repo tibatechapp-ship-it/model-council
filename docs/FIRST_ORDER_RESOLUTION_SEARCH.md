@@ -54,6 +54,11 @@ may exist only at a larger or infinite domain.
 - `no_refutation_found` is not proof of non-entailment, satisfiability, or
   inconsistency.
 
+The proof and finite-model certificates are checked against the generated
+clause set, but the clausification transformations themselves do not yet have
+a separate independent equisatisfiability checker. Results are conditional on
+the clausifier correctly representing the supplied formal formulas.
+
 The search does not claim fair saturation, first-order completeness, arithmetic
 reasoning, induction, or a complete natural-language formalization layer.
 Equality inference support does not make the search complete.
