@@ -1,0 +1,60 @@
+{
+  "schema_version": "0.1.0",
+  "source": {
+    "system": "MODEL-COUNCIL CEGIS",
+    "version": "2.3.1",
+    "relation": {"name": "E", "arity": 2},
+    "variables": ["x", "y", "z"],
+    "candidate_grammar": {
+      "body_literals_min": 1,
+      "body_literals_max": 2,
+      "head_literals": 1,
+      "polarity": "positive_only",
+      "functions": false,
+      "constants": false,
+      "recursion": false,
+      "alpha_canonicalization": "all_permutations_of_x_y_z"
+    },
+    "model_bounds": {
+      "primary_domain_sizes": [1, 2, 3],
+      "independent_recheck_domain_sizes": [4],
+      "interpretation": "arbitrary_binary_relation"
+    }
+  },
+  "cases": [
+    {
+      "id": "B",
+      "label": "trans",
+      "premises": [
+        {"body": [["x", "y"], ["y", "z"]], "head": ["x", "z"]}
+      ],
+      "bounded_reference_size": 1,
+      "popper_direct_translation": "not_comparable"
+    },
+    {
+      "id": "C",
+      "label": "sym",
+      "premises": [
+        {"body": [["x", "y"]], "head": ["y", "x"]}
+      ],
+      "bounded_reference_size": 0,
+      "recall": null,
+      "popper_direct_translation": "not_comparable",
+      "note": "An empty bounded reference does not imply a negative-only target dataset or a successful result."
+    },
+    {
+      "id": "D",
+      "label": "cyclic",
+      "premises": [
+        {"body": [["x", "y"], ["y", "z"]], "head": ["z", "x"]}
+      ],
+      "bounded_reference_size": 5,
+      "popper_direct_translation": "not_comparable"
+    }
+  ],
+  "evidence_boundary": {
+    "reference_is_bounded_not_unbounded_truth": true,
+    "proposer_in_prior_run": "SimulatedProposer",
+    "prior_run_is_popper_comparison": false
+  }
+}
