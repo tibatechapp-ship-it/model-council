@@ -354,3 +354,28 @@ def test_protocol_persists_telemetry_for_each_completed_phase():
         assert event.meta["input_tokens"] == "7"
         assert event.meta["output_tokens"] == "3"
         assert int(event.meta["provider_duration_ms"]) >= 0
+
+
+
+def test_revision_round_reports_actual_round_when_later_round_is_skipped(monkeypatch):
+    from model_council.engine.protocol import ProtocolRunner
+
+    council = Council.from_specs(
+        ["echo:optimist", "echo:skeptic", "echo:pragmatist"],
+        config=DeliberationConfig(rounds=2),
+    )
+    runner = ProtocolRunner(council.members, config=council.config)
+
+    def leave_one_active(question, round_number, transcript, errors):
+        if round_number == 1:
+            runner.members[0].failed = True
+            runner.members[1].failed = True
+        return [], []
+
+    monkeypatch.setattr(runner, "_run_critique", leave_one_active)
+    result = runner.run(QUESTION)
+
+    assert result.rounds_completed == 1
+    assert len(result.revisions) == 1
+    assert result.revisions[0].member == "Pragmatist"
+    assert result.revisions[0].round_number == 1
