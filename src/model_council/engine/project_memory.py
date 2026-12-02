@@ -41,7 +41,11 @@ class ProjectMemoryStore:
             if database_path.is_symlink():
                 raise RuntimeError("Project-memory database must not be a symlink.")
             try:
-                database_path.parent.chmod(0o700)
+                parent_mode = stat.S_IMODE(database_path.parent.stat().st_mode)
+                if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                    raise PermissionError(
+                        "Project-memory state directory must already be private (0700)."
+                    )
                 if database_path.exists():
                     database_path.chmod(0o600)
             except OSError as exc:
