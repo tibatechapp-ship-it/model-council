@@ -464,7 +464,7 @@ class ProtocolRunner:
     ) -> bool:
         members = self._active()
         prompts: dict[ActiveMember, CompletionRequest] = {}
-        received_by_member: dict[ActiveMember, list[str]] = {};
+        received_by_member: dict[ActiveMember, list[str]] = {}
         for member in members:
             received = [
                 c.content
