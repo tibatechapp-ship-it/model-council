@@ -61,20 +61,39 @@ class _RequestBodyLimitMiddleware:
                 return
 
         received = 0
+        too_large = False
+        response_started = False
 
         async def limited_receive():
-            nonlocal received
+            nonlocal received, too_large
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.max_bytes:
-                    raise _RequestBodyTooLarge
+                    too_large = True
+                    return {"type": "http.request", "body": b"", "more_body": False}
             return message
 
-        try:
-            await self.app(scope, limited_receive, send)
-        except _RequestBodyTooLarge:
-            await self._send_too_large(send)
+        async def limited_send(message):
+            nonlocal response_started
+            if not too_large:
+                await send(message)
+                return
+            if message["type"] == "http.response.start" and not response_started:
+                response_started = True
+                body = b'{"detail":"Request body exceeds the 65536-byte limit."}'
+                await send({
+                    "type": "http.response.start",
+                    "status": 413,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                })
+                await send({"type": "http.response.body", "body": body})
+            # Suppress the downstream response once the body limit is crossed.
+
+        await self.app(scope, limited_receive, limited_send)
 
     @staticmethod
     async def _send_too_large(send) -> None:
@@ -102,7 +121,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     app.add_middleware(_RequestBodyLimitMiddleware, max_bytes=_MAX_REQUEST_BODY_BYTES)
     results = store or DeliberationStore()
     rate_lock = threading.Lock()
-    request_times: dict[str, deque[float]] = defaultdict(deque)
+    request_times: OrderedDict[str, deque[float]] = OrderedDict()
     auth_failure_times: OrderedDict[str, deque[float]] = OrderedDict()
     deliberation_slots = threading.BoundedSemaphore(_MAX_CONCURRENT_DELIBERATIONS)
 
@@ -139,7 +158,13 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="Invalid or missing API key.")
         with rate_lock:
             auth_failure_times.pop(client_host, None)
-            recent = request_times[client_host]
+            recent = request_times.get(client_host)
+            if recent is None:
+                if len(request_times) >= _MAX_RATE_LIMIT_CLIENTS:
+                    request_times.popitem(last=False)
+                recent = deque()
+                request_times[client_host] = recent
+            request_times.move_to_end(client_host)
             while recent and now - recent[0] >= _RATE_WINDOW_SECONDS:
                 recent.popleft()
             if len(recent) >= _RATE_LIMIT:
