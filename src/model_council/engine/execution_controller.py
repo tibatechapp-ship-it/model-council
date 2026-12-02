@@ -113,21 +113,29 @@ class ExecutionController:
                 "USD cost ceilings cannot be executed until this runtime receives "
                 "authoritative billing telemetry."
             ])
-        council = build_council_from_plan(
-            profile,
-            plan,
-            policy,
-            registry=self.registry,
-            config=DeliberationConfig(
-                max_duration_seconds=float(plan.max_wall_time_seconds)
-            ),
-        )
         ledger = ExecutionLedger(profile, plan, policy)
         if sensitive_data:
             ledger.record_human_privacy_approval()
         digest = management_plan_hash(plan)
-        # Durable creation and RUNNING transition must commit before provider work.
+        # Persist the privacy decision before resolving any configured provider.
         self._persist(ledger, digest, create=True)
+        try:
+            council = build_council_from_plan(
+                profile,
+                plan,
+                policy,
+                registry=self.registry,
+                config=DeliberationConfig(
+                    max_duration_seconds=float(plan.max_wall_time_seconds)
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - provider-resolution boundary
+            snapshot = ledger.fail(
+                f"Provider resolution failed: {type(exc).__name__}; details redacted."
+            )
+            self._persist(ledger, digest)
+            raise
+        # Durable RUNNING transition must commit before provider work.
         ledger.start()
         self._persist(ledger, digest)
         started = monotonic()
