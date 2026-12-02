@@ -27,7 +27,7 @@ body_pred(target,2).
 
 
 def _new_generator(bias_path: pathlib.Path) -> tuple[typing.Any, typing.Any, typing.Any]:
-    """Create the same noiseless non-recursive generator class Popper selects."""
+    """Create the same noiseless recursive generator class Popper selects."""
     # Imports are local so importing this diagnostic does not make Popper a
     # mandatory dependency of MODEL-COUNCIL's ordinary test suite.
     from popper.loop import load_generator
@@ -178,7 +178,6 @@ def run_experiment(target_index: int | None = None) -> dict[str, typing.Any]:
                 "No Tester, examples.pl, or get_bk_cons() path is exercised.",
                 "This tests generator-level BANISH behavior, not popper(settings) lifecycle equivalence.",
                 "A pass does not establish a 56-candidate exact-blocking encoder.",
-
             ],
             "baseline_and_injected_settings": {
                 "noisy": baseline_settings.noisy,
@@ -194,7 +193,7 @@ def main() -> int:
     parser.add_argument(
         "--target-index",
         type=int,
-        default=0,
+        default=None,
         help="optional zero-based index of a recursive baseline program to banish; defaults to the first",
     )
     parser.add_argument("--output", type=pathlib.Path)
