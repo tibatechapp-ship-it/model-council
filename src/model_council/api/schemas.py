@@ -25,7 +25,17 @@ class DeliberationCreateRequest(BaseModel):
     max_duration_seconds: float = Field(default=180.0, gt=0, le=180)
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     max_tokens: int = Field(default=2048, gt=0, le=4096)
-    metadata: dict[str, str] = Field(default_factory=dict)
+    metadata: dict[str, str] = Field(default_factory=dict, max_length=32)
+
+    @field_validator("metadata")
+    @classmethod
+    def validate_metadata(cls, value: dict[str, str]) -> dict[str, str]:
+        for key, item in value.items():
+            if len(key) > 64:
+                raise ValueError("metadata keys must be at most 64 characters")
+            if len(item) > 512:
+                raise ValueError("metadata values must be at most 512 characters")
+        return value
 
     @field_validator("members")
     @classmethod
