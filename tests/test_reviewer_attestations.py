@@ -368,3 +368,20 @@ def test_private_sqlite_connection_context_closes_database(tmp_path):
 
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         connection.execute("SELECT 1")
+
+
+def test_private_reviewer_sqlite_store_skips_posix_mode_checks_on_windows(
+    tmp_path, monkeypatch
+):
+    from model_council.evaluation import reviewer_attestations
+
+    database = tmp_path / "windows-replay.sqlite3"
+    # Keep an already-created POSIX Path object while exercising the non-POSIX
+    # branch; this avoids constructing a WindowsPath on the Linux test runner.
+    monkeypatch.setattr(reviewer_attestations.os, "name", "nt")
+    monkeypatch.setattr(reviewer_attestations, "Path", lambda value: value)
+
+    store = reviewer_attestations.SQLiteReplayStore(database)
+
+    assert database.exists()
+    assert store.contains("nonce-windows-branch-000001") is False
