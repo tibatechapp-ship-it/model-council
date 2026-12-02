@@ -4,8 +4,11 @@ MODEL-COUNCIL deliberation is not evidence verification. This initial module
 adds a separate, opt-in source retrieval and provenance boundary:
 
 - Fetches public HTTPS HTML/plain-text sources with a timeout and byte cap.
-- Rejects non-HTTPS URLs, local hostnames, non-public DNS results, redirects,
-  and unsupported content types.
+- Rejects malformed/non-HTTPS URLs, local hostnames, any non-public DNS answer,
+  redirects, and unsupported content types.
+- Pins the outbound connection to the exact public IP address validated during
+  DNS resolution, while preserving the original Host header and TLS SNI name;
+  the HTTP client does not resolve the original hostname again.
 - Records a query-stripped source URL, extracted title/text, fetch time,
   content type, and SHA-256 of the fetched bytes so query credentials are
   not persisted in provenance metadata.
@@ -20,6 +23,6 @@ or independent fact-checking in this stage. Those require separate evaluators
 and adversarial benchmark cases before the product can claim evidence
 verification.
 
-The DNS check is a best-effort SSRF mitigation because the HTTP client performs
-its own connection resolution. Deployments must additionally enforce outbound
-network policy (deny loopback, private, link-local, and metadata-service ranges).
+DNS pinning closes the validation-to-connection re-resolution gap in this
+fetcher. Deployments should still enforce outbound network policy as defense in
+depth (deny loopback, private, link-local, and metadata-service ranges).
