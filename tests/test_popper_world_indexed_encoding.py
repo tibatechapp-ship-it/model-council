@@ -2,7 +2,6 @@
 from benchmarks.popper_adapter.domain2_candidate_audit import candidate_universe
 from benchmarks.popper_adapter.world_indexed_encoding import (
     audit_all_cases,
-    audit_case,
     build_world_indexed_task,
     evaluate_candidate_on_task,
     map_source_candidate,
