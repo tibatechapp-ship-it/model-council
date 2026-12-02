@@ -106,9 +106,9 @@ def test_uncounted_ballots_are_ignored():
 
 def test_consensus_breaks_a_positive_score_tie_deterministically():
     finals = {
-        "A": "alpha beta gamma delta",
-        "B": "alpha beta",
-        "C": "unrelated words",
+        "A": "alpha beta gamma",
+        "B": "alpha beta delta",
+        "C": "alpha beta gamma epsilon",
     }
     ballots = [
         Ballot(voter="A", ranking=["B", "C"]),
