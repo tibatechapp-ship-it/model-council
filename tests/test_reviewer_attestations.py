@@ -27,6 +27,7 @@ def review_context():
         "task_version": "1.2.0",
         "author_id": "author-opaque",
         "oracle": {
+            "review_status": "human_verified",
             "reviewer_ids": ["reviewer-a", "reviewer-b"],
             "reviewed_at": "2026-11-30T10:00:00Z",
             "review_method": "formal_checker",
@@ -100,6 +101,29 @@ def test_signature_cannot_be_replayed_for_changed_context(review_context, change
             trust_store=trust,
             pack_id=pack_id,
             pack_version=pack_version,
+            task=altered,
+        )
+
+
+
+@pytest.mark.parametrize("change", [
+    {"review_status": "dual_verified"},
+    {"reviewer_ids": ["reviewer-a"]},
+])
+def test_signature_binds_review_status_and_complete_reviewer_set(
+    review_context, change
+):
+    private, _, task, trust = review_context
+    attestation = make_attestation(private, task)
+    altered = copy.deepcopy(task)
+    altered["oracle"].update(change)
+
+    with pytest.raises(AttestationError, match="not bound"):
+        verify_review_attestation(
+            attestation,
+            trust_store=trust,
+            pack_id="sealed-math",
+            pack_version="1.0.0",
             task=altered,
         )
 
@@ -255,6 +279,80 @@ def test_dual_verified_rejects_duplicate_reviewer_attestations():
 
 
 
+
+@pytest.mark.parametrize("review_status", [None, "unreviewed", [], "single_verified"])
+def test_task_verification_rejects_missing_or_unknown_review_status(
+    review_context, review_status
+):
+    private, public, task, _ = review_context
+    task = copy.deepcopy(task)
+    task["oracle"]["review_status"] = review_status
+    task["oracle"]["reviewer_ids"] = ["reviewer-a"]
+    trust = ReviewerTrustStore({
+        "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public),
+    })
+    with pytest.raises(AttestationError, match="review_status"):
+        verify_task_review_attestations(
+            [{}],
+            trust_store=trust,
+            pack_id="sealed-math",
+            pack_version="1.0.0",
+            task=task,
+        )
+
+
+def test_task_verification_does_not_partially_consume_memory_nonces(review_context):
+    private_a, public_a, task, _ = review_context
+    private_b = Ed25519PrivateKey.generate()
+    task = copy.deepcopy(task)
+    task["oracle"]["review_status"] = "dual_verified"
+    trust = ReviewerTrustStore({
+        "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public_a),
+        "reviewer-key-b": ReviewerKey("reviewer-key-b", "reviewer-b", private_b.public_key()),
+    })
+    attestation_a = sign_review_attestation(
+        private_key=private_a, key_id="reviewer-key-a", pack_id="sealed-math",
+        pack_version="1.0.0", task=task, reviewer_id="reviewer-a",
+        nonce="nonce-atomic-reviewer-a-0001",
+    )
+    attestation_b = sign_review_attestation(
+        private_key=private_b, key_id="reviewer-key-b", pack_id="sealed-math",
+        pack_version="1.0.0", task=task, reviewer_id="reviewer-b",
+        nonce="nonce-atomic-reviewer-b-0002",
+    )
+    attestation_b["signature"] = "A" + attestation_b["signature"][1:]
+    used = set()
+
+    with pytest.raises(AttestationError, match="signature"):
+        verify_task_review_attestations(
+            [attestation_a, attestation_b],
+            trust_store=trust,
+            pack_id="sealed-math",
+            pack_version="1.0.0",
+            task=task,
+            used_nonces=used,
+        )
+    assert used == set()
+
+
+def test_task_verification_rejects_duplicate_declared_reviewers(review_context):
+    private, public, task, _ = review_context
+    task = copy.deepcopy(task)
+    task["oracle"]["review_status"] = "dual_verified"
+    task["oracle"]["reviewer_ids"] = ["reviewer-a", "reviewer-a"]
+    trust = ReviewerTrustStore({
+        "reviewer-key-a": ReviewerKey("reviewer-key-a", "reviewer-a", public),
+    })
+    with pytest.raises(AttestationError, match="unique reviewer ID"):
+        verify_task_review_attestations(
+            [{}, {}],
+            trust_store=trust,
+            pack_id="sealed-math",
+            pack_version="1.0.0",
+            task=task,
+        )
+
+
 def test_sqlite_trust_store_register_resolve_revoke_and_persist(tmp_path, review_context):
     private, public, _, _ = review_context
     database = tmp_path / "private" / "reviewers.sqlite3"
@@ -296,6 +394,7 @@ def test_sqlite_replay_store_is_durable_and_atomic(tmp_path):
 def test_task_verification_uses_persistent_nonce_store(review_context, tmp_path):
     private, public, task, _ = review_context
     task = copy.deepcopy(task)
+    task["oracle"]["review_status"] = "human_verified"
     task["oracle"]["reviewer_ids"] = ["reviewer-a"]
     trust = SQLiteReviewerTrustStore(tmp_path / "reviewers.sqlite3")
     trust.register("reviewer-key-a", "reviewer-a", public)
