@@ -91,6 +91,11 @@ class ExecutionController:
                 "Unsupported execution graph: only council_protocol followed "
                 "by decision_gate is currently executable."
             ])
+        if profile.privacy_class in {"confidential", "restricted"}:
+            raise PlanRejectedError([
+                "Sensitive-data execution is disabled until a pre-disclosure "
+                "human approval workflow is implemented. No provider was called."
+            ])
         if plan.max_cost_usd is not None or policy.max_cost_usd is not None:
             raise PlanRejectedError([
                 "USD cost ceilings cannot be executed until this runtime receives "
