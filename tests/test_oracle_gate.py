@@ -195,10 +195,12 @@ def test_oracle_gate_persists_replay_nonces_with_memory_mirror(tmp_path):
         replay_store=replay,
         used_nonces=used,
     )
-    nonce = attestations[0]["nonce"]
+    nonce = attestations[0]["payload"]["nonce"]
     assert first.approved is True
     assert nonce in used
-    assert replay.contains(nonce) is True
+    # Campaign collectors defer durable consumption until the full batch passes.
+    assert replay.contains(nonce) is False
+    replay.consume_many(sorted(used))
 
     # A fresh process-local set cannot bypass the durable replay store.
     second = evaluate_oracle_gate(
