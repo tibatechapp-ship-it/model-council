@@ -187,3 +187,33 @@ def test_banish_gen_rec_seen_recursive_handle_matches_hand_derived_constraint():
         }
     )
     assert actual == [base_half | recursive_seen_half]
+
+
+def test_recursive_bias_selects_pinned_gen_rec(tmp_path):
+    """The real recursive bias must select Popper's gen_rec implementation."""
+    from popper.loop import load_generator
+    from popper.state import SearchState
+    from popper.util import Settings
+
+    bias_path = tmp_path / "recursive-bias.pl"
+    bias_path.write_text(
+        """enable_recursion.\nmax_vars(3).\nmax_body(2).\n"
+        "head_pred(target,2).\nbody_pred(edge,2).\nbody_pred(target,2).\n""",
+        encoding="utf-8",
+    )
+    settings = Settings(
+        bias_file=str(bias_path),
+        max_vars=3,
+        max_body=2,
+        max_vars_override=True,
+        max_body_override=True,
+        noisy=False,
+        verbosity=0,
+    )
+
+    assert settings.recursion_enabled is True
+    assert settings.max_rules == 2
+    assert settings.single_solve is False
+
+    generator = load_generator(settings, SearchState(), bkcons=[])
+    assert type(generator).__module__ == "popper.gen_rec"
