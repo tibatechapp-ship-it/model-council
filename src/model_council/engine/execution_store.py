@@ -78,7 +78,7 @@ class SQLiteExecutionStore:
                     self.path.chmod(0o600)
             except OSError as exc:
                 raise ExecutionStoreError(
-                    "Cannot restrict execution-store database permissions."
+                    "Execution-store database and parent directory must remain private."
                 ) from exc
         self._initialize()
         if os.name == "posix":
@@ -90,7 +90,7 @@ class SQLiteExecutionStore:
                         sidecar.chmod(0o600)
             except OSError as exc:
                 raise ExecutionStoreError(
-                    "Cannot restrict execution-store database permissions."
+                    "Execution-store database and parent directory must remain private."
                 ) from exc
 
     @contextmanager
