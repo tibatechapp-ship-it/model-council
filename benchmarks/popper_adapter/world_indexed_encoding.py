@@ -189,7 +189,7 @@ def build_world_indexed_task(
         for _, left, right in positive_examples
     ]
     negative_example_facts = [
-        (world_id, world_by_id[world_id]["nodes"][left], world_by_id[world_id]["nodes"][right])
+        (world_id, by_id[world_id]["nodes"][left], by_id[world_id]["nodes"][right])
         for world_id, left, right in negative_examples
     ]
     return {
