@@ -69,6 +69,8 @@ class ExecutionController:
         profile: TaskProfile,
         plan: ManagementPlan,
         policy: PlanPolicy,
+        *,
+        human_privacy_approved: bool = False,
     ) -> ExecutionOutcome:
         """Run the council protocol as one observed atomic phase.
 
@@ -86,6 +88,19 @@ class ExecutionController:
         validation = validate_management_plan(profile, plan, policy)
         if not validation.accepted:
             raise PlanRejectedError(validation.errors)
+        if not isinstance(human_privacy_approved, bool):
+            raise ValueError("human_privacy_approved must be a boolean.")
+        sensitive_data = profile.privacy_class in {"confidential", "restricted"}
+        if sensitive_data and not human_privacy_approved:
+            raise PlanRejectedError([
+                "Confidential or restricted data requires explicit human privacy "
+                "approval before any provider is resolved or called."
+            ])
+        if human_privacy_approved and not sensitive_data:
+            raise ValueError(
+                "Human privacy approval is only accepted for confidential "
+                "or restricted data."
+            )
         if plan.phase_order != ["council_protocol", "decision_gate"]:
             raise PlanRejectedError([
                 "Unsupported execution graph: only council_protocol followed "
@@ -106,6 +121,8 @@ class ExecutionController:
             ),
         )
         ledger = ExecutionLedger(profile, plan, policy)
+        if sensitive_data:
+            ledger.record_human_privacy_approval()
         digest = management_plan_hash(plan)
         # Durable creation and RUNNING transition must commit before provider work.
         self._persist(ledger, digest, create=True)
