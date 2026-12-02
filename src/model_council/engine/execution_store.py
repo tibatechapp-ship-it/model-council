@@ -69,7 +69,11 @@ class SQLiteExecutionStore:
                     "Execution-store database must not be a symlink."
                 )
             try:
-                self.path.parent.chmod(0o700)
+                parent_mode = stat.S_IMODE(self.path.parent.stat().st_mode)
+                if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                    raise PermissionError(
+                        "Execution-store state directory must already be private (0700)."
+                    )
                 if self.path.exists():
                     self.path.chmod(0o600)
             except OSError as exc:
