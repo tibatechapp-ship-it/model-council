@@ -17,10 +17,12 @@ import pathlib
 import tempfile
 import typing
 
-SYNTHETIC_BIAS = """max_vars(3).
+SYNTHETIC_BIAS = """enable_recursion.
+max_vars(3).
 max_body(2).
 head_pred(target,2).
 body_pred(edge,2).
+body_pred(target,2).
 """
 
 
@@ -44,8 +46,14 @@ def _new_generator(bias_path: pathlib.Path) -> tuple[typing.Any, typing.Any, typ
     # get_bk_cons() normally populates this after Tester has inspected BK.
     # This isolated generator-level diagnostic has no BK or examples.
     settings.pointless = set()
+    if not settings.recursion_enabled or settings.max_rules != 2 or settings.single_solve:
+        raise RuntimeError("Synthetic bias did not activate Popper's recursive two-clause mode")
     state = SearchState()
     generator = load_generator(settings, state, bkcons=[])
+    if type(generator).__module__ != "popper.gen_rec":
+        raise RuntimeError(
+            f"Expected popper.gen_rec.Generator, got {type(generator).__module__}"
+        )
     return generator, state, settings
 
 
@@ -61,8 +69,8 @@ def _program_text(program: typing.Any) -> str:
     return format_prog(program)
 
 
-def run_experiment(target_index: int = 0) -> dict[str, typing.Any]:
-    if target_index < 0:
+def run_experiment(target_index: int | None = None) -> dict[str, typing.Any]:
+    if target_index is not None and target_index < 0:
         raise ValueError("target_index must be non-negative")
 
     with tempfile.TemporaryDirectory(prefix="popper-banish-") as temp_dir:
@@ -75,10 +83,27 @@ def run_experiment(target_index: int = 0) -> dict[str, typing.Any]:
         baseline_keys = [_program_key(program) for program in baseline_programs]
         if not baseline_programs:
             raise RuntimeError("Baseline generated no candidate programs")
+
+        from popper.util import rule_is_recursive
+
+        recursive_indices = [
+            index
+            for index, program in enumerate(baseline_programs)
+            if len(program) == 2 and any(rule_is_recursive(rule) for rule in program)
+        ]
+        if not recursive_indices:
+            raise RuntimeError("Recursive generator produced no two-clause recursive program")
+        if target_index is None:
+            target_index = recursive_indices[0]
         if target_index >= len(baseline_programs):
             raise IndexError(
                 f"target_index {target_index} outside baseline size "
                 f"{len(baseline_programs)}"
+            )
+        if target_index not in recursive_indices:
+            raise ValueError(
+                f"target_index {target_index} is not a two-clause recursive program; "
+                f"recursive indices begin {recursive_indices[:10]}"
             )
 
         target_program = baseline_programs[target_index]
@@ -127,6 +152,8 @@ def run_experiment(target_index: int = 0) -> dict[str, typing.Any]:
             "generator_class": type(injected_generator).__name__,
             "generator_module": type(injected_generator).__module__,
             "recursion_enabled": injected_settings.recursion_enabled,
+            "target_program_recursive": any(rule_is_recursive(rule) for rule in target_program)
+            and len(target_program) == 2,
             "max_rules": injected_settings.max_rules,
             "single_solve": injected_settings.single_solve,
             "bk_constraints": "empty_by_design",
@@ -146,10 +173,12 @@ def run_experiment(target_index: int = 0) -> dict[str, typing.Any]:
             "exact_single_removal": exact_single_removal,
             "result": "pass" if exact_single_removal else "fail",
             "scope_limitations": [
-                "Synthetic E/2-like task only; not MODEL-COUNCIL B-001.",
+                "Synthetic recursive E/2-like task only; not MODEL-COUNCIL B-001.",
+                "The selected program is a two-clause base-plus-recursive hypothesis.",
                 "No Tester, examples.pl, or get_bk_cons() path is exercised.",
                 "This tests generator-level BANISH behavior, not popper(settings) lifecycle equivalence.",
                 "A pass does not establish a 56-candidate exact-blocking encoder.",
+
             ],
             "baseline_and_injected_settings": {
                 "noisy": baseline_settings.noisy,
@@ -166,7 +195,7 @@ def main() -> int:
         "--target-index",
         type=int,
         default=0,
-        help="zero-based index of the baseline Popper program to banish",
+        help="optional zero-based index of a recursive baseline program to banish; defaults to the first",
     )
     parser.add_argument("--output", type=pathlib.Path)
     args = parser.parse_args()
