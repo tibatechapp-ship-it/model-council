@@ -6,6 +6,7 @@ import base64
 import binascii
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import stat
@@ -299,27 +300,29 @@ class _PrivateSQLiteStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database).expanduser()
         self.database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if self.database.parent.is_symlink():
-            raise AttestationError("SQLite state directory must not be a symlink")
-        try:
-            parent_mode = stat.S_IMODE(self.database.parent.stat().st_mode)
-            if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
-                raise PermissionError(
-                    "SQLite state directory must already be private (0700)"
-                )
-        except OSError as exc:
-            raise AttestationError(
-                "cannot secure private SQLite state directory"
-            ) from exc
-        if self.database.is_symlink():
-            raise AttestationError("SQLite database must not be a symlink")
+        if os.name == "posix":
+            if self.database.parent.is_symlink():
+                raise AttestationError("SQLite state directory must not be a symlink")
+            try:
+                parent_mode = stat.S_IMODE(self.database.parent.stat().st_mode)
+                if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                    raise PermissionError(
+                        "SQLite state directory must already be private (0700)"
+                    )
+            except OSError as exc:
+                raise AttestationError(
+                    "cannot secure private SQLite state directory"
+                ) from exc
+            if self.database.is_symlink():
+                raise AttestationError("SQLite database must not be a symlink")
         with self._connection() as connection:
             connection.execute("PRAGMA journal_mode=DELETE")
             connection.execute("PRAGMA synchronous=FULL")
-        try:
-            self.database.chmod(0o600)
-        except OSError as exc:
-            raise AttestationError("cannot restrict SQLite database permissions") from exc
+        if os.name == "posix":
+            try:
+                self.database.chmod(0o600)
+            except OSError as exc:
+                raise AttestationError("cannot restrict SQLite database permissions") from exc
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database, timeout=10, isolation_level=None)
