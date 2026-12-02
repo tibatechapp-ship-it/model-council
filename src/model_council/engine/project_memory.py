@@ -50,7 +50,7 @@ class ProjectMemoryStore:
                     database_path.chmod(0o600)
             except OSError as exc:
                 raise RuntimeError(
-                    "Cannot restrict project-memory database permissions."
+                    "Project-memory database and parent directory must remain private."
                 ) from exc
         self._initialize()
         if os.name == "posix":
@@ -62,7 +62,7 @@ class ProjectMemoryStore:
                         sidecar.chmod(0o600)
             except OSError as exc:
                 raise RuntimeError(
-                    "Cannot restrict project-memory database permissions."
+                    "Project-memory database and parent directory must remain private."
                 ) from exc
 
     @contextmanager
