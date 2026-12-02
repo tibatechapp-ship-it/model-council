@@ -181,6 +181,14 @@ def _clauses_hold(
     return True, checked, False
 
 
+def _verify_tuple_index(values: tuple[int, ...], domain_size: int) -> int:
+    """Independent row-major index calculation for certificate replay."""
+    result = 0
+    for value in values:
+        result = result * domain_size + value
+    return result
+
+
 def _verify_term_value(
     term: Term,
     assignment: Mapping[str, int],
@@ -202,7 +210,7 @@ def _verify_term_value(
             continue
         arguments = tuple(values[id(child)] for child in current.arguments)
         table = functions[(current.symbol, len(current.arguments))]
-        values[identity] = table[_tuple_index(arguments, domain_size)]
+        values[identity] = table[_verify_tuple_index(arguments, domain_size)]
     return values[id(term)]
 
 
