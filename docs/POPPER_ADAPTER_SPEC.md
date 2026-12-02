@@ -255,3 +255,65 @@ The corrected implementation passed CI Run #885 at commit
 This closes the finite-scope checker-versus-v2.3.1 equivalence gate for the
 declared candidate grammar and bounds. It does not establish unbounded
 validity, Popper task equivalence, or comparative performance.
+
+
+## 12. Confirmed obstruction: the frozen one-clause E/2 candidates are outside gen_rec's complete-program grammar
+
+A source-level audit of the pinned Popper commit
+`578a4e26a22006b9325fe819486242f7fafc3195` confirms a representation
+obstruction; this is stronger than the earlier unverified concern about
+predicate identity.
+
+Pinned source identities:
+
+- `popper/lp/alan-old.pl`: Git blob
+  `d678aa95fd27b291d79d03ec92fb5a14e951a641`.
+- `popper/gen_rec.py`: Git blob
+  `767150275d5218271676d8b42bf12139fbeeca7b`.
+- `popper/util.py`: Git blob
+  `5e09b99b9c9b65fffd0ff4d65c324b4dda9dc9c5`.
+
+The frozen 56-candidate source universe consists exclusively of complete
+one-clause rules whose head predicate is `E/2` and whose one or two body
+atoms also use `E/2`.
+
+The pinned recursive encoding imposes all of the following:
+
+1. Rule 0 is the base clause. Its body-generation rule at
+   `popper/lp/alan-old.pl` excludes every `head_pred(P,A)` from the body.
+   With `head_pred(E,2)`, this forbids `E/2` in the base-clause body.
+2. A recursive clause is recognized when its head predicate/arity occurs in
+   its body (`recursive_clause/3`).
+3. A recursive clause must contain more than one body literal; a one-literal
+   recursive clause is forbidden.
+4. A recursive clause requires a corresponding base clause with the same
+   head predicate/arity.
+5. `Settings` selects a two-clause search when recursion is enabled, and
+   `load_generator` then selects `popper.gen_rec.Generator`.
+
+Consequences for the frozen source candidates:
+
+- A one-body-atom candidate `E(...) :- E(...)` cannot be the base clause
+  (rule 0 excludes E/2) and cannot be the recursive clause (recursive clauses
+  with body size 1 are forbidden).
+- A two-body-atom candidate may have the syntactic shape of a recursive
+  clause, but it cannot be a complete Popper hypothesis by itself: the
+  encoding also requires a separate base clause. That extra clause is not in
+  the one-clause source candidate and changes the hypothesis/program being
+  compared.
+- Therefore none of the 56 frozen one-clause candidates has a direct
+  one-to-one representation as a complete hypothesis in this pinned
+  `gen_rec` task grammar.
+
+This is a source-level grammar conclusion, not a runtime benchmark and not
+evidence that Popper cannot solve a reformulated task. It does not rule out a
+different encoding, a task reformulation, or a correspondence between a
+source rule and a multi-clause Popper program. Any such proposal must define
+and prove its forward and inverse mapping, including how the additional base
+clause is represented without changing the source semantics.
+
+**Decision:** direct B/C/D translation remains `not_comparable`. Do not run
+or report a matched B/C/D comparison using the current one-clause candidate
+universe and the pinned recursive generator as though they were equivalent.
+The next work item is a formally specified representation proposal, followed
+by soundness, completeness, and bidirectional candidate-preservation tests.
