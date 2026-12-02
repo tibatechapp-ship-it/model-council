@@ -18,7 +18,7 @@ service only when required.
 
 - `GET /health` is public and returns liveness/version only.
 - All other routes require a constant-time checked `X-API-Key`.
-- Per-client limit: 30 authenticated requests per rolling 60 seconds.
+- Per-client limit: 30 authenticated requests per rolling 60 seconds. The in-process LRU stores at most 4096 client entries; an evicted client starts a fresh window. This is not a distributed rate limiter.
 - At most 2 deliberations execute concurrently per process.
 - At most 10 council members (pseudonyms A-J).
 - API request bounds: rounds 0-2, provider timeout at most 60 seconds,
