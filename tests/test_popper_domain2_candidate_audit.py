@@ -44,3 +44,16 @@ def test_candidate_ids_are_stable_and_unique_per_case():
     assert ids[0] == "B-001"
     assert ids[-1] == "B-056"
     assert len(set(ids)) == 56
+
+def test_frozen_grammar_has_25_candidates_with_head_only_variables():
+    candidates = candidate_universe()
+    head_only_count = sum(
+        bool(set(head) - {variable for atom in body for variable in atom})
+        for body, head in candidates
+    )
+    assert head_only_count == 25
+
+
+def test_frozen_candidate_universe_excludes_head_in_body_identity_rules():
+    candidates = candidate_universe()
+    assert all(head not in body for body, head in candidates)
