@@ -6,7 +6,7 @@ import hmac
 import os
 import threading
 import time
-from collections import OrderedDict, defaultdict, deque
+from collections import OrderedDict, deque
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -31,10 +31,6 @@ DESCRIPTION = """
 Authenticated deliberation service. Configure MODEL_COUNCIL_API_KEY (at
 least 32 characters) before using any endpoint except /health.
 """
-
-
-class _RequestBodyTooLarge(Exception):
-    """Raised when an HTTP request body exceeds the configured byte limit."""
 
 
 class _RequestBodyLimitMiddleware:
