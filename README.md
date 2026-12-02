@@ -13,7 +13,7 @@ MODEL-COUNCIL routes one question through a council of independent AI models and
 
 ## Why MODEL-COUNCIL
 
-A single model answer is a claim. A council answer is *evidence about claims*:
+A single model answer is a claim. A council answer is a structured record of competing claims, critiques, and revisions—not independent evidence or proof:
 
 | Single-model call | MODEL-COUNCIL deliberation |
 | --- | --- |
