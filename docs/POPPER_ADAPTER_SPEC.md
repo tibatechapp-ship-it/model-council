@@ -412,6 +412,23 @@ pinned parser must be validated against Popper v5.0.1. Until that test passes,
 the proposal has not established that it admits exactly the source candidate
 universe.
 
+### Preserve the source reference filters after enumeration
+
+The raw 56-candidate universe and the reported v2.3.1 reference set are not
+the same object. The exact premise rule for B, C, or D can itself be a
+bounded-valid candidate, but the source reference procedure excludes that
+premise rule from the reported minimal set. It also applies strict
+proper-subbody minimality over models of the premise theory, followed by the
+independent domain-4 recheck.
+
+Accordingly, a future Popper experiment must first enumerate and map the
+complete candidate set, then apply those same source-side reporting filters
+to the mapped candidates. A perfect Popper solution is not itself a
+reference-set result, and the learner must not be allowed to stop before the
+full candidate universe has been accounted for. The final reconstructed sets
+must still match B=1, C=0, D=5, with C's recall undefined. This filtering and
+reconstruction step has not been implemented for the world-indexed proposal.
+
 ### Semantic claim this proposal aims to establish
 
 For the finite domain set {1,2,3}, a mapped clause covers every positive
@@ -452,6 +469,10 @@ independent filter.
    audit separately to reproduce the v2.3.1 reference set.
 9. Keep C's empty reference explicit. No positive-solution result must not
    be confused with an empty, untested, or failed run.
+10. After exhaustive enumeration, apply the exact v2.3.1 reporting filters:
+    exclude the premise rule, perform strict proper-subbody minimality over
+    premise models, and run the independent size-4 recheck. Reconstruct
+    B=1, C=0, D=5 exactly.
 
 This proposal is a potentially faithful encoding of the **bounded** source
 semantics, not an implementation, a passing equivalence test, or a Popper
