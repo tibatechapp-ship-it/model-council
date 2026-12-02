@@ -9,7 +9,10 @@ specialists' outputs. This is one producer pass plus one reviewer pass; the
 plan's `max_revision_cycles` is routing metadata and is not an executed
 iterative debate/revision loop. Provider assignments are explicit per role.
 The runtime uses the existing provider adapters and a dedicated `INTELLIGENCE`
-task kind.
+task kind. The plan's `required_tools` entries are capability requests, not
+proof that those tools ran: this runtime currently executes only the symbolic
+math adapter. Source retrieval, code/test execution, static analysis, numerical
+math, and formal-proof tools are not implemented here.
 
 The runtime can execute explicitly requested, allowlisted symbolic operations
 through the bounded SymPy adapter and records their inputs, outputs, hashes,
