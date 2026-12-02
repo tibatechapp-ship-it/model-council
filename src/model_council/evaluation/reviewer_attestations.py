@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import stat
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
