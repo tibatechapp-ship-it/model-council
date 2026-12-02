@@ -50,6 +50,8 @@ def test_model_verifier_does_not_reuse_search_evaluator(monkeypatch):
     monkeypatch.setattr(model_finder, "_clause_holds", forbidden)
     monkeypatch.setattr(model_finder, "_evaluate_term", forbidden)
     monkeypatch.setattr(model_finder, "_tuple_index", forbidden)
+    monkeypatch.setattr(model_finder, "_signature", forbidden)
+    monkeypatch.setattr(model_finder, "_digest", forbidden)
 
     verification = verify_finite_model(clauses, result.certificate)
     assert verification.valid
