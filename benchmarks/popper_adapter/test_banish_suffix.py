@@ -197,8 +197,17 @@ def test_recursive_bias_selects_pinned_gen_rec(tmp_path):
 
     bias_path = tmp_path / "recursive-bias.pl"
     bias_path.write_text(
-        """enable_recursion.\nmax_vars(3).\nmax_body(2).\n"
-        "head_pred(target,2).\nbody_pred(edge,2).\nbody_pred(target,2).\n""",
+        "\n".join(
+            (
+                "enable_recursion.",
+                "max_vars(3).",
+                "max_body(2).",
+                "head_pred(target,2).",
+                "body_pred(edge,2).",
+                "body_pred(target,2).",
+            )
+        )
+        + "\n",
         encoding="utf-8",
     )
     settings = Settings(
