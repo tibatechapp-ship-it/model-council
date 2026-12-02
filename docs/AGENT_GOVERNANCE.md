@@ -53,6 +53,7 @@ A provisional pass is **not** proof of correctness, factual certification, deplo
 ## Current boundaries
 
 - Governance is opt-in through the Python `Council.from_specs` interface; REST API configuration and CLI controls are not yet exposed.
+- The execution controller rejects `confidential` and `restricted` task profiles before provider resolution unless the caller supplies `human_privacy_approved=True`. It records that approval event before the execution enters `RUNNING`. The caller is responsible for obtaining a real human decision; this boolean is an audit assertion, not identity authentication or a signed approval workflow.
 - The team audits the completed deliberation; it does not yet dynamically choose council members, change protocol phases, or autonomously retry a provider.
 - A 25-second review timeout is enforced as a soft wait deadline. Python cannot kill a custom provider thread that ignores its own I/O timeout.
 - Provider/model diversity is only a configuration-level signal. Real independence needs empirical correlation testing across a benchmark suite.
