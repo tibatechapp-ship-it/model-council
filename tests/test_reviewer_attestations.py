@@ -321,6 +321,19 @@ def test_attestation_domain_separator_uses_nul_terminator():
     assert not _DOMAIN.endswith(bytes([92, 48]))
 
 
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="POSIX permission bits required")
+def test_private_replay_store_refuses_shared_parent_without_chmod(tmp_path):
+    import stat
+
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o755)
+    with pytest.raises(AttestationError, match="private database directory"):
+        SQLiteReplayStore(shared / "replay.sqlite3")
+    assert stat.S_IMODE(shared.stat().st_mode) == 0o755
+
+
 def test_sqlite_replay_store_serializes_concurrent_duplicate_consumption(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
