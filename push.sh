@@ -18,7 +18,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 fail() {
-    printf 'error: %s\\n' "$1" >&2
+    printf 'error: %s\n' "$1" >&2
     exit 1
 }
 
@@ -62,11 +62,11 @@ git fetch --quiet origin main ||
 git merge-base --is-ancestor origin/main HEAD ||
     fail "local main does not contain the current origin/main"
 
-printf '== MODEL-COUNCIL release push ==\\n'
-printf 'Repository : %s\\n' "${EXPECTED_REPO}"
-printf 'Branch     : %s\\n' "${BRANCH}"
-printf 'Commit     : %s\\n' "${HEAD_COMMIT}"
-printf 'Tag        : %s\\n\\n' "${EXPECTED_TAG}"
+printf '== MODEL-COUNCIL release push ==\n'
+printf 'Repository : %s\n' "${EXPECTED_REPO}"
+printf 'Branch     : %s\n' "${BRANCH}"
+printf 'Commit     : %s\n' "${HEAD_COMMIT}"
+printf 'Tag        : %s\n\n' "${EXPECTED_TAG}"
 
 push_release() {
     if [[ -n "${GITHUB_TOKEN:-}" ]]; then
@@ -77,7 +77,7 @@ push_release() {
         export GIT_CONFIG_KEY_0="credential.helper"
         export GIT_CONFIG_VALUE_0=""
         export GIT_CONFIG_KEY_1="credential.helper"
-        export GIT_CONFIG_VALUE_1='!f() { if [ "$1" = get ]; then printf "username=x-access-token\\npassword=%s\\n" "$GITHUB_TOKEN"; fi; }; f'
+        export GIT_CONFIG_VALUE_1='!f() { if [ "$1" = get ]; then printf "username=x-access-token\npassword=%s\n" "$GITHUB_TOKEN"; fi; }; f'
     fi
 
     git push origin "HEAD:refs/heads/main" ||
@@ -88,4 +88,4 @@ push_release() {
 
 push_release
 
-printf '\\nSuccess: main and tag ${EXPECTED_TAG} were pushed to GitHub.\\n'
+printf '\nSuccess: main and tag %s were pushed to GitHub.\n' "${EXPECTED_TAG}"
