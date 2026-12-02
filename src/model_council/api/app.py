@@ -6,7 +6,7 @@ import hmac
 import os
 import threading
 import time
-from collections import OrderedDict, defaultdict, deque
+from collections import OrderedDict, deque
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -23,9 +23,9 @@ _DEFAULT_MEMBERS = ["echo:optimist", "echo:skeptic", "echo:pragmatist"]
 _RATE_LIMIT = 30
 _RATE_WINDOW_SECONDS = 60.0
 _AUTH_FAILURE_RATE_LIMIT = 10
-_MAX_RATE_LIMIT_CLIENTS = 10_000
 _MAX_REQUEST_BODY_BYTES = 64 * 1024
 _MAX_CONCURRENT_DELIBERATIONS = 2
+_MAX_RATE_LIMIT_CLIENTS = 4096
 
 DESCRIPTION = """
 Authenticated deliberation service. Configure MODEL_COUNCIL_API_KEY (at
@@ -117,7 +117,7 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
     app.add_middleware(_RequestBodyLimitMiddleware, max_bytes=_MAX_REQUEST_BODY_BYTES)
     results = store or DeliberationStore()
     rate_lock = threading.Lock()
-    request_times: dict[str, deque[float]] = defaultdict(deque)
+    request_times: OrderedDict[str, deque[float]] = OrderedDict()
     auth_failure_times: OrderedDict[str, deque[float]] = OrderedDict()
     deliberation_slots = threading.BoundedSemaphore(_MAX_CONCURRENT_DELIBERATIONS)
 
@@ -154,7 +154,14 @@ def create_app(store: DeliberationStore | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="Invalid or missing API key.")
         with rate_lock:
             auth_failure_times.pop(client_host, None)
-            recent = request_times[client_host]
+            recent = request_times.get(client_host)
+            if recent is None:
+                if len(request_times) >= _MAX_RATE_LIMIT_CLIENTS:
+                    request_times.popitem(last=False)
+                recent = deque()
+                request_times[client_host] = recent
+            else:
+                request_times.move_to_end(client_host)
             while recent and now - recent[0] >= _RATE_WINDOW_SECONDS:
                 recent.popleft()
             if len(recent) >= _RATE_LIMIT:
