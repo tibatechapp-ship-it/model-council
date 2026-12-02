@@ -330,7 +330,7 @@ def test_private_replay_store_refuses_shared_parent_without_chmod(tmp_path):
     shared = tmp_path / "shared"
     shared.mkdir()
     shared.chmod(0o755)
-    with pytest.raises(AttestationError, match="private database directory"):
+    with pytest.raises(AttestationError, match="private SQLite state directory"):
         SQLiteReplayStore(shared / "replay.sqlite3")
     assert stat.S_IMODE(shared.stat().st_mode) == 0o755
 
