@@ -231,7 +231,7 @@ def _verify_clause_holds(
             atom_is_true = values[0] == values[1]
         else:
             truth_table = predicates[(literal.predicate, len(values))]
-            atom_is_true = truth_table[_tuple_index(values, domain_size)]
+            atom_is_true = truth_table[_verify_tuple_index(values, domain_size)]
         literal_is_true = not atom_is_true if literal.negated else atom_is_true
         if literal_is_true:
             return True
