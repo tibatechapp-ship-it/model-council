@@ -85,14 +85,18 @@ class EvidenceFetcher:
         self.max_bytes = max_bytes
 
     @staticmethod
-    def _validate_url(url: str) -> tuple[str, int]:
-        parsed = urlsplit(url)
+    def _validate_url(url: str) -> tuple[str, str]:
+        try:
+            parsed = urlsplit(url)
+            port = parsed.port
+        except ValueError as exc:
+            raise EvidenceFetchError("Evidence URL is malformed.") from exc
         if (
             parsed.scheme != "https"
             or not parsed.hostname
             or parsed.username
             or parsed.password
-            or parsed.port not in (None, 443)
+            or port not in (None, 443)
         ):
             raise EvidenceFetchError("Only public HTTPS URLs on port 443 are allowed.")
         host = parsed.hostname.rstrip(".").lower()
@@ -106,16 +110,30 @@ class EvidenceFetcher:
             ) from exc
         if not addresses:
             raise EvidenceFetchError("Evidence source hostname did not resolve.")
+        resolved: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
         for address in addresses:
-            ip = ipaddress.ip_address(address[4][0])
+            try:
+                ip = ipaddress.ip_address(address[4][0])
+            except ValueError as exc:
+                raise EvidenceFetchError(
+                    "Evidence source returned an invalid network address."
+                ) from exc
             if not ip.is_global:
                 raise EvidenceFetchError(
                     "Evidence source resolves to a non-public address."
                 )
-        return host, 443
+            resolved.append(ip)
+        # Connect to the exact address that was checked. Resolving the original
+        # hostname again inside the HTTP client would permit DNS-rebinding SSRF.
+        return host.encode("idna").decode("ascii"), str(resolved[0])
 
     def fetch(self, url: str) -> EvidenceDocument:
-        self._validate_url(url)
+        host, resolved_ip = self._validate_url(url)
+        parsed_url = urlsplit(url)
+        ip = ipaddress.ip_address(resolved_ip)
+        pinned_authority = f"[{resolved_ip}]" if ip.version == 6 else resolved_ip
+        pinned_url = parsed_url._replace(netloc=pinned_authority).geturl()
+        host_header = f"[{host}]" if ":" in host else host
         chunks: list[bytes] = []
         total = 0
         try:
@@ -126,8 +144,12 @@ class EvidenceFetcher:
             ) as client:
                 with client.stream(
                     "GET",
-                    url,
-                    headers={"Accept": "text/html, text/plain, application/xhtml+xml"},
+                    pinned_url,
+                    headers={
+                        "Accept": "text/html, text/plain, application/xhtml+xml",
+                        "Host": host_header,
+                    },
+                    extensions={"sni_hostname": host},
                 ) as response:
                     if 300 <= response.status_code < 400:
                         raise EvidenceFetchError("Evidence redirects are not followed.")
