@@ -53,6 +53,7 @@ def _premise_worlds(case_id: str, domain_sizes: tuple[int, ...]) -> list[dict[st
                     "world_id": f"d{domain_size}-r{mask:0{width}x}",
                     "domain_size": domain_size,
                     "mask": mask,
+                    "nodes": tuple(f"d{domain_size}_n{index}" for index in range(domain_size)),
                     "edges": edges,
                 }
             )
@@ -132,6 +133,8 @@ def build_world_indexed_task(
     """
     if head_pattern not in {"distinct", "diagonal"}:
         raise ValueError("head_pattern must be 'distinct' or 'diagonal'.")
+    if not domain_sizes or len(set(domain_sizes)) != len(domain_sizes):
+        raise ValueError("domain_sizes must be non-empty and unique.")
     worlds = _premise_worlds(case_id, domain_sizes)
     anchor_size = max(domain_sizes)
     anchor_mask = (1 << (anchor_size * anchor_size)) - 1
@@ -170,6 +173,25 @@ def build_world_indexed_task(
         for world in worlds
         for left, right in sorted(world["edges"])
     ]
+    background_edge_facts = [
+        (world["world_id"], world["nodes"][left], world["nodes"][right])
+        for world in worlds
+        for left, right in sorted(world["edges"])
+    ]
+    background_edge_diagonal_facts = [
+        (world["world_id"], world["nodes"][value])
+        for world in worlds
+        for value in range(world["domain_size"])
+        if (value, value) in world["edges"]
+    ]
+    positive_example_facts = [
+        (anchor_id, anchor["nodes"][left], anchor["nodes"][right])
+        for _, left, right in positive_examples
+    ]
+    negative_example_facts = [
+        (world_id, world_by_id[world_id]["nodes"][left], world_by_id[world_id]["nodes"][right])
+        for world_id, left, right in negative_examples
+    ]
     return {
         "schema_version": "1.0.0",
         "case": case_id,
@@ -181,6 +203,11 @@ def build_world_indexed_task(
         "positive_examples": positive_examples,
         "negative_examples": negative_examples,
         "background_edges": background_edges,
+        "background_edge_facts": background_edge_facts,
+        "background_edge_diagonal_facts": background_edge_diagonal_facts,
+        "positive_example_facts": positive_example_facts,
+        "negative_example_facts": negative_example_facts,
+        "node_constants_are_domain_qualified": True,
         "same_world_variable_required": True,
         "requires_non_datalog": True,
         "popper_invoked": False,
