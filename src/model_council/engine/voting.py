@@ -4,7 +4,7 @@ Rules (documented in docs/PROTOCOL.md):
 
 * A member may **not** vote for itself.
 * A ballot ranks other members best-first; the top-ranked member receives
-  ``n - 2`` points, the next ``n - 3``, ... down to ``0`` ( ``n`` = council
+  ``n - 2`` points, the next ``n - 3``, ... down to ``0`` (``n`` = council
   size including the voter).
 * Invalid candidates, self-votes, and duplicate entries are removed before
   positions are assigned, so invalid entries cannot penalize later candidates.
