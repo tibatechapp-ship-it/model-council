@@ -302,9 +302,15 @@ class _PrivateSQLiteStore:
         if self.database.parent.is_symlink():
             raise AttestationError("SQLite state directory must not be a symlink")
         try:
-            self.database.parent.chmod(0o700)
+            parent_mode = stat.S_IMODE(self.database.parent.stat().st_mode)
+            if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                raise PermissionError(
+                    "SQLite state directory must already be private (0700)"
+                )
         except OSError as exc:
-            raise AttestationError("cannot restrict SQLite state directory permissions") from exc
+            raise AttestationError(
+                "cannot secure private SQLite state directory"
+            ) from exc
         if self.database.is_symlink():
             raise AttestationError("SQLite database must not be a symlink")
         with self._connection() as connection:
