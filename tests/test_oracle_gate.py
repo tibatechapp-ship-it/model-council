@@ -180,7 +180,7 @@ def test_oracle_gate_rejects_missing_evidence_and_unknown_tasks(tmp_path):
 
 
 
-def test_oracle_gate_persists_replay_nonces_with_memory_mirror(tmp_path):
+def test_oracle_gate_defers_replay_commit_with_memory_mirror(tmp_path):
     registry = LocalEvidenceRegistry(tmp_path / "evidence")
     pack, task = make_pack(registry)
     trust, replay, attestations = setup_review(pack, task, tmp_path)
