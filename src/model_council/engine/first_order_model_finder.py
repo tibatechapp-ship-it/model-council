@@ -181,6 +181,89 @@ def _clauses_hold(
     return True, checked, False
 
 
+def _verify_term_value(
+    term: Term,
+    assignment: Mapping[str, int],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    domain_size: int,
+) -> int:
+    """Evaluate a term with a verifier-only iterative traversal."""
+    pending: list[tuple[Term, bool]] = [(term, False)]
+    values: dict[int, int] = {}
+    while pending:
+        current, visited = pending.pop()
+        identity = id(current)
+        if current.kind == "variable":
+            values[identity] = assignment[current.symbol]
+            continue
+        if not visited:
+            pending.append((current, True))
+            pending.extend((child, False) for child in current.arguments)
+            continue
+        arguments = tuple(values[id(child)] for child in current.arguments)
+        table = functions[(current.symbol, len(current.arguments))]
+        values[identity] = table[_tuple_index(arguments, domain_size)]
+    return values[id(term)]
+
+
+def _verify_clause_holds(
+    clause: Clause,
+    assignment: Mapping[str, int],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    predicates: Mapping[tuple[str, int], tuple[bool, ...]],
+    domain_size: int,
+) -> bool:
+    """Check one clause without calling the candidate-search evaluator."""
+    for literal in clause:
+        values = tuple(
+            _verify_term_value(term, assignment, functions, domain_size)
+            for term in literal.arguments
+        )
+        if literal.predicate == EQUALITY:
+            atom_is_true = values[0] == values[1]
+        else:
+            truth_table = predicates[(literal.predicate, len(values))]
+            atom_is_true = truth_table[_tuple_index(values, domain_size)]
+        literal_is_true = not atom_is_true if literal.negated else atom_is_true
+        if literal_is_true:
+            return True
+    return False
+
+
+def _verify_clauses_hold(
+    clauses: tuple[Clause, ...],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    predicates: Mapping[tuple[str, int], tuple[bool, ...]],
+    domain_size: int,
+    *,
+    max_assignment_checks: int,
+) -> tuple[bool, int, bool]:
+    """Replay all universal assignments using verifier-only evaluation."""
+    checked = 0
+    for clause in clauses:
+        variables: set[str] = set()
+        pending = [term for literal in clause for term in literal.arguments]
+        while pending:
+            term = pending.pop()
+            if term.kind == "variable":
+                variables.add(term.symbol)
+            else:
+                pending.extend(term.arguments)
+        variable_names = tuple(sorted(variables))
+        for assignment_values in itertools.product(
+            range(domain_size), repeat=len(variable_names)
+        ):
+            if checked >= max_assignment_checks:
+                return False, checked, True
+            checked += 1
+            assignment = dict(zip(variable_names, assignment_values, strict=True))
+            if not _verify_clause_holds(
+                clause, assignment, functions, predicates, domain_size
+            ):
+                return False, checked, False
+    return True, checked, False
+
+
 def verify_finite_model(
     clauses: tuple[Clause, ...],
     certificate: FiniteModelCertificate,
@@ -243,7 +326,7 @@ def verify_finite_model(
                 raise ValueError("Predicate table has the wrong size.")
             if any(not isinstance(value, bool) for value in values):
                 raise ValueError("Predicate truth table contains a non-boolean.")
-        holds, assignments, budget_exceeded = _clauses_hold(
+        holds, assignments, budget_exceeded = _verify_clauses_hold(
             clauses,
             function_items,
             predicate_items,
