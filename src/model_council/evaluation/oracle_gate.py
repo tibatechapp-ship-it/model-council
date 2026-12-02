@@ -60,9 +60,13 @@ def evaluate_oracle_gate(
 ) -> OracleGateDecision:
     """Approve only when pack, evidence bytes, signatures and replay state verify.
 
-    The replay store must provide atomic `consume_many(nonces)`. This gate does
-    not grade model outputs, infer correctness from model consensus, or replace
-    independent human review.
+    The replay store must provide atomic `consume_many(nonces)`. Without an
+    in-memory `used_nonces` collector, this function consumes durable replay
+    state immediately. When a collector is supplied, durable consumption is
+    deliberately deferred to the campaign caller, which must atomically consume
+    the complete batch after all pairs pass. This gate does not grade model
+    outputs, infer correctness from model consensus, or replace independent
+    human review.
     """
     pack_id = str(task_pack.get("pack_id", ""))
     pack_version = str(task_pack.get("pack_version", ""))
@@ -107,6 +111,7 @@ def evaluate_oracle_gate(
 
     try:
         if used_nonces is None:
+            # Standalone admission consumes durable replay state immediately.
             verified = verify_task_review_attestations(
                 attestations,
                 trust_store=trust_store,
@@ -116,13 +121,10 @@ def evaluate_oracle_gate(
                 used_nonces=replay_store,
             )
         else:
+            # Campaign admission supplies a collector and commits the complete
+            # nonce batch only after every run pair has passed preflight.
             if not isinstance(used_nonces, set):
                 raise AttestationError("used_nonces must be an in-memory set")
-            consume_many = getattr(replay_store, "consume_many", None)
-            if not callable(consume_many):
-                raise AttestationError(
-                    "replay_store must provide atomic consume_many"
-                )
             verified = verify_task_review_attestations(
                 attestations,
                 trust_store=trust_store,
@@ -131,11 +133,12 @@ def evaluate_oracle_gate(
                 task=task,
                 used_nonces=set(used_nonces),
             )
-            nonces = [item["nonce"] for item in verified]
-            # Persist replay protection first. Only mirror into the caller's
-            # set after the durable transaction succeeds.
-            consume_many(nonces)
-            used_nonces.update(nonces)
+            contains = getattr(replay_store, "contains", None)
+            if callable(contains) and any(
+                contains(item["nonce"]) for item in verified
+            ):
+                raise AttestationError("attestation nonce has already been used")
+            used_nonces.update(item["nonce"] for item in verified)
     except AttestationError:
         return OracleGateDecision(
             False, "rejected", "review_attestation_invalid", **base,
