@@ -362,3 +362,24 @@ def test_controller_persists_runtime_failure(monkeypatch, tmp_path):
     assert outcome.snapshot.status is ExecutionStatus.FAILED
     assert store.get(outcome.snapshot.execution_id) == outcome.snapshot
     assert "private" not in (outcome.error or "")
+
+
+
+@pytest.mark.parametrize("privacy_class", ["confidential", "restricted"])
+def test_sensitive_execution_is_rejected_before_provider_resolution(privacy_class):
+    profile, plan, policy = make_inputs()
+    profile = profile.model_copy(update={"privacy_class": privacy_class})
+
+    class CountingRegistry:
+        calls = 0
+
+        def get(self, *args, **kwargs):
+            self.calls += 1
+            raise AssertionError("sensitive plan must fail before provider resolution")
+
+    registry = CountingRegistry()
+    with pytest.raises(PlanRejectedError, match="pre-disclosure human approval"):
+        ExecutionController(registry).execute(
+            "Review this sensitive change.", profile, plan, policy
+        )
+    assert registry.calls == 0
