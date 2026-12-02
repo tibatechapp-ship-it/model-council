@@ -181,6 +181,134 @@ def _clauses_hold(
     return True, checked, False
 
 
+def _verify_digest(clauses: tuple[Clause, ...]) -> str:
+    """Recompute the certificate binding without the search digest helper."""
+    serialized = [
+        [literal.model_dump(mode="json") for literal in clause]
+        for clause in clauses
+    ]
+    canonical = json.dumps(
+        serialized, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _verify_signature(
+    clauses: tuple[Clause, ...],
+) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    """Derive the complete function/predicate signature independently."""
+    function_symbols: set[tuple[str, int]] = set()
+    predicate_symbols: set[tuple[str, int]] = set()
+    for clause in clauses:
+        for literal in clause:
+            arity = len(literal.arguments)
+            if literal.predicate == EQUALITY:
+                if arity != 2:
+                    raise ValueError("Equality literals must have arity two.")
+            else:
+                predicate_symbols.add((literal.predicate, arity))
+            pending = list(literal.arguments)
+            while pending:
+                term = pending.pop()
+                if term.kind == "function":
+                    function_symbols.add((term.symbol, len(term.arguments)))
+                    pending.extend(term.arguments)
+    if len(function_symbols) > 32 or len(predicate_symbols) > 32:
+        raise ValueError("Finite model signature exceeds 32 symbols per kind.")
+    return tuple(sorted(function_symbols)), tuple(sorted(predicate_symbols))
+
+
+def _verify_tuple_index(values: tuple[int, ...], domain_size: int) -> int:
+    """Independent row-major index calculation for certificate replay."""
+    result = 0
+    for value in values:
+        result = result * domain_size + value
+    return result
+
+
+def _verify_term_value(
+    term: Term,
+    assignment: Mapping[str, int],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    domain_size: int,
+) -> int:
+    """Evaluate a term with a verifier-only iterative traversal."""
+    pending: list[tuple[Term, bool]] = [(term, False)]
+    values: dict[int, int] = {}
+    while pending:
+        current, visited = pending.pop()
+        identity = id(current)
+        if current.kind == "variable":
+            values[identity] = assignment[current.symbol]
+            continue
+        if not visited:
+            pending.append((current, True))
+            pending.extend((child, False) for child in current.arguments)
+            continue
+        arguments = tuple(values[id(child)] for child in current.arguments)
+        table = functions[(current.symbol, len(current.arguments))]
+        values[identity] = table[_verify_tuple_index(arguments, domain_size)]
+    return values[id(term)]
+
+
+def _verify_clause_holds(
+    clause: Clause,
+    assignment: Mapping[str, int],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    predicates: Mapping[tuple[str, int], tuple[bool, ...]],
+    domain_size: int,
+) -> bool:
+    """Check one clause without calling the candidate-search evaluator."""
+    for literal in clause:
+        values = tuple(
+            _verify_term_value(term, assignment, functions, domain_size)
+            for term in literal.arguments
+        )
+        if literal.predicate == EQUALITY:
+            atom_is_true = values[0] == values[1]
+        else:
+            truth_table = predicates[(literal.predicate, len(values))]
+            atom_is_true = truth_table[_verify_tuple_index(values, domain_size)]
+        literal_is_true = not atom_is_true if literal.negated else atom_is_true
+        if literal_is_true:
+            return True
+    return False
+
+
+def _verify_clauses_hold(
+    clauses: tuple[Clause, ...],
+    functions: Mapping[tuple[str, int], tuple[int, ...]],
+    predicates: Mapping[tuple[str, int], tuple[bool, ...]],
+    domain_size: int,
+    *,
+    max_assignment_checks: int,
+) -> tuple[bool, int, bool]:
+    """Replay all universal assignments using verifier-only evaluation."""
+    checked = 0
+    for clause in clauses:
+        variables: set[str] = set()
+        pending = [term for literal in clause for term in literal.arguments]
+        while pending:
+            term = pending.pop()
+            if term.kind == "variable":
+                variables.add(term.symbol)
+            else:
+                pending.extend(term.arguments)
+        variable_names = tuple(sorted(variables))
+        for assignment_values in itertools.product(
+            range(domain_size), repeat=len(variable_names)
+        ):
+            if checked >= max_assignment_checks:
+                return False, checked, True
+            checked += 1
+            assignment = dict(zip(variable_names, assignment_values, strict=True))
+            if not _verify_clause_holds(
+                clause, assignment, functions, predicates, domain_size
+            ):
+                return False, checked, False
+    return True, checked, False
+
+
 def verify_finite_model(
     clauses: tuple[Clause, ...],
     certificate: FiniteModelCertificate,
@@ -196,12 +324,12 @@ def verify_finite_model(
             reason="The independent checker assignment budget is invalid.",
         )
     try:
-        if certificate.input_digest != _digest(clauses):
+        if certificate.input_digest != _verify_digest(clauses):
             return FiniteModelVerification(
                 valid=False, checked_clauses=0, checked_assignments=0,
                 reason="Input clause digest does not match the model certificate.",
             )
-        function_signatures, predicate_signatures = _signature(clauses)
+        function_signatures, predicate_signatures = _verify_signature(clauses)
         function_items = {
             (item.symbol, item.arity): item.values
             for item in certificate.functions
@@ -243,7 +371,7 @@ def verify_finite_model(
                 raise ValueError("Predicate table has the wrong size.")
             if any(not isinstance(value, bool) for value in values):
                 raise ValueError("Predicate truth table contains a non-boolean.")
-        holds, assignments, budget_exceeded = _clauses_hold(
+        holds, assignments, budget_exceeded = _verify_clauses_hold(
             clauses,
             function_items,
             predicate_items,
