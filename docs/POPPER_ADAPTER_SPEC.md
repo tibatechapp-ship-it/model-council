@@ -336,9 +336,27 @@ that are distinct across domain sizes.
 For each world W:
 
 - put `edge(W,a,b)` in BK exactly when (a,b) belongs to R;
-- add `target(W,a,b)` as a positive example exactly when (a,b) belongs to R;
-- add `target(W,a,b)` as a negative example exactly when (a,b) does not
-  belong to R.
+- add `target(W,a,b)` as a **negative** example exactly when (a,b) does
+  not belong to R;
+- do **not** label every present pair in every world as positive. The source
+  task is implication (body entails head), not equality between the body
+  relation and E. A candidate may be valid while failing to derive some
+  already-present E pairs whose body is false.
+
+Use one distinguished complete-relation world (for example, the size-3
+domain with every ordered pair in E) as the positive anchor: add positive
+examples for every ordered pair in that world only. The complete relation is
+always a model of each positive Horn premise theory, and every non-empty
+source body is true there for every assignment. Consequently every
+well-formed source candidate covers every positive anchor. In all other
+worlds, absent E pairs are negative examples and present E pairs remain
+unlabelled.
+
+This one-sided labelling is essential. It makes a candidate fail exactly
+when its body matches a negative example in some premise model, while the
+complete-relation anchor prevents the learner from accepting the empty
+hypothesis. It avoids imposing the stronger and incorrect requirement that a
+candidate must derive every true E pair in every model.
 
 A source rule
 
@@ -362,6 +380,23 @@ The diagonal-head task uses `head_pred(target_diag,2)` and
 `target/3` and `edge/3`. The corresponding world/node types and same-W
 constraint apply to both task variants. Both tasks must declare
 `non_datalog.` in the bias; the reason is made explicit below.
+
+### Why the positive examples are anchor-only
+
+For a mapped clause, covering a negative example `target(W,a,b)` means
+there exists an assignment to its body-only node variables for which all
+mapped `edge`/`edge_diag` atoms hold while (a,b) is absent from E in that
+same world. This is exactly a counterexample assignment to the source
+implication. Conversely, every source counterexample produces a covered
+negative example because all absent pairs are labelled negative.
+
+The source implication does not require a candidate to derive every pair
+already in E. Labelling all present pairs as positive in every world would
+incorrectly impose that extra coverage condition. The complete-relation
+positive anchor is safe because every body atom is true in that world, so
+every candidate in the non-empty-body grammar covers every anchor. The
+implementation must test both directions of this argument against Popper's
+actual example semantics.
 
 ### Required non-Datalog safety relaxation
 
@@ -442,9 +477,11 @@ independent filter.
 
 1. Implement deterministic world enumeration from the premise AST, with
    unique world IDs and domain-qualified node IDs.
-2. Prove the generated positive and negative examples are exhaustive:
-   every ordered node pair in every world appears exactly once with the
-   correct label.
+2. Prove the one-sided example construction: every absent pair in every
+   premise world is negative, present pairs outside the complete-relation
+   anchor are unlabelled, and every candidate covers every positive anchor.
+   Prove the negative-example coverage relation is equivalent to a source
+   counterexample in both directions.
 3. Test world isolation adversarially, including clauses that try to join
    facts from different worlds. The bias must force the same world variable
    in head and body; post-hoc filtering alone is not an adequate search-space
