@@ -249,10 +249,20 @@ def verify_task_review_attestations(
     oracle = task.get("oracle")
     if not isinstance(oracle, Mapping):
         raise AttestationError("task oracle metadata is required")
+    review_status = oracle.get("review_status")
+    if review_status not in {"human_verified", "dual_verified"}:
+        raise AttestationError("oracle review_status is missing or unsupported")
     declared = oracle.get("reviewer_ids")
-    if not isinstance(declared, list) or not declared:
-        raise AttestationError("task must declare at least one reviewer")
-    required_count = 2 if oracle.get("review_status") == "dual_verified" else 1
+    if (
+        not isinstance(declared, list)
+        or not declared
+        or any(not isinstance(item, str) or not item.strip() for item in declared)
+        or len(declared) != len(set(declared))
+    ):
+        raise AttestationError(
+            "task must declare a non-empty, unique reviewer ID list"
+        )
+    required_count = 2 if review_status == "dual_verified" else 1
     if len(declared) < required_count:
         raise AttestationError("oracle review status requires more distinct reviewers")
     if not isinstance(attestations, Sequence) or isinstance(attestations, (str, bytes)):
@@ -260,9 +270,16 @@ def verify_task_review_attestations(
     if len(attestations) != len(declared):
         raise AttestationError("every declared reviewer must provide exactly one attestation")
 
+    if used_nonces is not None and not isinstance(used_nonces, set):
+        if not callable(getattr(used_nonces, "consume_many", None)):
+            raise AttestationError(
+                "used_nonces must be a set or provide atomic consume_many"
+            )
     verified: list[dict[str, str]] = []
     reviewers: set[str] = set()
-    nonce_store = used_nonces if isinstance(used_nonces, set) else set()
+    # Verify the complete batch against a private copy. A later invalid
+    # attestation must not partially consume the caller's in-memory nonce set.
+    nonce_store = set(used_nonces) if isinstance(used_nonces, set) else set()
     for attestation in attestations:
         payload = verify_review_attestation(
             attestation,
@@ -283,11 +300,10 @@ def verify_task_review_attestations(
     if len(reviewers) < required_count:
         raise AttestationError("insufficient distinct reviewer attestations")
     nonces = [payload["nonce"] for payload in verified]
-    if used_nonces is not None and not isinstance(used_nonces, set):
-        consume_many = getattr(used_nonces, "consume_many", None)
-        if not callable(consume_many):
-            raise AttestationError("used_nonces must be a set or provide atomic consume_many")
-        consume_many(nonces)
+    if isinstance(used_nonces, set):
+        used_nonces.update(nonces)
+    elif used_nonces is not None:
+        used_nonces.consume_many(nonces)
     return verified
 
 
