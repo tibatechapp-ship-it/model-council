@@ -67,6 +67,17 @@ def test_execution_store_restricts_database_and_state_directory_permissions(tmp_
             assert stat.S_IMODE(sidecar.stat().st_mode) == 0o600
 
 
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+def test_execution_store_refuses_shared_parent_without_changing_it(tmp_path):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o755)
+    with pytest.raises(ExecutionStoreError, match="private"):
+        SQLiteExecutionStore(shared / "execution.sqlite3")
+    assert stat.S_IMODE(shared.stat().st_mode) == 0o755
+
+
 def test_create_and_reload_survives_store_reopen(tmp_path):
     path = tmp_path / "execution.sqlite3"
     original = make_snapshot()
