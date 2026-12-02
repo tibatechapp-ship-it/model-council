@@ -1,5 +1,7 @@
 """Durable SQLite execution-store regression tests."""
+import os
 import sqlite3
+import stat
 from contextlib import closing
 from datetime import datetime, timezone
 
@@ -49,6 +51,20 @@ def add_event(snapshot, event_type, status, detail=""):
         "status": status,
         "events": [*snapshot.events, event],
     })
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+def test_execution_store_restricts_database_and_state_directory_permissions(tmp_path):
+    path = tmp_path / "private-state" / "execution.sqlite3"
+    SQLiteExecutionStore(path).create(make_snapshot(), plan_hash=PLAN_HASH)
+
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    for suffix in ("-wal", "-shm"):
+        sidecar = path.with_name(path.name + suffix)
+        if sidecar.exists():
+            assert stat.S_IMODE(sidecar.stat().st_mode) == 0o600
 
 
 def test_create_and_reload_survives_store_reopen(tmp_path):
