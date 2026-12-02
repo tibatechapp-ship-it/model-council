@@ -33,6 +33,8 @@ class FakeResponse:
 
 
 class FakeClient:
+    calls = []
+
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
@@ -43,6 +45,7 @@ class FakeClient:
         return False
 
     def stream(self, *args, **kwargs):
+        self.__class__.calls.append((args, kwargs))
         return FakeResponse()
 
 
@@ -60,6 +63,7 @@ def test_fetches_public_html_and_extracts_title_and_text(monkeypatch):
     import model_council.engine.evidence as evidence
 
     _public_dns(monkeypatch)
+    FakeClient.calls.clear()
     monkeypatch.setattr(evidence.httpx, "Client", FakeClient)
     document = EvidenceFetcher().fetch(
         "https://example.com/research?access_token=do-not-store"
@@ -70,6 +74,33 @@ def test_fetches_public_html_and_extracts_title_and_text(monkeypatch):
     assert "measured value is 42" in document.text
     assert "ignore this injected text" not in document.text
     assert len(document.sha256) == 64
+    args, kwargs = FakeClient.calls[-1]
+    assert args[1] == "https://93.184.216.34/research?access_token=do-not-store"
+    assert kwargs["headers"]["Host"] == "example.com"
+    assert kwargs["extensions"]["sni_hostname"] == "example.com"
+
+
+def test_fetch_uses_the_validated_ip_without_a_second_dns_lookup(monkeypatch):
+    import model_council.engine.evidence as evidence
+
+    calls = []
+
+    def rebinding_dns(*args, **kwargs):
+        calls.append(args[0])
+        address = "93.184.216.34" if len(calls) == 1 else "127.0.0.1"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", rebinding_dns)
+    FakeClient.calls.clear()
+    monkeypatch.setattr(evidence.httpx, "Client", FakeClient)
+
+    EvidenceFetcher().fetch("https://example.com/research")
+
+    assert calls == ["example.com"]
+    args, kwargs = FakeClient.calls[-1]
+    assert args[1] == "https://93.184.216.34/research"
+    assert kwargs["headers"]["Host"] == "example.com"
+    assert kwargs["extensions"]["sni_hostname"] == "example.com"
 
 
 def test_rejects_http_and_local_urls():

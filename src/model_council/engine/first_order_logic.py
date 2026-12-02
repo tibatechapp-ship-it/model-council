@@ -23,6 +23,12 @@ class Term(BaseModel):
     def validate_term(self) -> Term:
         if self.kind == "variable" and self.arguments:
             raise ValueError("Variables cannot have function arguments.")
+        pending = [(self, 0)]
+        while pending:
+            term, depth = pending.pop()
+            if depth > 64:
+                raise ValueError("Term exceeds maximum nesting depth of 64.")
+            pending.extend((child, depth + 1) for child in term.arguments)
         return self
 
 

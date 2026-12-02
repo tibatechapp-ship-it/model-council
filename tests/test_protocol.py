@@ -379,3 +379,27 @@ def test_revision_round_reports_actual_round_when_later_round_is_skipped(monkeyp
     assert len(result.revisions) == 1
     assert result.revisions[0].member == "Pragmatist"
     assert result.revisions[0].round_number == 1
+
+
+@pytest.mark.parametrize(
+    "weight",
+    [
+        0,
+        -1,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        True,
+        "1",
+        pytest.param(1 << 10000, id="oversized-int"),
+    ],
+)
+def test_council_rejects_non_positive_or_non_finite_weights(weight):
+    with pytest.raises(ValueError, match="finite and positive"):
+        CouncilMember(name="Invalid", provider="echo", weight=weight)
+
+
+@pytest.mark.parametrize("weight", [0.1, 1, 2.5])
+def test_council_member_accepts_valid_weight(weight):
+    member = CouncilMember(name="Weighted", provider="echo", weight=weight)
+    assert member.weight == weight
