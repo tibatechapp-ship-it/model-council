@@ -30,7 +30,7 @@ _KEY_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$")
 _DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
 _NONCE = re.compile(r"^[A-Za-z0-9_-]{22,128}$")
 _REVIEW_EVIDENCE_REF = re.compile(r"^review-artifact://[A-Za-z0-9][A-Za-z0-9._-]{7,127}$")
-_DOMAIN = b"MODEL-COUNCIL-ORACLE-REVIEW-ATTESTATION-V1\0"
+_DOMAIN = b"MODEL-COUNCIL-ORACLE-REVIEW-ATTESTATION-V2\0"
 
 
 class AttestationError(ValueError):
