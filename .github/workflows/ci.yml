@@ -224,18 +224,18 @@ jobs:
           print(f"SWI-Prolog version gate passed: {actual}")
           PY
 
-      - name: Install pinned Popper source
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install "git+https://github.com/logic-and-learning-lab/Popper.git@578a4e26a22006b9325fe819486242f7fafc3195"
-
       - name: Report Popper diagnostic environment
         run: |
           swipl --version
           gcc --version | head -1
           python --version
+          python -m pip --version
           python -m pip list | grep -i -E "popper|clingo|janus|python-sat" || true
-          python -c "import popper.gen_rec, popper.gen_norec; print('popper imports: ok')"
+
+      - name: Install pinned Popper source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/logic-and-learning-lab/Popper.git@578a4e26a22006b9325fe819486242f7fafc3195"
 
       - name: Run direct gen_rec BANISH constraint-builder tests
         run: python -m pytest -q benchmarks/popper_adapter/test_banish_suffix.py
@@ -288,4 +288,4 @@ jobs:
             popper_banish_generator_diagnostic.json
             popper_banish_generator_diagnostic.stdout
             popper_banish_generator_diagnostic.stderr
-          if-no-files-found: warn
+          if-no-files-found: error
