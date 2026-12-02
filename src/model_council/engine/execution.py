@@ -87,7 +87,10 @@ class ExecutionLedger:
         self.status = ExecutionStatus.CREATED
         self.current_phase_index = -1
         self.usage = UsageRecord()
-        self.human_approval_required = profile.stakes in {"high", "critical"}
+        self.human_approval_required = (
+            profile.stakes in {"high", "critical"}
+            or profile.privacy_class in {"confidential", "restricted"}
+        )
         self.human_approved = False
         self.events: list[ExecutionEvent] = []
         self._append(
