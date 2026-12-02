@@ -246,7 +246,7 @@ jobs:
       - name: Run direct gen_rec BANISH constraint-builder tests
         run: python -m pytest -q benchmarks/popper_adapter/test_banish_suffix.py
 
-      - name: Run synthetic noiseless BANISH generator diagnostic
+      - name: Run synthetic recursive gen_rec BANISH diagnostic
         run: |
           set +e
           python benchmarks/popper_adapter/test_banish_injection.py \
