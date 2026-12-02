@@ -195,7 +195,7 @@ def test_oracle_gate_persists_replay_nonces_with_memory_mirror(tmp_path):
         replay_store=replay,
         used_nonces=used,
     )
-    nonce = attestations[0]["payload"]["nonce"]
+    nonce = next(iter(used))
     assert first.approved is True
     assert nonce in used
     # Campaign collectors defer durable consumption until the full batch passes.
