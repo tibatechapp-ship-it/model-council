@@ -357,6 +357,39 @@ require the first argument of every `edge/3` body literal to be that same
 variable. This is intended to prevent cross-world joins. The task is
 non-recursive; it does not use the blocked `gen_rec` encoding.
 
+The diagonal-head task uses `head_pred(target_diag,2)` and
+`body_pred(edge_diag,2)` for `E(x,x)), while the distinct-head task uses
+`target/3` and `edge/3`. The corresponding world/node types and same-W
+constraint apply to both task variants. Both tasks must declare
+`non_datalog.` in the bias; the reason is made explicit below.
+
+### Required non-Datalog safety relaxation
+
+The source candidate semantics universally quantifies over every variable
+appearing in either the body or the head. It does not require every head
+variable to occur in the body. An exhaustive count over the frozen
+56-candidate universe finds **25 candidates** with at least one head variable
+absent from the body. The finite checker confirms this interpretation by
+enumerating assignments over the union of body and head variables.
+
+Pinned Popper's `alan-old.pl` has a Datalog-safety constraint requiring each
+head variable to occur in the body unless the `non_datalog.` flag is enabled.
+Therefore both proposed world-indexed task variants must include
+`non_datalog.`; otherwise the encoding silently drops part of the 56-rule
+source grammar and fails completeness.
+
+The world index W is present in the head and every body atom. It therefore
+anchors every body-only node variable through a body literal that also
+contains the head variable W, satisfying the encoding's separate connectedness
+requirement. The `non_datalog.` flag is needed for the source node variables
+that are head-only; it is not permission to omit W or to allow cross-world
+joins.
+
+This is a source/encoding analysis, not yet a parser or runtime verification.
+The pinned Popper task must still be generated and checked to confirm that
+`non_datalog.` has exactly the intended effect and that all 56 candidates
+remain representable with no additional out-of-grammar hypotheses.
+
 ### Semantic claim this proposal aims to establish
 
 For the finite domain set {1,2,3}, a mapped clause covers every positive
@@ -378,8 +411,10 @@ independent filter.
    in head and body; post-hoc filtering alone is not an adequate search-space
    proof.
 4. Prove the typed bias admits every mapped source candidate and no
-   out-of-grammar node-variable pattern. Keep the maximum of three source
-   node variables plus the world variable explicit.
+   out-of-grammar node-variable pattern. Include `non_datalog.` to retain
+   head-only source variables, verify W still anchors every body-only node
+   variable, and keep the maximum of three source node variables plus the
+   world variable explicit.
 5. Verify the pinned Popper parser accepts the proposed bias and that
    `gen_norec` enumerates the mapped candidate grammar without silently
    dropping candidates.
