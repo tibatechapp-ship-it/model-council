@@ -5,8 +5,11 @@
 The specialist runtime routes a validated `TaskSpec`, creates provider
 instances through the existing `ProviderRegistry`, calls the configured
 specialists, and then invokes the independent-review role with the other
-specialists' outputs. Provider assignments are explicit per role. The runtime
-uses the existing provider adapters and a dedicated `INTELLIGENCE` task kind.
+specialists' outputs. This is one producer pass plus one reviewer pass; the
+plan's `max_revision_cycles` is routing metadata and is not an executed
+iterative debate/revision loop. Provider assignments are explicit per role.
+The runtime uses the existing provider adapters and a dedicated `INTELLIGENCE`
+task kind.
 
 The runtime can execute explicitly requested, allowlisted symbolic operations
 through the bounded SymPy adapter and records their inputs, outputs, hashes,
