@@ -105,6 +105,16 @@ def test_hard_resource_limits_fail_closed(profile, policy, plan, field, value, m
     assert any(message in item for item in result.errors)
 
 
+
+def test_provider_call_ceiling_cannot_understate_current_runtime_calls(
+    profile, policy, plan
+):
+    bad = _replace_plan(plan, max_provider_calls=7)
+    result = validate_management_plan(profile, bad, policy)
+    assert not result.accepted
+    assert any("worst-case requirement (8)" in item for item in result.errors)
+
+
 def test_duplicate_member_cannot_fill_multiple_roles(profile, policy, plan):
     bad = _replace_plan(plan, assignments=[
         {"role": "analyst", "member_id": "m1"},

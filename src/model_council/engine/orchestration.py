@@ -254,6 +254,19 @@ def validate_management_plan(
         )
     if len(selected) > len(policy.allowed_members):
         errors.append("Selected member count exceeds the allowlist.")
+    # ExecutionController currently runs one fixed protocol round. Each member
+    # gets POSITION, CRITIQUE, REVISE, and VOTE calls when at least two members
+    # are active; a single-member council only gets POSITION. Governance adds
+    # one independent review call per assigned governance role.
+    council_members = len(plan.assignments)
+    required_provider_calls = (
+        council_members * 4 if council_members >= 2 else council_members
+    ) + len(plan.governance_assignments)
+    if plan.max_provider_calls < required_provider_calls:
+        errors.append(
+            "Plan provider-call ceiling is below the current runtime's "
+            f"worst-case requirement ({required_provider_calls})."
+        )
     if plan.max_wall_time_seconds > policy.max_wall_time_seconds:
         errors.append("Plan exceeds the hard wall-time ceiling.")
     if plan.max_provider_calls > policy.max_provider_calls:
@@ -274,6 +287,10 @@ def validate_management_plan(
     warnings.append(
         "All free-text task and plan fields are untrusted data, "
         "never executable instructions."
+    )
+    warnings.append(
+        "The current runtime does not collect authoritative total-token usage; "
+        "max_total_tokens is a declared ceiling, not an enforced token budget."
     )
     if profile.stakes in {"high", "critical"}:
         warnings.append("Human approval is mandatory before consequential action.")

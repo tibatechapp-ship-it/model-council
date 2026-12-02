@@ -56,7 +56,7 @@ A provisional pass is **not** proof of correctness, factual certification, deplo
 - The team audits the completed deliberation; it does not yet dynamically choose council members, change protocol phases, or autonomously retry a provider.
 - A 25-second review timeout is enforced as a soft wait deadline. Python cannot kill a custom provider thread that ignores its own I/O timeout.
 - Provider/model diversity is only a configuration-level signal. Real independence needs empirical correlation testing across a benchmark suite.
-- Governance calls consume additional tokens and provider cost. A provider usage/pricing ledger and a hard currency budget are still required.
+- Governance calls consume additional tokens and provider cost. The current execution controller preflights the declared provider-call ceiling against the fixed protocol's worst-case logical call count. It does **not** collect authoritative total-token usage: `max_total_tokens` is currently a declared policy ceiling, not an enforced token budget. A provider usage/pricing ledger and a hard currency budget are still required.
 
 ## Evaluation policy
 
