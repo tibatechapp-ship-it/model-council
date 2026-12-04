@@ -454,7 +454,21 @@ class SpecialistRuntime:
         task: TaskSpec,
         provider_specs: dict[str, str],
         math_requests: tuple[SymbolicMathRequest, ...] = (),
+        human_privacy_approved: bool = False,
     ) -> SpecialistRunResult:
+        if not isinstance(human_privacy_approved, bool):
+            raise ValueError("human_privacy_approved must be a boolean.")
+        sensitive_data = task.privacy_class in {"confidential", "restricted"}
+        if sensitive_data and not human_privacy_approved:
+            raise ValueError(
+                "Confidential or restricted tasks require explicit human privacy "
+                "approval before provider resolution or task persistence."
+            )
+        if human_privacy_approved and not sensitive_data:
+            raise ValueError(
+                "Human privacy approval is only accepted for confidential "
+                "or restricted tasks."
+            )
         plan = route_task(task)
         role_names = {role.value for role in plan.experts}
         missing = role_names - set(provider_specs)
@@ -484,6 +498,17 @@ class SpecialistRuntime:
         task_id = self.memory.start_task(
             project_id=project_id, objective=task.objective
         )
+        if sensitive_data:
+            self.memory.checkpoint(
+                task_id=task_id,
+                project_id=project_id,
+                stage="privacy_approval",
+                state="human_approved",
+                notes={
+                    "privacy_class": task.privacy_class,
+                    "approval": "caller_asserted_human_approval",
+                },
+            )
         self.memory.checkpoint(
             task_id=task_id, project_id=project_id, stage="routing",
             state="completed",

@@ -44,6 +44,7 @@ class ExecutionEvent(StrictModel):
     sequence: int = Field(ge=1)
     event_type: Literal[
         "created", "started", "phase_completed", "usage_recorded",
+        "human_privacy_approval_granted",
         "human_approval_granted", "human_approval_denied",
         "completed", "blocked", "failed",
     ]
@@ -105,6 +106,34 @@ class ExecutionLedger:
             detail=detail,
             timestamp=datetime.now(timezone.utc),
         ))
+
+    def record_human_privacy_approval(self) -> ExecutionSnapshot:
+        """Record explicit human approval before sensitive data is disclosed.
+
+        The caller is responsible for obtaining the human decision. This event
+        is only valid before the execution enters RUNNING.
+        """
+        if self.status is not ExecutionStatus.CREATED:
+            raise ValueError(
+                "Privacy approval must be recorded before execution starts."
+            )
+        if self.profile.privacy_class not in {"confidential", "restricted"}:
+            raise ValueError(
+                "Pre-execution privacy approval is only used for sensitive data."
+            )
+        if any(
+            event.event_type == "human_privacy_approval_granted"
+            for event in self.events
+        ):
+            raise ValueError("Privacy approval can only be recorded once.")
+        self._append(
+            "human_privacy_approval_granted",
+            detail=(
+                "Human approved disclosure of "
+                f"{self.profile.privacy_class} data to the configured providers."
+            ),
+        )
+        return self.snapshot()
 
     def start(self) -> ExecutionSnapshot:
         if self.status is not ExecutionStatus.CREATED:

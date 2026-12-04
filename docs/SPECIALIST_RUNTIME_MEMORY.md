@@ -5,8 +5,14 @@
 The specialist runtime routes a validated `TaskSpec`, creates provider
 instances through the existing `ProviderRegistry`, calls the configured
 specialists, and then invokes the independent-review role with the other
-specialists' outputs. Provider assignments are explicit per role. The runtime
-uses the existing provider adapters and a dedicated `INTELLIGENCE` task kind.
+specialists' outputs. This is one producer pass plus one reviewer pass; the
+plan's `max_revision_cycles` is routing metadata and is not an executed
+iterative debate/revision loop. Provider assignments are explicit per role.
+The runtime uses the existing provider adapters and a dedicated `INTELLIGENCE`
+task kind. The plan's `required_tools` entries are capability requests, not
+proof that those tools ran: this runtime currently executes only the symbolic
+math adapter. Source retrieval, code/test execution, static analysis, numerical
+math, and formal-proof tools are not implemented here.
 
 The runtime can execute explicitly requested, allowlisted symbolic operations
 through the bounded SymPy adapter and records their inputs, outputs, hashes,
@@ -52,11 +58,12 @@ work.
 
 ## Human authority and execution boundary
 
-High/critical risk tasks retain the human decision gate in the task plan.
-The runtime does not interpret that gate as approval. No tool execution is
-authorized by a specialist response. A future execution adapter must have
-explicit allowlists, isolation, resource limits, captured outputs, and a
-separate human approval path.
+`confidential` and `restricted` tasks are rejected before task persistence,
+memory retrieval, or provider resolution unless the caller supplies
+`human_privacy_approved=True`. The runtime records a
+`privacy_approval` checkpoint before routing and provider calls. The caller
+must obtain a real human decision; the boolean is a caller assertion, not
+identity authentication or a signed approval workflow.
 
 ## Remaining capability work
 
