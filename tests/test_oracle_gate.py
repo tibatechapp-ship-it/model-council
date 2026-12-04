@@ -179,6 +179,43 @@ def test_oracle_gate_rejects_missing_evidence_and_unknown_tasks(tmp_path):
     assert unknown.reason_code == "task_not_found_or_ambiguous"
 
 
+
+def test_oracle_gate_defers_replay_commit_with_memory_mirror(tmp_path):
+    registry = LocalEvidenceRegistry(tmp_path / "evidence")
+    pack, task = make_pack(registry)
+    trust, replay, attestations = setup_review(pack, task, tmp_path)
+    used = set()
+
+    first = evaluate_oracle_gate(
+        pack,
+        task_id=task["task_id"],
+        attestations=attestations,
+        evidence_registry=registry,
+        trust_store=trust,
+        replay_store=replay,
+        used_nonces=used,
+    )
+    nonce = next(iter(used))
+    assert first.approved is True
+    assert nonce in used
+    # Campaign collectors defer durable consumption until the full batch passes.
+    assert replay.contains(nonce) is False
+    replay.consume_many(sorted(used))
+
+    # A fresh process-local set cannot bypass the durable replay store.
+    second = evaluate_oracle_gate(
+        pack,
+        task_id=task["task_id"],
+        attestations=attestations,
+        evidence_registry=registry,
+        trust_store=trust,
+        replay_store=replay,
+        used_nonces=set(),
+    )
+    assert second.approved is False
+    assert second.reason_code == "review_attestation_invalid"
+
+
 def test_oracle_gate_rejects_replay_and_invalid_pack(tmp_path):
     registry = LocalEvidenceRegistry(tmp_path / "evidence")
     pack, task = make_pack(registry)
