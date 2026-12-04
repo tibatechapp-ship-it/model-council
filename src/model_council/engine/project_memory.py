@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sqlite3
+import stat
 import time
 import uuid
 from contextlib import contextmanager
@@ -35,9 +36,35 @@ class ProjectMemoryStore:
         self.database = str(database_path)
         self.timeout = timeout
         database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            if database_path.parent.is_symlink():
+                raise RuntimeError("Project-memory state directory must not be a symlink.")
+            if database_path.is_symlink():
+                raise RuntimeError("Project-memory database must not be a symlink.")
+            try:
+                parent_mode = stat.S_IMODE(database_path.parent.stat().st_mode)
+                if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                    raise PermissionError(
+                        "Project-memory state directory must already be private (0700)."
+                    )
+                if database_path.exists():
+                    database_path.chmod(0o600)
+            except OSError as exc:
+                raise RuntimeError(
+                    "Project-memory database and parent directory must remain private."
+                ) from exc
         self._initialize()
         if os.name == "posix":
-            os.chmod(database_path, 0o600)
+            try:
+                database_path.chmod(0o600)
+                for suffix in ("-wal", "-shm"):
+                    sidecar = Path(str(database_path) + suffix)
+                    if sidecar.exists():
+                        sidecar.chmod(0o600)
+            except OSError as exc:
+                raise RuntimeError(
+                    "Project-memory database and parent directory must remain private."
+                ) from exc
 
     @contextmanager
     def _connect(self):

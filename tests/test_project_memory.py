@@ -1,4 +1,7 @@
 """Project memory isolation, trust, invalidation, and checkpoint tests."""
+import os
+import stat
+
 import pytest
 
 from model_council.engine.project_memory import ProjectMemoryStore
@@ -7,6 +10,38 @@ from model_council.engine.project_memory import ProjectMemoryStore
 @pytest.fixture
 def memory(tmp_path):
     return ProjectMemoryStore(tmp_path / "memory.sqlite3")
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+def test_memory_store_restricts_database_and_state_directory_permissions(tmp_path):
+    path = tmp_path / "private-state" / "memory.sqlite3"
+    memory = ProjectMemoryStore(path)
+    memory.remember(
+        project_id="private",
+        content="A private memory record.",
+        source_ref="private.md",
+        source_version="1",
+        trust_level="user_confirmed",
+    )
+
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    for suffix in ("-wal", "-shm"):
+        sidecar = type(path)(str(path) + suffix)
+        if sidecar.exists():
+            assert stat.S_IMODE(sidecar.stat().st_mode) == 0o600
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+def test_memory_store_refuses_shared_parent_without_changing_it(tmp_path):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o755)
+    with pytest.raises(RuntimeError, match="private"):
+        ProjectMemoryStore(shared / "memory.sqlite3")
+    assert stat.S_IMODE(shared.stat().st_mode) == 0o755
 
 
 def test_memory_is_project_scoped_and_untrusted_notes_are_not_default_context(memory):

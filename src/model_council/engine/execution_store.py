@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sqlite3
+import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -58,8 +59,40 @@ class SQLiteExecutionStore:
         if raw_path == ":memory:":
             raise ValueError("SQLiteExecutionStore requires a durable file path.")
         self.path = Path(raw_path).expanduser()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            if self.path.parent.is_symlink():
+                raise ExecutionStoreError(
+                    "Execution-store state directory must not be a symlink."
+                )
+            if self.path.is_symlink():
+                raise ExecutionStoreError(
+                    "Execution-store database must not be a symlink."
+                )
+            try:
+                parent_mode = stat.S_IMODE(self.path.parent.stat().st_mode)
+                if parent_mode & 0o077 or parent_mode & 0o700 != 0o700:
+                    raise PermissionError(
+                        "Execution-store state directory must already be private (0700)."
+                    )
+                if self.path.exists():
+                    self.path.chmod(0o600)
+            except OSError as exc:
+                raise ExecutionStoreError(
+                    "Execution-store database and parent directory must remain private."
+                ) from exc
         self._initialize()
+        if os.name == "posix":
+            try:
+                self.path.chmod(0o600)
+                for suffix in ("-wal", "-shm"):
+                    sidecar = Path(str(self.path) + suffix)
+                    if sidecar.exists():
+                        sidecar.chmod(0o600)
+            except OSError as exc:
+                raise ExecutionStoreError(
+                    "Execution-store database and parent directory must remain private."
+                ) from exc
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
